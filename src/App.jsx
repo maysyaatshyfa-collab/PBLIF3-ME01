@@ -1,4 +1,3 @@
-
 import {
     BrowserRouter,
     Routes,
@@ -33,7 +32,10 @@ import ProfilPenerima from "./pages/ProfilPenerima";
 // Halaman pemberi
 import DashboardPemberi from "./pages/DashboardPemberi";
 import InformasiZakat from "./pages/InformasiZakat";
+import ProfilPemberi from "./pages/ProfilPemberi";
 import DaftarEvent from "./pages/DaftarEvent";
+import DetailEvent from "./pages/DetailEvent";
+import PembayaranBerhasil from "./pages/PembayaranBerhasil";
 import RiwayatDonasi from "./pages/RiwayatDonasi";
 
 // Halaman admin
@@ -117,6 +119,11 @@ function App() {
                     />
 
                     <Route
+                       path="/profilpemberi"
+                       element={<ProfilPemberi />}
+                    />
+
+                    <Route
                         path="/informasizakat"
                         element={<InformasiZakat />}
                     />
@@ -124,6 +131,16 @@ function App() {
                     <Route
                         path="/daftarevent"
                         element={<DaftarEvent />}
+                    />
+
+                    <Route
+                        path="/detailevent/:id"
+                        element={<DetailEvent />}
+                    />
+
+                    <Route
+                       path="/pembayaran-berhasil"
+                       element={<PembayaranBerhasil />}
                     />
 
                     <Route

@@ -1,617 +1,877 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useNavigate } from "react-router-dom";
+
+const API_URL = "http://localhost:5000/api";
+const SERVER_URL = "http://localhost:5000";
 
 const daftarGolongan = [
-  "Fakir",
-  "Miskin",
-  "Amil",
-  "Muallaf",
-  "Riqab",
-  "Gharim",
-  "Fisabilillah",
-  "Ibnu Sabil",
+    "Fakir",
+    "Miskin",
+    "Amil",
+    "Muallaf",
+    "Riqab",
+    "Gharim",
+    "Fisabilillah",
+    "Ibnu Sabil",
 ];
 
 function DetailPengajuan() {
-  const { id } = useParams();
+    const { id } = useParams();
+    const navigate = useNavigate();
 
-  // State data pengajuan
-  const [pengajuan, setPengajuan] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+    const [pengajuan, setPengajuan] = useState(null);
+    const [jawabanKuesioner, setJawabanKuesioner] = useState([]);
+    const [dokumenPendukung, setDokumenPendukung] = useState([]);
 
-  // State pemeriksaan
-  const [hasil, setHasil] = useState("");
-  const [golongan, setGolongan] = useState("Fakir");
-  const [catatan, setCatatan] = useState("");
-  const [token, setToken] = useState("");
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
 
-  // Mengambil data pengajuan berdasarkan NIK
-  useEffect(() => {
-    async function ambilDetail() {
-      try {
-        setLoading(true);
-        setError("");
+    const [hasil, setHasil] = useState("");
+    const [golongan, setGolongan] = useState("Fakir");
+    const [catatan, setCatatan] = useState("");
 
-        const response = await fetch(
-          "http://localhost:5000/api/admin/pengajuan"
-        );
+    const [isSaving, setIsSaving] = useState(false);
 
-        const result = await response.json();
-
-        if (!response.ok) {
-          throw new Error(
-            result.message || "Gagal mengambil data pengajuan."
-          );
-        }
-
-        const daftar = Array.isArray(result.pengajuan)
-          ? result.pengajuan
-          : [];
-
-        const data = daftar.find(
-          (item) => String(item.nik) === String(id)
-        );
-
-        if (!data) {
-          throw new Error(
-            "Data pengajuan tidak ditemukan. Periksa kembali NIK pengajuan."
-          );
-        }
-
-        setPengajuan(data);
-
-        setGolongan(
-          data.golongan_mustahik || "Fakir"
-        );
-
-        setHasil(
-          ["Diterima", "Ditolak"].includes(
-            data.status_pengajuan
-          )
-            ? data.status_pengajuan
-            : ""
-        );
-
-        setCatatan(data.catatan_admin || "");
-      } catch (err) {
-        console.error(
-          "Gagal mengambil detail pengajuan:",
-          err
-        );
-
-        setError(
-          err.message || "Terjadi kesalahan."
-        );
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    if (id) {
-      ambilDetail();
-    } else {
-      setError("NIK pengajuan tidak ditemukan.");
-      setLoading(false);
-    }
-  }, [id]);
-
-  // Format tanggal
-  function formatTanggal(tanggal) {
-    if (!tanggal) return "-";
-
-    const date = new Date(tanggal);
-
-    if (Number.isNaN(date.getTime())) {
-      return "-";
-    }
-
-    return date.toLocaleDateString("id-ID", {
-      day: "2-digit",
-      month: "long",
-      year: "numeric",
+    const [notification, setNotification] = useState({
+        message: "",
+        type: "",
     });
-  }
 
-  // Format status
-  function formatStatus(nilai) {
-    if (!nilai) return "Belum ditentukan";
+    // =========================================
+    // NOTIFIKASI OTOMATIS HILANG
+    // =========================================
 
-    return String(nilai)
-      .replaceAll("_", " ")
-      .replace(/\b\w/g, (huruf) =>
-        huruf.toUpperCase()
-      );
-  }
+    useEffect(() => {
+        if (!notification.message) return;
 
-  // Mengambil jawaban kuesioner
-  const jawabanKuesioner =
-    pengajuan?.jawaban_kuesioner ||
-    pengajuan?.jawaban ||
-    pengajuan?.kuesioner ||
-    [];
+        const timer = setTimeout(() => {
+            setNotification({
+                message: "",
+                type: "",
+            });
+        }, 3000);
 
-  // Mengambil dokumen pendukung
-  const dokumenPendukung =
-    pengajuan?.dokumen_pendukung ||
-    pengajuan?.dokumen ||
-    [];
+        return () => clearTimeout(timer);
+    }, [notification]);
 
-  // Mengambil hasil sistem pakar
-  const hasilSistem =
-    pengajuan?.hasil_sistem ||
-    pengajuan?.golongan_rekomendasi ||
-    pengajuan?.hasil_seleksi ||
-    "-";
+    // =========================================
+    // AMBIL DETAIL PENGAJUAN
+    // =========================================
 
-  // Simpan hasil pemeriksaan
-  function simpanVerifikasi() {
-    if (!hasil) {
-      alert(
-        "Silakan pilih hasil verifikasi terlebih dahulu."
-      );
-      return;
+    useEffect(() => {
+        let isMounted = true;
+
+        async function ambilDetail() {
+            try {
+                setLoading(true);
+                setError("");
+
+                if (!id) {
+                    throw new Error(
+                        "NIK pengajuan tidak ditemukan."
+                    );
+                }
+
+                const response = await fetch(
+                    `${API_URL}/admin/pengajuan/${encodeURIComponent(id)}`
+                );
+
+                const result = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(
+                        result.message ||
+                        "Gagal mengambil detail pengajuan."
+                    );
+                }
+
+                const dataPengajuan = result.pengajuan;
+
+                if (!dataPengajuan) {
+                    throw new Error(
+                        "Data pengajuan tidak ditemukan."
+                    );
+                }
+
+                if (!isMounted) return;
+
+                setPengajuan(dataPengajuan);
+
+                setJawabanKuesioner(
+                    Array.isArray(result.jawaban)
+                        ? result.jawaban
+                        : []
+                );
+
+                setDokumenPendukung(
+                    Array.isArray(result.dokumen)
+                        ? result.dokumen
+                        : []
+                );
+
+                setGolongan(
+                    dataPengajuan.golongan_mustahik ||
+                    "Fakir"
+                );
+
+                setHasil(
+                    ["Diterima", "Ditolak"].includes(
+                        dataPengajuan.status_pengajuan
+                    )
+                        ? dataPengajuan.status_pengajuan
+                        : ""
+                );
+
+                setCatatan(
+                    dataPengajuan.catatan_admin || ""
+                );
+
+            } catch (err) {
+                console.error(
+                    "Gagal mengambil detail pengajuan:",
+                    err
+                );
+
+                if (isMounted) {
+                    setError(
+                        err.message ||
+                        "Terjadi kesalahan saat mengambil data."
+                    );
+                }
+            } finally {
+                if (isMounted) {
+                    setLoading(false);
+                }
+            }
+        }
+
+        ambilDetail();
+
+        return () => {
+            isMounted = false;
+        };
+    }, [id]);
+
+    // =========================================
+    // FORMAT TANGGAL
+    // =========================================
+
+    function formatTanggal(tanggal) {
+        if (!tanggal) return "-";
+
+        const date = new Date(tanggal);
+
+        if (Number.isNaN(date.getTime())) {
+            return "-";
+        }
+
+        return date.toLocaleDateString("id-ID", {
+            day: "2-digit",
+            month: "long",
+            year: "numeric",
+        });
     }
 
-    if (hasil === "Diterima") {
-      const tokenBaru =
-        "MST-" +
-        Math.random()
-          .toString(36)
-          .substring(2, 7)
-          .toUpperCase();
+    // =========================================
+    // FORMAT STATUS
+    // =========================================
 
-      setToken(tokenBaru);
-    } else {
-      setToken("");
+    function formatStatus(nilai) {
+        if (!nilai) return "Belum ditentukan";
+
+        return String(nilai)
+            .replaceAll("_", " ")
+            .replace(/\b\w/g, (huruf) =>
+                huruf.toUpperCase()
+            );
     }
 
-    alert(
-      "Hasil verifikasi berhasil diproses. Penyimpanan ke database belum dihubungkan."
-    );
-  }
+    // =========================================
+    // FORMAT JAWABAN
+    // =========================================
 
-  // Salin token
-  async function salinToken() {
-    try {
-      await navigator.clipboard.writeText(token);
-      alert("Token berhasil disalin.");
-    } catch {
-      alert(
-        "Token tidak dapat disalin otomatis. Silakan salin secara manual."
-      );
+    function formatJawaban(nilai) {
+        if (
+            nilai === null ||
+            nilai === undefined ||
+            nilai === ""
+        ) {
+            return "-";
+        }
+
+        if (Array.isArray(nilai)) {
+            return nilai.join(", ");
+        }
+
+        if (typeof nilai === "object") {
+            return JSON.stringify(nilai);
+        }
+
+        return String(nilai);
     }
-  }
 
-  // Tampilan loading
-  if (loading) {
-    return (
-      <div className="detail-pengajuan">
-        <p>Memuat detail pengajuan...</p>
-      </div>
-    );
-  }
+    // =========================================
+    // URL DOKUMEN
+    // =========================================
 
-  // Tampilan error
-  if (error || !pengajuan) {
-    return (
-      <div className="detail-pengajuan">
-        <div className="detail-breadcrumb">
-          <Link to="/admin/pengajuan">
-            Daftar Pengajuan
-          </Link>
+    function getUrlDokumen(pathFile) {
+        if (!pathFile) return "";
 
-          <span>/</span>
-          <span>Detail Pemeriksaan</span>
-        </div>
+        if (
+            pathFile.startsWith("http://") ||
+            pathFile.startsWith("https://")
+        ) {
+            return pathFile;
+        }
 
-        <div className="pengajuan-empty">
-          <h3>Data pengajuan tidak ditemukan</h3>
-          <p>{error || "Data tidak tersedia."}</p>
+        const pathBersih = pathFile.replace(/^\/+/, "");
 
-          <Link to="/admin/pengajuan">
-            Kembali ke Daftar Pengajuan
-          </Link>
-        </div>
-      </div>
-    );
-  }
+        return `${SERVER_URL}/${pathBersih}`;
+    }
 
-  return (
-    <div className="detail-pengajuan">
+    // =========================================
+    // HASIL SISTEM PAKAR
+    // =========================================
 
-      {/* BREADCRUMB */}
-      <div className="detail-breadcrumb">
-        <Link to="/admin/pengajuan">
-          Daftar Pengajuan
-        </Link>
+    const hasilSistem =
+        pengajuan?.hasil_sistem_pakar || "-";
 
-        <span>/</span>
-        <span>Detail Pemeriksaan</span>
-      </div>
+    // =========================================
+    // SIMPAN HASIL VERIFIKASI
+    // =========================================
 
-      {/* HEADER */}
-      <header className="detail-page-header">
-        <h1>Pemeriksaan Pengajuan</h1>
+    async function simpanVerifikasi() {
+        if (isSaving) return;
 
-        <p>
-          Periksa jawaban dan dokumen calon mustahik
-          sebelum menentukan hasil verifikasi.
-        </p>
-      </header>
+        setNotification({
+            message: "",
+            type: "",
+        });
 
-      {/* INFORMASI CALON MUSTAHIK */}
-      <section className="detail-section">
-        <div className="detail-section-heading">
-          <span className="detail-step">i</span>
+        if (!hasil) {
+            setNotification({
+                message:
+                    "Silakan pilih hasil verifikasi terlebih dahulu.",
+                type: "error",
+            });
+            return;
+        }
 
-          <div>
-            <h2>Informasi Calon Mustahik</h2>
-            <p>
-              Informasi dasar calon penerima zakat.
-            </p>
-          </div>
-        </div>
+        if (!golongan) {
+            setNotification({
+                message:
+                    "Silakan pilih golongan mustahik.",
+                type: "error",
+            });
+            return;
+        }
 
-        <div className="detail-info-grid">
-          <div className="detail-info-item">
-            <span>Nomor Pengajuan</span>
+        if (!pengajuan?.nik) {
+            setNotification({
+                message:
+                    "NIK pengajuan tidak ditemukan.",
+                type: "error",
+            });
+            return;
+        }
 
-            <strong>
-              {pengajuan.nomor_pengajuan || "-"}
-            </strong>
-          </div>
+        try {
+            setIsSaving(true);
 
-          <div className="detail-info-item">
-            <span>Nama Calon Mustahik</span>
+            const url =
+                `${API_URL}/admin/pengajuan/${encodeURIComponent(
+                    pengajuan.nik
+                )}/verifikasi`;
 
-            <strong>
-              {pengajuan.nama_lengkap || "-"}
-            </strong>
-          </div>
+            const response = await fetch(url, {
+                method: "PUT",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                    hasil,
+                    golongan,
+                    catatan,
+                }),
+            });
 
-          <div className="detail-info-item">
-            <span>NIK</span>
+            const responseText = await response.text();
 
-            <strong>
-              {pengajuan.nik || "-"}
-            </strong>
-          </div>
+            let result = {};
 
-          <div className="detail-info-item">
-            <span>Tanggal Pengajuan</span>
+            try {
+                result = responseText
+                    ? JSON.parse(responseText)
+                    : {};
+            } catch {
+                throw new Error(
+                    "Response backend bukan JSON yang valid."
+                );
+            }
 
-            <strong>
-              {formatTanggal(pengajuan.created_at)}
-            </strong>
-          </div>
+            if (!response.ok) {
+                throw new Error(
+                    result.message ||
+                    "Gagal menyimpan hasil verifikasi."
+                );
+            }
 
-          <div className="detail-info-item">
-            <span>Status Pengajuan</span>
+            // =========================================
+            // UPDATE DATA PENGAJUAN
+            // =========================================
 
-            <strong className="detail-status">
-              {formatStatus(
-                pengajuan.status_pengajuan
-              )}
-            </strong>
-          </div>
-        </div>
-      </section>
+            setPengajuan((previous) => ({
+                ...previous,
+                status_pengajuan:
+                    result.status_pengajuan || hasil,
+                status_akun:
+                    result.status_akun ||
+                    previous.status_akun,
+                golongan_mustahik:
+                    result.golongan_mustahik ||
+                    golongan,
+                catatan_admin:
+                    result.catatan_admin ?? catatan,
+                tanggal_verifikasi:
+                    result.tanggal_verifikasi ||
+                    previous.tanggal_verifikasi,
+            }));
 
-      {/* JAWABAN KUESIONER */}
-      <section className="detail-section">
-        <div className="detail-section-heading">
-          <span className="detail-step">1</span>
+            setHasil(
+                result.status_pengajuan || hasil
+            );
 
-          <div>
-            <h2>Pemeriksaan Jawaban Kuesioner</h2>
+            setGolongan(
+                result.golongan_mustahik || golongan
+            );
 
-            <p>
-              Periksa jawaban yang telah diberikan
-              oleh calon mustahik.
-            </p>
-          </div>
-        </div>
+            setCatatan(
+                result.catatan_admin ?? catatan
+            );
 
-        <div className="detail-question-list">
-          {Array.isArray(jawabanKuesioner) &&
-          jawabanKuesioner.length > 0 ? (
-            jawabanKuesioner.map((item, index) => (
-              <div
-                className="detail-question"
-                key={item.id || index}
-              >
-                <p>
-                  {item.pertanyaan ||
-                    item.pertanyaan_kuesioner ||
-                    item.question ||
-                    `Pertanyaan ${index + 1}`}
-                </p>
+            // =========================================
+            // NOTIFIKASI BERHASIL
+            // =========================================
 
-                <strong className="detail-answer">
-                  {item.jawaban ||
-                    item.answer ||
-                    "-"}
-                </strong>
-              </div>
-            ))
-          ) : (
-            <p>
-              Data jawaban kuesioner belum tersedia
-              dari API.
-            </p>
-          )}
-        </div>
-      </section>
+            setNotification({
+                message:
+                    result.message ||
+                    "Hasil verifikasi berhasil disimpan!",
+                type: "success",
+            });
 
-      {/* DOKUMEN PENDUKUNG */}
-      <section className="detail-section">
-        <div className="detail-section-heading">
-          <span className="detail-step">2</span>
+            // =========================================
+            // PINDAH KE DAFTAR PENGAJUAN
+            // SETELAH NOTIFIKASI MUNCUL 2 DETIK
+            // =========================================
 
-          <div>
-            <h2>Dokumen Calon Mustahik</h2>
+            setTimeout(() => {
+                navigate("/admin/pengajuan");
+            }, 2000);
 
-            <p>
-              Periksa dokumen pendukung yang telah diunggah.
-            </p>
-          </div>
-        </div>
+        } catch (err) {
+            console.error(
+                "Gagal menyimpan verifikasi:",
+                err
+            );
 
-        <div className="detail-document-list">
-          {Array.isArray(dokumenPendukung) &&
-          dokumenPendukung.length > 0 ? (
-            dokumenPendukung.map((item, index) => {
-              const namaDokumen =
-                typeof item === "string"
-                  ? item
-                  : item.nama_file ||
-                    item.filename ||
-                    item.nama ||
-                    "Dokumen pendukung";
+            setNotification({
+                message:
+                    err.message ||
+                    "Terjadi kesalahan saat menyimpan verifikasi.",
+                type: "error",
+            });
 
-              const urlDokumen =
-                typeof item === "string"
-                  ? item
-                  : item.url ||
-                    item.file_url ||
-                    item.path;
+        } finally {
+            setIsSaving(false);
+        }
+    }
 
-              return (
-                <div
-                  className="detail-document"
-                  key={item.id || index}
-                >
-                  <div className="detail-document-icon">
-                    PDF
-                  </div>
+    // =========================================
+    // LOADING
+    // =========================================
 
-                  <div className="detail-document-info">
-                    <strong>{namaDokumen}</strong>
+    if (loading) {
+        return (
+            <div className="detail-pengajuan">
+                <p>Memuat detail pengajuan...</p>
+            </div>
+        );
+    }
 
-                    <span>
-                      Dokumen pendukung calon mustahik
-                    </span>
-                  </div>
+    // =========================================
+    // ERROR
+    // =========================================
 
-                  {urlDokumen ? (
-                    <a
-                      href={
-                        urlDokumen.startsWith("http")
-                          ? urlDokumen
-                          : `http://localhost:5000/${urlDokumen.replace(/^\/+/, "")}`
-                      }
-                      target="_blank"
-                      rel="noreferrer"
-                      className="detail-button-secondary"
-                    >
-                      Lihat Dokumen
-                    </a>
-                  ) : (
-                    <span>File belum tersedia</span>
-                  )}
+    if (error || !pengajuan) {
+        return (
+            <>
+                <div className="detail-pengajuan">
+                    <div className="detail-breadcrumb">
+                        <Link to="/admin/pengajuan">
+                            Daftar Pengajuan
+                        </Link>
+
+                        <span>/</span>
+
+                        <span>Detail Pemeriksaan</span>
+                    </div>
+
+                    <div className="pengajuan-empty">
+                        <h3>Data pengajuan tidak ditemukan</h3>
+
+                        <p>
+                            {error || "Data tidak tersedia."}
+                        </p>
+
+                        <Link to="/admin/pengajuan">
+                            Kembali ke Daftar Pengajuan
+                        </Link>
+                    </div>
                 </div>
-              );
-            })
-          ) : (
-            <p>
-              Data dokumen pendukung belum tersedia
-              dari API.
-            </p>
-          )}
-        </div>
-      </section>
 
-      {/* PENENTUAN GOLONGAN */}
-      <section className="detail-section">
-        <div className="detail-section-heading">
-          <span className="detail-step">3</span>
+                {notification.message && (
+                    <div
+                        className={`detail-notification ${notification.type}`}
+                        role="alert"
+                    >
+                        <div className="detail-notification-content">
+                            <span className="detail-notification-icon">
+                                {notification.type === "success"
+                                    ? "✓"
+                                    : "!"}
+                            </span>
 
-          <div>
-            <h2>Penentuan Golongan Mustahik</h2>
+                            <span>{notification.message}</span>
+                        </div>
 
-            <p>
-              Periksa hasil sistem pakar dan tentukan
-              golongan yang sesuai.
-            </p>
-          </div>
-        </div>
+                        <button
+                            type="button"
+                            onClick={() =>
+                                setNotification({
+                                    message: "",
+                                    type: "",
+                                })
+                            }
+                            aria-label="Tutup notifikasi"
+                        >
+                            ×
+                        </button>
+                    </div>
+                )}
+            </>
+        );
+    }
 
-        <div className="detail-system-result">
-          <span>Hasil Sistem Pakar</span>
+    // =========================================
+    // TAMPILAN UTAMA
+    // =========================================
 
-          <strong>{hasilSistem}</strong>
+    return (
+        <>
+            <div className="detail-pengajuan">
 
-          <p>
-            Hasil ini merupakan rekomendasi sistem
-            berdasarkan jawaban kuesioner.
-          </p>
-        </div>
+                {/* BREADCRUMB */}
 
-        <div className="detail-form-field">
-          <label htmlFor="golongan">
-            Golongan Mustahik
-          </label>
+                <div className="detail-breadcrumb">
+                    <Link to="/admin/pengajuan">
+                        Daftar Pengajuan
+                    </Link>
 
-          <select
-            id="golongan"
-            value={golongan}
-            onChange={(e) =>
-              setGolongan(e.target.value)
-            }
-          >
-            {daftarGolongan.map((nama) => (
-              <option key={nama} value={nama}>
-                {nama}
-              </option>
-            ))}
-          </select>
+                    <span>/</span>
 
-          <small>
-            Admin dapat menyesuaikan golongan
-            berdasarkan hasil pemeriksaan.
-          </small>
-        </div>
-      </section>
+                    <span>Detail Pemeriksaan</span>
+                </div>
 
-      {/* HASIL VERIFIKASI ADMIN */}
-      <section className="detail-section">
-        <div className="detail-section-heading">
-          <span className="detail-step">4</span>
+                {/* HEADER */}
 
-          <div>
-            <h2>Hasil Verifikasi Admin</h2>
+                <header className="detail-page-header">
+                    <h1>Pemeriksaan Pengajuan</h1>
 
-            <p>
-              Tentukan keputusan akhir berdasarkan
-              hasil pemeriksaan.
-            </p>
-          </div>
-        </div>
+                    <p>
+                        Periksa jawaban dan dokumen calon mustahik
+                        sebelum menentukan hasil verifikasi.
+                    </p>
+                </header>
 
-        <div className="detail-form-field">
-          <label>Keputusan Verifikasi</label>
+                {/* INFORMASI CALON MUSTAHIK */}
 
-          <div className="detail-radio-group">
-            <label
-              className={`detail-radio-option ${
-                hasil === "Diterima"
-                  ? "selected accepted"
-                  : ""
-              }`}
-            >
-              <input
-                type="radio"
-                name="hasil"
-                value="Diterima"
-                checked={hasil === "Diterima"}
-                onChange={(e) =>
-                  setHasil(e.target.value)
-                }
-              />
+                <section className="detail-section">
+                    <div className="detail-section-heading">
+                        <span className="detail-step">i</span>
 
-              <span>
-                <strong>Diterima</strong>
+                        <div>
+                            <h2>Informasi Calon Mustahik</h2>
 
-                <small>
-                  Pengajuan memenuhi hasil pemeriksaan.
-                </small>
-              </span>
-            </label>
+                            <p>
+                                Informasi dasar calon penerima zakat.
+                            </p>
+                        </div>
+                    </div>
 
-            <label
-              className={`detail-radio-option ${
-                hasil === "Ditolak"
-                  ? "selected rejected"
-                  : ""
-              }`}
-            >
-              <input
-                type="radio"
-                name="hasil"
-                value="Ditolak"
-                checked={hasil === "Ditolak"}
-                onChange={(e) =>
-                  setHasil(e.target.value)
-                }
-              />
+                    <div className="detail-info-grid">
+                        <div className="detail-info-item">
+                            <span>Nomor Pengajuan</span>
+                            <strong>
+                                {pengajuan.nomor_pengajuan || "-"}
+                            </strong>
+                        </div>
 
-              <span>
-                <strong>Ditolak</strong>
+                        <div className="detail-info-item">
+                            <span>Nama Calon Mustahik</span>
+                            <strong>
+                                {pengajuan.nama_lengkap || "-"}
+                            </strong>
+                        </div>
 
-                <small>
-                  Pengajuan belum memenuhi persyaratan.
-                </small>
-              </span>
-            </label>
-          </div>
-        </div>
+                        <div className="detail-info-item">
+                            <span>NIK</span>
+                            <strong>
+                                {pengajuan.nik || "-"}
+                            </strong>
+                        </div>
 
-        <div className="detail-form-field">
-          <label htmlFor="catatan">
-            Catatan Admin
-          </label>
+                        <div className="detail-info-item">
+                            <span>Tanggal Pengajuan</span>
+                            <strong>
+                                {formatTanggal(
+                                    pengajuan.created_at
+                                )}
+                            </strong>
+                        </div>
 
-          <textarea
-            id="catatan"
-            value={catatan}
-            onChange={(e) =>
-              setCatatan(e.target.value)
-            }
-            rows={4}
-            placeholder="Tuliskan alasan atau catatan hasil pemeriksaan..."
-          />
-        </div>
-      </section>
+                        <div className="detail-info-item">
+                            <span>Status Pengajuan</span>
+                            <strong className="detail-status">
+                                {formatStatus(
+                                    pengajuan.status_pengajuan
+                                )}
+                            </strong>
+                        </div>
+                    </div>
+                </section>
 
-      {/* TOKEN HASIL PEMERIKSAAN */}
-      {token && (
-        <section className="detail-token-card">
-          <div>
-            <span className="detail-token-label">
-              Verifikasi berhasil
-            </span>
+                {/* JAWABAN KUESIONER */}
 
-            <h2>Token Hasil Pemeriksaan</h2>
+                <section className="detail-section">
+                    <div className="detail-section-heading">
+                        <span className="detail-step">1</span>
 
-            <p>
-              Token ini dapat digunakan untuk melihat
-              hasil pemeriksaan.
-            </p>
-          </div>
+                        <div>
+                            <h2>Pemeriksaan Jawaban Kuesioner</h2>
+                            <p>
+                                Periksa jawaban yang telah diberikan
+                                oleh calon mustahik.
+                            </p>
+                        </div>
+                    </div>
 
-          <div className="detail-token-actions">
-            <code>{token}</code>
+                    <div className="detail-question-list">
+                        {jawabanKuesioner.length > 0 ? (
+                            jawabanKuesioner.map((item, index) => (
+                                <div
+                                    className="detail-question"
+                                    key={`jawaban-${item.id_jawaban ?? item.id_pertanyaan ?? item.id_kriteria ?? "item"}-${index}`}
+                                >
+                                    <p>
+                                        {item.nama_kriteria ||
+                                            item.pertanyaan ||
+                                            `Kriteria ${index + 1}`}
+                                    </p>
 
-            <button
-              type="button"
-              onClick={salinToken}
-            >
-              Salin Token
-            </button>
-          </div>
-        </section>
-      )}
+                                    <strong className="detail-answer">
+                                        {formatJawaban(
+                                            item.nilai_jawaban
+                                        )}
+                                    </strong>
+                                </div>
+                            ))
+                        ) : (
+                            <p>
+                                Belum ada jawaban kuesioner
+                                yang tersimpan di database.
+                            </p>
+                        )}
+                    </div>
+                </section>
 
-      {/* TOMBOL AKSI */}
-      <div className="detail-footer-actions">
-        <Link
-          to="/admin/pengajuan"
-          className="detail-button-secondary"
-        >
-          Kembali
-        </Link>
+                {/* DOKUMEN PENDUKUNG */}
 
-        <button
-          type="button"
-          className="detail-button-primary"
-          onClick={simpanVerifikasi}
-        >
-          Simpan Hasil Verifikasi
-        </button>
-      </div>
-    </div>
-  );
+                <section className="detail-section">
+                    <div className="detail-section-heading">
+                        <span className="detail-step">2</span>
+
+                        <div>
+                            <h2>Dokumen Calon Mustahik</h2>
+                            <p>
+                                Periksa dokumen pendukung yang telah
+                                diunggah.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div className="detail-document-list">
+                        {dokumenPendukung.length > 0 ? (
+                            dokumenPendukung.map((item, index) => {
+                                const namaDokumen =
+                                    item.nama_file ||
+                                    item.filename ||
+                                    "Dokumen pendukung";
+
+                                const urlDokumen =
+                                    getUrlDokumen(item.path_file);
+
+                                const pertanyaanDokumen =
+                                    jawabanKuesioner.find(
+                                        (jawaban) =>
+                                            Number(
+                                                jawaban.id_pertanyaan
+                                            ) === Number(
+                                                item.id_pertanyaan
+                                            )
+                                    );
+
+                                return (
+                                    <div
+                                        className="detail-document"
+                                        key={`dokumen-${item.id_bukti ?? "item"}-${index}`}
+                                    >
+                                        <div className="detail-document-icon">
+                                            FILE
+                                        </div>
+
+                                        <div className="detail-document-info">
+                                            <strong>
+                                                {namaDokumen}
+                                            </strong>
+
+                                            <span>
+                                                {pertanyaanDokumen?.pertanyaan ||
+                                                    "Dokumen pendukung calon mustahik"}
+                                            </span>
+                                        </div>
+
+                                        {urlDokumen ? (
+                                            <a
+                                                href={urlDokumen}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="detail-button-secondary"
+                                            >
+                                                Lihat Dokumen
+                                            </a>
+                                        ) : (
+                                            <span>
+                                                File belum tersedia
+                                            </span>
+                                        )}
+                                    </div>
+                                );
+                            })
+                        ) : (
+                            <p>
+                                Belum ada dokumen pendukung
+                                yang tersimpan di database.
+                            </p>
+                        )}
+                    </div>
+                </section>
+
+                {/* PENENTUAN GOLONGAN */}
+
+                <section className="detail-section">
+                    <div className="detail-section-heading">
+                        <span className="detail-step">3</span>
+
+                        <div>
+                            <h2>Penentuan Golongan Mustahik</h2>
+                            <p>
+                                Periksa hasil sistem pakar dan tentukan
+                                golongan yang sesuai.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div className="detail-system-result">
+                        <span>Hasil Sistem Pakar</span>
+                        <strong>{hasilSistem}</strong>
+
+                        <p>
+                            Hasil ini merupakan rekomendasi sistem
+                            berdasarkan jawaban kuesioner.
+                        </p>
+                    </div>
+
+                    <div className="detail-form-field">
+                        <label htmlFor="golongan">
+                            Golongan Mustahik
+                        </label>
+
+                        <select
+                            id="golongan"
+                            value={golongan}
+                            onChange={(e) =>
+                                setGolongan(e.target.value)
+                            }
+                        >
+                            {daftarGolongan.map((nama) => (
+                                <option key={nama} value={nama}>
+                                    {nama}
+                                </option>
+                            ))}
+                        </select>
+
+                        <small>
+                            Admin dapat menyesuaikan golongan
+                            berdasarkan hasil pemeriksaan.
+                        </small>
+                    </div>
+                </section>
+
+                {/* HASIL VERIFIKASI ADMIN */}
+
+                <section className="detail-section">
+                    <div className="detail-section-heading">
+                        <span className="detail-step">4</span>
+
+                        <div>
+                            <h2>Hasil Verifikasi Admin</h2>
+                            <p>
+                                Tentukan keputusan akhir berdasarkan
+                                hasil pemeriksaan.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div className="detail-form-field">
+                        <label>Keputusan Verifikasi</label>
+
+                        <div className="detail-radio-group">
+                            <label
+                                className={`detail-radio-option ${
+                                    hasil === "Diterima"
+                                        ? "selected accepted"
+                                        : ""
+                                }`}
+                            >
+                                <input
+                                    type="radio"
+                                    name="hasil"
+                                    value="Diterima"
+                                    checked={hasil === "Diterima"}
+                                    onChange={(e) =>
+                                        setHasil(e.target.value)
+                                    }
+                                />
+
+                                <span>
+                                    <strong>Diterima</strong>
+                                    <small>
+                                        Pengajuan memenuhi hasil pemeriksaan.
+                                    </small>
+                                </span>
+                            </label>
+
+                            <label
+                                className={`detail-radio-option ${
+                                    hasil === "Ditolak"
+                                        ? "selected rejected"
+                                        : ""
+                                }`}
+                            >
+                                <input
+                                    type="radio"
+                                    name="hasil"
+                                    value="Ditolak"
+                                    checked={hasil === "Ditolak"}
+                                    onChange={(e) =>
+                                        setHasil(e.target.value)
+                                    }
+                                />
+
+                                <span>
+                                    <strong>Ditolak</strong>
+                                    <small>
+                                        Pengajuan belum memenuhi persyaratan.
+                                    </small>
+                                </span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div className="detail-form-field">
+                        <label htmlFor="catatan">
+                            Catatan Admin
+                        </label>
+
+                        <textarea
+                            id="catatan"
+                            value={catatan}
+                            onChange={(e) =>
+                                setCatatan(e.target.value)
+                            }
+                            rows={4}
+                            placeholder="Tuliskan alasan atau catatan hasil pemeriksaan..."
+                        />
+                    </div>
+                </section>
+
+                {/* TOMBOL AKSI */}
+
+                <div className="detail-footer-actions">
+                    <Link
+                        to="/admin/pengajuan"
+                        className="detail-button-secondary"
+                    >
+                        Kembali
+                    </Link>
+
+                    <button
+                        type="button"
+                        className="detail-button-primary"
+                        onClick={simpanVerifikasi}
+                        disabled={isSaving}
+                    >
+                        {isSaving
+                            ? "Menyimpan..."
+                            : "Simpan Hasil Verifikasi"}
+                    </button>
+                </div>
+            </div>
+
+            {/* NOTIFIKASI TOAST */}
+
+            {notification.message && (
+                <div
+                    className={`detail-notification ${notification.type}`}
+                    role="alert"
+                >
+                    <div className="detail-notification-content">
+                        <span className="detail-notification-icon">
+                            {notification.type === "success"
+                                ? "✓"
+                                : "!"}
+                        </span>
+
+                        <span>{notification.message}</span>
+                    </div>
+
+                    <button
+                        type="button"
+                        onClick={() =>
+                            setNotification({
+                                message: "",
+                                type: "",
+                            })
+                        }
+                        aria-label="Tutup notifikasi"
+                    >
+                        ×
+                    </button>
+                </div>
+            )}
+        </>
+    );
 }
 
 export default DetailPengajuan;

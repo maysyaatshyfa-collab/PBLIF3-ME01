@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -9,10 +8,16 @@ import {
     UserRound,
     ArrowRight,
     Mail,
-    ReceiptText,
+    CalendarDays,
+    MapPin,
+    HandHeart,
 } from "lucide-react";
 
 import "../index.css";
+
+// ========================================
+// DATA SLIDER (GAMBAR LOKAL)
+// ========================================
 
 const slides = [
     {
@@ -32,11 +37,89 @@ const slides = [
     },
 ];
 
+// ========================================
+// FORMAT RUPIAH
+// ========================================
+
+const formatRupiah = (angka) =>
+    new Intl.NumberFormat("id-ID", {
+        style: "currency",
+        currency: "IDR",
+        maximumFractionDigits: 0,
+    }).format(Number(angka) || 0);
+
+// ========================================
+// FORMAT TANGGAL
+// ========================================
+
+function formatTanggal(tanggal) {
+    if (!tanggal) return "-";
+
+    const nilaiTanggal = String(tanggal).substring(0, 10);
+    const [tahun, bulan, hari] = nilaiTanggal.split("-");
+
+    if (!tahun || !bulan || !hari) return "-";
+
+    return new Date(
+        Number(tahun),
+        Number(bulan) - 1,
+        Number(hari)
+    ).toLocaleDateString("id-ID", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+    });
+}
+
+// ========================================
+// FORMAT STATUS TRANSAKSI
+// ========================================
+
+function formatStatus(status) {
+    const nilai = String(status || "").toLowerCase();
+
+    if (["success", "settlement", "capture"].includes(nilai)) {
+        return "Berhasil";
+    }
+
+    if (["pending", "authorize"].includes(nilai)) {
+        return "Menunggu";
+    }
+
+    return "Gagal";
+}
+
+// ========================================
+// KOMPONEN DASHBOARD PEMBERI
+// ========================================
+
 function DashboardPemberi() {
     const [slideAktif, setSlideAktif] = useState(0);
 
-    // Mengambil data akun yang sedang login
-    const akun = JSON.parse(sessionStorage.getItem("akun") || "{}");
+    // DATA DARI DATABASE
+    const [dataDonasi, setDataDonasi] = useState([]);
+    const [dataEvent, setDataEvent] = useState([]);
+
+    const [loadingDonasi, setLoadingDonasi] = useState(true);
+    const [loadingEvent, setLoadingEvent] = useState(true);
+
+    const [errorDonasi, setErrorDonasi] = useState("");
+    const [errorEvent, setErrorEvent] = useState("");
+
+    // ========================================
+    // DATA AKUN LOGIN
+    // ========================================
+
+    const akun = (() => {
+        try {
+            return JSON.parse(
+                sessionStorage.getItem("akun") || "{}"
+            );
+        } catch (error) {
+            console.error("Gagal membaca data akun:", error);
+            return {};
+        }
+    })();
 
     const namaPemberi =
         akun.nama_lengkap ||
@@ -46,7 +129,155 @@ function DashboardPemberi() {
 
     const emailPemberi = akun.email || "-";
 
-    // Slider otomatis
+    // ========================================
+    // AMBIL RIWAYAT DONASI DARI DATABASE
+    // ========================================
+
+    useEffect(() => {
+        let aktif = true;
+
+        async function ambilDonasi() {
+            try {
+                setLoadingDonasi(true);
+                setErrorDonasi("");
+
+                if (!akun.id_pemberi) {
+                    throw new Error(
+                        "Data akun pemberi tidak ditemukan. Silakan login kembali."
+                    );
+                }
+
+                const response = await fetch(
+                    `http://localhost:5000/api/pemberi/${akun.id_pemberi}/riwayat-donasi`
+                );
+
+                const hasil = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(
+                        hasil.message || "Gagal mengambil riwayat donasi."
+                    );
+                }
+
+                const data = Array.isArray(hasil.data)
+                    ? hasil.data
+                    : [];
+
+                const dataFormat = data.map((item) => ({
+                    id: item.id_transaksi,
+                    nama: item.id_event
+                        ? item.nama_event || "Donasi Event"
+                        : item.jenis_dana || "Donasi",
+                    tanggal: item.tanggal_bayar,
+                    nominal: Number(item.nominal) || 0,
+                    status: formatStatus(item.status_pembayaran),
+                }));
+
+                if (aktif) {
+                    setDataDonasi(dataFormat);
+                }
+            } catch (error) {
+                console.error("Gagal mengambil donasi:", error);
+
+                if (aktif) {
+                    setErrorDonasi(error.message);
+                }
+            } finally {
+                if (aktif) {
+                    setLoadingDonasi(false);
+                }
+            }
+        }
+
+        ambilDonasi();
+
+        return () => {
+            aktif = false;
+        };
+    }, []);
+
+    // ========================================
+    // AMBIL EVENT DARI DATABASE
+    // ========================================
+
+    useEffect(() => {
+        let aktif = true;
+
+        async function ambilEvent() {
+            try {
+                setLoadingEvent(true);
+                setErrorEvent("");
+
+                const response = await fetch(
+                    "http://localhost:5000/api/event"
+                );
+
+                const hasil = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(
+                        hasil.message || "Gagal mengambil kegiatan."
+                    );
+                }
+
+                const data = Array.isArray(hasil)
+                    ? hasil
+                    : Array.isArray(hasil.data)
+                    ? hasil.data
+                    : Array.isArray(hasil.events)
+                    ? hasil.events
+                    : [];
+
+                if (aktif) {
+                    setDataEvent(data);
+                }
+            } catch (error) {
+                console.error("Gagal mengambil event:", error);
+
+                if (aktif) {
+                    setErrorEvent(error.message);
+                }
+            } finally {
+                if (aktif) {
+                    setLoadingEvent(false);
+                }
+            }
+        }
+
+        ambilEvent();
+
+        return () => {
+            aktif = false;
+        };
+    }, []);
+
+    // ========================================
+    // HITUNG TOTAL DONASI BERHASIL
+    // ========================================
+
+    const totalDonasi = dataDonasi
+        .filter((item) => item.status === "Berhasil")
+        .reduce(
+            (total, item) => total + item.nominal,
+            0
+        );
+
+    const jumlahTransaksi = dataDonasi.length;
+
+    // ========================================
+    // AKTIVITAS DONASI TERAKHIR
+    // ========================================
+
+    const donasiTerakhir = [...dataDonasi]
+        .sort((a, b) => {
+            return new Date(b.tanggal) - new Date(a.tanggal);
+        })
+        .slice(0, 3);
+
+    // ========================================
+    // SLIDER OTOMATIS
+    // ========================================
+
     useEffect(() => {
         const interval = setInterval(() => {
             setSlideAktif((sebelumnya) =>
@@ -69,6 +300,68 @@ function DashboardPemberi() {
         );
     };
 
+    // ========================================
+    // GAMBAR KEGIATAN DARI PUBLIC/IMAGES
+    // ========================================
+
+    const getGambarEvent = (event) => {
+        const daftarGambar = {
+            "Bantuan Pendidikan Anak Indonesia":
+                "/images/Bantuan Pendidikan Anak Indonesia.jpg",
+
+            "Program Bantuan Air Bersih":
+                "/images/Program Bantuan Air Bersih.jpg",
+
+            "Bantuan Korban Bencana Alam":
+                "/images/Bantuan Korban Bencana Alam.jpg",
+        };
+
+        const namaEvent = String(
+            event?.nama_event || ""
+        ).trim();
+
+        // Utamakan gambar lokal berdasarkan nama kegiatan
+        if (daftarGambar[namaEvent]) {
+            return daftarGambar[namaEvent];
+        }
+
+        // Jika tidak ada di daftar, gunakan gambar dari database
+        const gambar = event?.gambar;
+
+        if (!gambar) {
+            return "/images/Zakatara-banner.png";
+        }
+
+        const nilaiGambar = String(gambar)
+            .trim()
+            .replace(/\\/g, "/");
+
+        if (
+            nilaiGambar.startsWith("http://") ||
+            nilaiGambar.startsWith("https://")
+        ) {
+            return nilaiGambar;
+        }
+
+        if (nilaiGambar.startsWith("/uploads/")) {
+            return `http://localhost:5000${nilaiGambar}`;
+        }
+
+        if (nilaiGambar.startsWith("uploads/")) {
+            return `http://localhost:5000/${nilaiGambar}`;
+        }
+
+        if (nilaiGambar.startsWith("/")) {
+            return nilaiGambar;
+        }
+
+        return `http://localhost:5000/uploads/event/${nilaiGambar}`;
+    };
+
+    // ========================================
+    // TAMPILAN
+    // ========================================
+
     return (
         <div className="dashboard-pemberi">
 
@@ -88,6 +381,11 @@ function DashboardPemberi() {
                     src={slides[slideAktif].gambar}
                     alt="Kegiatan ZAKATARA"
                     className="pemberi-slider-image"
+                    onError={(e) => {
+                        e.currentTarget.onerror = null;
+                        e.currentTarget.src =
+                            "/images/Zakatara-banner.png";
+                    }}
                 />
 
                 <div className="pemberi-slider-overlay">
@@ -153,7 +451,11 @@ function DashboardPemberi() {
 
                             <div>
                                 <span>Total Donasi</span>
-                                <h3>Rp0</h3>
+                                <h3>
+                                    {loadingDonasi
+                                        ? "Memuat..."
+                                        : formatRupiah(totalDonasi)}
+                                </h3>
                             </div>
                         </div>
 
@@ -165,7 +467,11 @@ function DashboardPemberi() {
 
                             <div>
                                 <span>Jumlah Transaksi</span>
-                                <h3>0</h3>
+                                <h3>
+                                    {loadingDonasi
+                                        ? "Memuat..."
+                                        : jumlahTransaksi}
+                                </h3>
                             </div>
                         </div>
 
@@ -186,25 +492,44 @@ function DashboardPemberi() {
                             </Link>
                         </div>
 
-                        <div className="pemberi-aktivitas-kosong">
+                        <div className="pemberi-aktivitas-list">
 
-                            <div className="pemberi-aktivitas-icon">
-                                <ReceiptText size={25} />
-                            </div>
+                            {loadingDonasi ? (
+                                <p>Memuat aktivitas donasi...</p>
+                            ) : errorDonasi ? (
+                                <p>{errorDonasi}</p>
+                            ) : donasiTerakhir.length === 0 ? (
+                                <div className="pemberi-aktivitas-kosong">
+                                    <div className="pemberi-aktivitas-icon">
+                                        <HandHeart size={25} />
+                                    </div>
 
-                            <h4>Belum Ada Aktivitas Donasi</h4>
+                                    <h4>Belum Ada Aktivitas Donasi</h4>
 
-                            <p>
-                                Aktivitas donasi yang Anda lakukan
-                                akan ditampilkan di sini.
-                            </p>
+                                    <p>
+                                        Riwayat donasi Anda akan ditampilkan
+                                        di bagian ini.
+                                    </p>
+                                </div>
+                            ) : (
+                                donasiTerakhir.map((item) => (
+                                    <div key={item.id}>
+                                        <div>
+                                            <h4>{item.nama}</h4>
+                                            <p>
+                                                {formatTanggal(item.tanggal)}
+                                            </p>
+                                        </div>
 
-                            <Link to="/daftarevent">
-                                Jelajahi Program
-                                <ArrowRight size={15} />
-                            </Link>
+                                        <strong>
+                                            {formatRupiah(item.nominal)}
+                                        </strong>
+                                    </div>
+                                ))
+                            )}
 
                         </div>
+
                     </div>
 
                 </div>
@@ -237,6 +562,7 @@ function DashboardPemberi() {
                                 <Mail size={15} />
                                 Email
                             </span>
+
                             <strong>{emailPemberi}</strong>
                         </div>
 
@@ -254,6 +580,32 @@ function DashboardPemberi() {
 
             </section>
 
+            {/* SHORTCUT TUNAIKAN ZAKAT */}
+            <section className="pemberi-zakat-shortcut">
+
+                <div className="pemberi-zakat-shortcut-icon">
+                    <HandHeart size={30} />
+                </div>
+
+                <div className="pemberi-zakat-shortcut-content">
+                    <h2>Tunaikan Zakat Anda</h2>
+
+                    <p>
+                        Hitung dan tunaikan zakat penghasilan, zakat mal,
+                        maupun zakat fitrah dengan mudah melalui ZAKATARA.
+                    </p>
+                </div>
+
+                <Link
+                    to="/informasizakat#kalkulator-zakat"
+                    className="pemberi-zakat-shortcut-button"
+                >
+                    Tunaikan Zakat Sekarang
+                    <ArrowRight size={17} />
+                </Link>
+
+            </section>
+
             {/* KEGIATAN DAN PROGRAM */}
             <section className="pemberi-kegiatan">
 
@@ -261,6 +613,7 @@ function DashboardPemberi() {
 
                     <div>
                         <h2>Kegiatan dan Program Kebaikan</h2>
+
                         <p>
                             Ikuti berbagai kegiatan sosial dan program
                             donasi yang sedang berlangsung.
@@ -276,39 +629,57 @@ function DashboardPemberi() {
 
                 <div className="pemberi-kegiatan-grid">
 
-                    <Link
-                        to="/daftarevent"
-                        className="pemberi-event-card"
-                    >
-                        <img
-                            src="/images/kegiatan1.jpg"
-                            alt="Kegiatan berbagi"
-                        />
+                    {loadingEvent ? (
+                        <p>Memuat kegiatan dan program...</p>
+                    ) : errorEvent ? (
+                        <p>{errorEvent}</p>
+                    ) : dataEvent.length === 0 ? (
+                        <p>Belum ada kegiatan yang tersedia.</p>
+                    ) : (
+                        dataEvent.slice(0, 3).map((event) => (
+                            <Link
+                                to={`/detailevent/${event.id_event}`}
+                                className="pemberi-event-card"
+                                key={event.id_event}
+                            >
 
-                        <div>
-                            <h3>Program Berbagi</h3>
-                            <p>
-                                Lihat program berbagi untuk sesama.
-                            </p>
-                        </div>
-                    </Link>
+                                <img
+                                    src={encodeURI(
+                                        getGambarEvent(event)
+                                    )}
+                                    alt={
+                                        event.nama_event ||
+                                        "Gambar kegiatan ZAKATARA"
+                                    }
+                                    loading="lazy"
+                                    onError={(e) => {
+                                        e.currentTarget.onerror = null;
+                                        e.currentTarget.src =
+                                            "/images/Zakatara-banner.png";
+                                    }}
+                                />
 
-                    <Link
-                        to="/daftarevent"
-                        className="pemberi-event-card"
-                    >
-                        <img
-                            src="/images/kegiatan2.jpg"
-                            alt="Kegiatan sosial"
-                        />
+                                <div>
+                                    <span>
+                                        {event.kategori || "Kegiatan"}
+                                    </span>
 
-                        <div>
-                            <h3>Kegiatan Sosial</h3>
-                            <p>
-                                Ikuti kegiatan sosial bersama ZAKATARA.
-                            </p>
-                        </div>
-                    </Link>
+                                    <h3>{event.nama_event}</h3>
+
+                                    <small>
+                                        <CalendarDays size={14} />
+                                        {formatTanggal(event.tanggal_event)}
+                                    </small>
+
+                                    <small>
+                                        <MapPin size={14} />
+                                        {event.lokasi || "-"}
+                                    </small>
+                                </div>
+
+                            </Link>
+                        ))
+                    )}
 
                 </div>
 

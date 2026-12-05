@@ -1,15 +1,12 @@
-
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
-import { getQuestions } from "../data/questions";
 
 const API_URL = "http://localhost:5000/api";
 const QUESTIONS_PER_PAGE = 5;
 
-// Membaca respons server.
 async function readResponse(response, actionName) {
     const responseText = await response.text();
 
@@ -21,9 +18,7 @@ async function readResponse(response, actionName) {
     try {
         result = responseText ? JSON.parse(responseText) : {};
     } catch {
-        throw new Error(
-            `Respons server saat ${actionName} bukan JSON.`
-        );
+        throw new Error(`Respons server saat ${actionName} bukan JSON.`);
     }
 
     if (!response.ok) {
@@ -33,99 +28,396 @@ async function readResponse(response, actionName) {
     return result;
 }
 
+function normalisasiTipe(tipe) {
+    const tipeJawaban = String(tipe || "").trim().toLowerCase();
+
+    const tipeMap = {
+        pilihan: "radio",
+        radio: "radio",
+        dropdown: "dropdown",
+        checkbox: "checkbox",
+        singkat: "text",
+        text: "text",
+        paragraf: "textarea",
+        angka: "number",
+        nominal: "number",
+        number: "number",
+        tanggal: "date",
+        waktu: "time",
+        skala: "number",
+        file: "file",
+    };
+
+    return tipeMap[tipeJawaban] || tipeJawaban;
+}
+
+function jawabanSudahDiisi(value) {
+    if (Array.isArray(value)) {
+        return value.length > 0;
+    }
+
+    return (
+        value !== undefined &&
+        value !== null &&
+        String(value).trim() !== ""
+    );
+}
+
+function nilaiAktif(value) {
+    return (
+        value === true ||
+        value === 1 ||
+        ["1", "true", "ya", "yes"].includes(
+            String(value ?? "").trim().toLowerCase()
+        )
+    );
+}
+
+function parseOptions(options) {
+    if (typeof options === "string") {
+        try {
+            options = JSON.parse(options);
+        } catch {
+            return [];
+        }
+    }
+
+    return Array.isArray(options) ? options : [];
+}
+
 function Kuisioner() {
     const navigate = useNavigate();
     const location = useLocation();
 
     const nikPenerima = location.state?.nik;
 
-    // Mengambil pertanyaan aktif saat komponen pertama kali dimuat.
-    const [questions] = useState(() =>
-        getQuestions().filter((question) => question.active)
-    );
+    const [step, setStep] = useState("screening");
 
+    const [screening, setScreening] = useState(null);
+    const [selectedCodes, setSelectedCodes] = useState([]);
+
+    const [questions, setQuestions] = useState([]);
     const [currentPage, setCurrentPage] = useState(1);
+
     const [answers, setAnswers] = useState({});
     const [evidence, setEvidence] = useState({});
+
     const [errorMessage, setErrorMessage] = useState("");
+    const [isLoadingQuestions, setIsLoadingQuestions] = useState(true);
     const [isSubmitting, setIsSubmitting] = useState(false);
+
+    // Mengambil pertanyaan screening
+    useEffect(() => {
+        let isMounted = true;
+
+        const fetchScreening = async () => {
+            try {
+                const response = await fetch(`${API_URL}/screening`);
+
+                const result = await readResponse(
+                    response,
+                    "mengambil pertanyaan screening"
+                );
+
+                const dataScreening = Array.isArray(result.data)
+                    ? result.data
+                    : [];
+
+                if (isMounted) {
+                    setScreening(dataScreening[0] || null);
+                }
+            } catch (error) {
+                console.error("Gagal mengambil screening:", error);
+
+                if (isMounted) {
+                    setErrorMessage(
+                        error.message ||
+                        "Gagal mengambil pertanyaan screening."
+                    );
+                }
+            } finally {
+                if (isMounted) {
+                    setIsLoadingQuestions(false);
+                }
+            }
+        };
+
+        fetchScreening();
+
+        return () => {
+            isMounted = false;
+        };
+    }, []);
+
+    // Memilih kondisi screening
+    const handleScreeningChange = (kode, checked) => {
+        setSelectedCodes((previous) => {
+            // S1-I harus dipilih sendiri
+            if (kode === "S1-I") {
+                return checked ? ["S1-I"] : [];
+            }
+
+            // Pilihan kondisi lain menghapus S1-I
+            const withoutNone = previous.filter(
+                (item) => item !== "S1-I"
+            );
+
+            if (checked) {
+                return [...withoutNone, kode];
+            }
+
+            return withoutNone.filter(
+                (item) => item !== kode
+            );
+        });
+
+        setErrorMessage("");
+    };
+
+    // Memproses pilihan screening
+    const handleContinueScreening = async () => {
+        if (isSubmitting) return;
+
+        if (!nikPenerima) {
+            setErrorMessage(
+                "NIK calon penerima tidak ditemukan. Silakan ulangi proses pendaftaran."
+            );
+            return;
+        }
+
+        if (!selectedCodes.length) {
+            setErrorMessage(
+                "Silakan pilih minimal satu kondisi screening."
+            );
+            return;
+        }
+
+        setIsSubmitting(true);
+        setErrorMessage("");
+
+        try {
+            // Menyimpan jawaban screening
+            const responseScreening = await fetch(
+                `${API_URL}/jawaban-screening`,
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                    },
+                    body: JSON.stringify({
+                        nik_penerima: nikPenerima,
+                        id_screening: screening.id_screening,
+                        kode_kondisi: selectedCodes,
+                    }),
+                }
+            );
+
+            await readResponse(
+                responseScreening,
+                "menyimpan jawaban screening"
+            );
+
+            // Jika memilih S1-I
+            if (
+                selectedCodes.length === 1 &&
+                selectedCodes[0] === "S1-I"
+            ) {
+                setStep("none");
+                return;
+            }
+
+            const selectedOptions = screening.opsi_kondisi.filter(
+                (option) => selectedCodes.includes(option.kode)
+            );
+
+            // Mengambil ID kriteria yang berbeda
+            const criteriaList = [
+                ...new Set(
+                    selectedOptions
+                        .map((option) => Number(option.id_kriteria))
+                        .filter(
+                            (id) => Number.isInteger(id) && id > 0
+                        )
+                ),
+            ];
+
+            // Mengambil pertanyaan setiap asnaf
+            const questionResults = await Promise.all(
+                criteriaList.map(async (idKriteria) => {
+                    const response = await fetch(
+                        `${API_URL}/admin/pertanyaan?id_kriteria=${idKriteria}`
+                    );
+
+                    const result = await readResponse(
+                        response,
+                        `mengambil pertanyaan kriteria ${idKriteria}`
+                    );
+
+                    const optionAsnaf = selectedOptions.find(
+                        (option) =>
+                            Number(option.id_kriteria) === idKriteria
+                    );
+
+                    const data = Array.isArray(result.data)
+                        ? result.data
+                        : [];
+
+                    return data.map((item) => ({
+                        id: Number(item.id_pertanyaan),
+                        id_kriteria: Number(item.id_kriteria),
+                        asnaf: optionAsnaf?.asnaf || "Asnaf",
+                        question: item.pertanyaan,
+                        type: normalisasiTipe(item.tipe_jawaban),
+                        options: parseOptions(item.opsi_jawaban),
+                        required: nilaiAktif(item.wajib_diisi),
+                        showEvidence: nilaiAktif(
+                            item.tampilkan_upload_jika_ya
+                        ),
+                        uploadWajib: nilaiAktif(item.upload_wajib),
+                        labelUpload:
+                            item.label_upload || "Bukti Pendukung",
+                        urutan: Number(item.urutan) || 1,
+                    }));
+                })
+            );
+
+            const combinedQuestions = questionResults.flat();
+
+            combinedQuestions.sort(
+                (a, b) =>
+                    a.id_kriteria - b.id_kriteria ||
+                    a.urutan - b.urutan ||
+                    a.id - b.id
+            );
+
+            setQuestions(combinedQuestions);
+            setCurrentPage(1);
+            setStep("questions");
+        } catch (error) {
+            console.error("Gagal memproses screening:", error);
+
+            setErrorMessage(
+                error.message ||
+                "Gagal memuat pertanyaan lanjutan."
+            );
+        } finally {
+            setIsSubmitting(false);
+        }
+    };
 
     const totalPages = Math.ceil(
         questions.length / QUESTIONS_PER_PAGE
     );
 
-    const startIndex = (currentPage - 1) * QUESTIONS_PER_PAGE;
+    const startIndex =
+        (currentPage - 1) * QUESTIONS_PER_PAGE;
 
     const currentQuestions = questions.slice(
         startIndex,
         startIndex + QUESTIONS_PER_PAGE
     );
 
-    // Menyimpan jawaban.
+    // Mengisi jawaban
     const handleAnswer = (questionId, value) => {
-        setAnswers((previousAnswers) => ({
-            ...previousAnswers,
+        setAnswers((previous) => ({
+            ...previous,
             [questionId]: value,
         }));
 
-        if (value === "Tidak") {
-            setEvidence((previousEvidence) => {
-                const updatedEvidence = { ...previousEvidence };
-                delete updatedEvidence[questionId];
-                return updatedEvidence;
+        // Hapus file hanya jika jawaban dikosongkan.
+        // Jika jawaban berubah dari "Ya" ke pilihan lain, file tetap disimpan.
+        if (!jawabanSudahDiisi(value)) {
+            setEvidence((previous) => {
+                const updated = { ...previous };
+                delete updated[questionId];
+                return updated;
             });
         }
 
         setErrorMessage("");
     };
 
-    // Menyimpan bukti pendukung.
+    // Jawaban checkbox pertanyaan lanjutan
+    const handleCheckboxAnswer = (
+        questionId,
+        option,
+        checked
+    ) => {
+        const previousValue = answers[questionId] || [];
+
+        const updatedValue = checked
+            ? [...previousValue, option]
+            : previousValue.filter((item) => item !== option);
+
+        handleAnswer(questionId, updatedValue);
+    };
+
+    // Upload bukti pendukung
     const handleEvidence = (questionId, file) => {
         if (!file) return;
 
-        setEvidence((previousEvidence) => ({
-            ...previousEvidence,
+        const allowedTypes = [
+            "image/jpeg",
+            "image/png",
+            "application/pdf",
+        ];
+
+        if (!allowedTypes.includes(file.type)) {
+            setErrorMessage(
+                "Format file harus JPG, PNG, atau PDF."
+            );
+            return;
+        }
+
+        if (file.size > 10 * 1024 * 1024) {
+            setErrorMessage(
+                "Ukuran file maksimal 10 MB."
+            );
+            return;
+        }
+
+        setEvidence((previous) => ({
+            ...previous,
             [questionId]: file,
         }));
 
         setErrorMessage("");
     };
 
-    // Memvalidasi halaman saat ini.
-    const validateCurrentPage = () => {
-        const unansweredQuestions = currentQuestions.filter(
+    // Validasi pertanyaan
+    const validateQuestions = (questionList) => {
+        const unansweredQuestions = questionList.filter(
             (question) => {
-                const answer = answers[question.id];
+                if (!question.required) return false;
 
-                return (
-                    answer === undefined ||
-                    answer === null ||
-                    String(answer).trim() === ""
+                if (question.type === "file") {
+                    return !evidence[question.id];
+                }
+
+                return !jawabanSudahDiisi(
+                    answers[question.id]
                 );
             }
         );
 
-        const missingEvidence = currentQuestions.filter(
+        const missingEvidence = questionList.filter(
             (question) =>
-                question.requireEvidence &&
-                answers[question.id] === "Ya" &&
+                question.uploadWajib &&
+                jawabanSudahDiisi(answers[question.id]) &&
                 !evidence[question.id]
         );
 
         if (unansweredQuestions.length > 0) {
             setErrorMessage(
-                "Masih ada pertanyaan yang belum dijawab. " +
-                "Silakan lengkapi terlebih dahulu."
+                "Masih ada pertanyaan wajib yang belum dijawab atau file yang belum diunggah."
             );
-
             return false;
         }
 
         if (missingEvidence.length > 0) {
             setErrorMessage(
-                "Ada bukti pendukung yang belum diunggah."
+                "Ada bukti pendukung wajib yang belum diunggah."
             );
-
             return false;
         }
 
@@ -133,12 +425,11 @@ function Kuisioner() {
         return true;
     };
 
-    // Halaman berikutnya.
     const handleNext = () => {
-        if (!validateCurrentPage()) return;
+        if (!validateQuestions(currentQuestions)) return;
 
         if (currentPage < totalPages) {
-            setCurrentPage((previousPage) => previousPage + 1);
+            setCurrentPage((previous) => previous + 1);
 
             window.scrollTo({
                 top: 0,
@@ -147,12 +438,11 @@ function Kuisioner() {
         }
     };
 
-    // Halaman sebelumnya.
     const handlePrevious = () => {
         setErrorMessage("");
 
         if (currentPage > 1) {
-            setCurrentPage((previousPage) => previousPage - 1);
+            setCurrentPage((previous) => previous - 1);
 
             window.scrollTo({
                 top: 0,
@@ -161,65 +451,55 @@ function Kuisioner() {
         }
     };
 
-    // Mengirim jawaban dan bukti pendukung.
+    // Kembali ke screening
+    const handleBackToScreening = () => {
+        setStep("screening");
+        setErrorMessage("");
+
+        window.scrollTo({
+            top: 0,
+            behavior: "smooth",
+        });
+    };
+
+    // Mengirim jawaban kuesioner
     const handleSubmit = async () => {
         if (isSubmitting) return;
 
         if (!nikPenerima) {
             setErrorMessage(
-                "NIK calon penerima tidak ditemukan. " +
-                "Silakan ulangi proses pendaftaran."
+                "NIK calon penerima tidak ditemukan. Silakan ulangi proses pendaftaran."
             );
-
             return;
         }
 
-        const unansweredQuestions = questions.filter(
-            (question) => {
-                const answer = answers[question.id];
+        if (!validateQuestions(questions)) return;
 
-                return (
-                    answer === undefined ||
-                    answer === null ||
-                    String(answer).trim() === ""
-                );
-            }
-        );
+        const jawabanKuesioner = questions
+            .filter(
+                (question) =>
+                    question.type !== "file" &&
+                    jawabanSudahDiisi(answers[question.id])
+            )
+            .map((question) => ({
+                id_pertanyaan: Number(question.id),
+                nilai_jawaban: answers[question.id],
+            }));
 
-        const missingEvidence = questions.filter(
-            (question) =>
-                question.requireEvidence &&
-                answers[question.id] === "Ya" &&
-                !evidence[question.id]
-        );
-
-        if (unansweredQuestions.length > 0) {
+        if (
+            jawabanKuesioner.length === 0 &&
+            Object.keys(evidence).length === 0
+        ) {
             setErrorMessage(
-                "Masih ada pertanyaan yang belum dijawab. " +
-                "Silakan lengkapi terlebih dahulu."
+                "Belum ada jawaban yang dapat disimpan."
             );
-
             return;
         }
-
-        if (missingEvidence.length > 0) {
-            setErrorMessage(
-                "Masih ada bukti pendukung yang belum diunggah."
-            );
-
-            return;
-        }
-
-        const jawabanKuesioner = questions.map((question) => ({
-            id_kriteria: Number(question.id),
-            nilai_jawaban: answers[question.id],
-        }));
 
         setErrorMessage("");
         setIsSubmitting(true);
 
         try {
-            // 1. Simpan jawaban kuesioner.
             const response = await fetch(
                 `${API_URL}/jawaban-kuesioner`,
                 {
@@ -239,32 +519,32 @@ function Kuisioner() {
                 "menyimpan jawaban kuesioner"
             );
 
-            // 2. Ambil token dari respons backend.
             const tokenPengajuan =
                 jawabanData.pengajuan?.token_verifikasi;
 
             if (!tokenPengajuan) {
                 throw new Error(
-                    "Jawaban berhasil disimpan, tetapi token " +
-                    "pengajuan tidak ditemukan dari server."
+                    "Token pengajuan tidak ditemukan dari server."
                 );
             }
 
-            // 3. Unggah bukti pendukung.
+            // Upload bukti pendukung
             for (const question of questions) {
                 const file = evidence[question.id];
 
-                if (!file || answers[question.id] !== "Ya") {
-                    continue;
-                }
+                if (!file) continue;
 
                 const formData = new FormData();
 
                 formData.append("file", file);
                 formData.append("nik_penerima", nikPenerima);
                 formData.append(
-                    "id_kriteria",
+                    "id_pertanyaan",
                     String(question.id)
+                );
+                formData.append(
+                    "id_kriteria",
+                    String(question.id_kriteria)
                 );
 
                 const uploadResponse = await fetch(
@@ -281,11 +561,9 @@ function Kuisioner() {
                 );
             }
 
-            // 4. Arahkan ke halaman status menggunakan token.
             navigate(
                 `/pengajuan/${encodeURIComponent(tokenPengajuan)}`
             );
-
         } catch (error) {
             console.error(
                 "Gagal menyimpan kuesioner:",
@@ -301,6 +579,272 @@ function Kuisioner() {
         }
     };
 
+    // Tampilan pertanyaan lanjutan
+    const renderQuestion = (question, index) => {
+        // Bukti muncul setelah pertanyaan dijawab,
+        // baik jawabannya berupa isian maupun pilihan.
+        const tampilkanBukti =
+            (question.showEvidence || question.uploadWajib) &&
+            jawabanSudahDiisi(answers[question.id]);
+
+        return (
+            <div className="question-card" key={question.id}>
+                <div className="question-number">
+                    Pertanyaan {startIndex + index + 1}
+                </div>
+
+                <h3>
+                    {question.question}
+
+                    {question.required && (
+                        <span style={{ color: "red" }}> *</span>
+                    )}
+                </h3>
+
+                {question.type === "radio" && (
+                    <div className="answer-options">
+                        {question.options.length > 0 ? (
+                            question.options.map((option) => (
+                                <label
+                                    key={option}
+                                    className="answer-option"
+                                >
+                                    <input
+                                        type="radio"
+                                        name={`question-${question.id}`}
+                                        value={option}
+                                        checked={
+                                            answers[question.id] === option
+                                        }
+                                        onChange={() =>
+                                            handleAnswer(
+                                                question.id,
+                                                option
+                                            )
+                                        }
+                                    />
+                                    <span>{option}</span>
+                                </label>
+                            ))
+                        ) : (
+                            <p>
+                                Belum ada opsi jawaban tersedia untuk
+                                pertanyaan ini.
+                            </p>
+                        )}
+                    </div>
+                )}
+
+                {question.type === "dropdown" && (
+                    question.options.length > 0 ? (
+                        <select
+                            className="answer-input"
+                            value={answers[question.id] || ""}
+                            onChange={(event) =>
+                                handleAnswer(
+                                    question.id,
+                                    event.target.value
+                                )
+                            }
+                        >
+                            <option value="">Pilih jawaban</option>
+
+                            {question.options.map((option) => (
+                                <option key={option} value={option}>
+                                    {option}
+                                </option>
+                            ))}
+                        </select>
+                    ) : (
+                        <p>Belum ada opsi jawaban tersedia.</p>
+                    )
+                )}
+
+                {question.type === "checkbox" && (
+                    <div className="answer-options">
+                        {question.options.length > 0 ? (
+                            question.options.map((option) => (
+                                <label
+                                    key={option}
+                                    className="answer-option"
+                                >
+                                    <input
+                                        type="checkbox"
+                                        checked={(
+                                            answers[question.id] || []
+                                        ).includes(option)}
+                                        onChange={(event) =>
+                                            handleCheckboxAnswer(
+                                                question.id,
+                                                option,
+                                                event.target.checked
+                                            )
+                                        }
+                                    />
+                                    <span>{option}</span>
+                                </label>
+                            ))
+                        ) : (
+                            <p>
+                                Belum ada opsi jawaban tersedia.
+                            </p>
+                        )}
+                    </div>
+                )}
+
+                {question.type === "text" && (
+                    <input
+                        type="text"
+                        className="answer-input"
+                        value={answers[question.id] || ""}
+                        onChange={(event) =>
+                            handleAnswer(
+                                question.id,
+                                event.target.value
+                            )
+                        }
+                        placeholder="Masukkan jawaban Anda"
+                    />
+                )}
+
+                {question.type === "textarea" && (
+                    <textarea
+                        className="answer-input"
+                        rows={4}
+                        value={answers[question.id] || ""}
+                        onChange={(event) =>
+                            handleAnswer(
+                                question.id,
+                                event.target.value
+                            )
+                        }
+                        placeholder="Masukkan jawaban Anda"
+                    />
+                )}
+
+                {question.type === "number" && (
+                    <input
+                        type="number"
+                        className="answer-input"
+                        min="0"
+                        value={answers[question.id] || ""}
+                        onChange={(event) =>
+                            handleAnswer(
+                                question.id,
+                                event.target.value
+                            )
+                        }
+                        placeholder="Masukkan nominal atau angka"
+                    />
+                )}
+
+                {question.type === "date" && (
+                    <input
+                        type="date"
+                        className="answer-input"
+                        value={answers[question.id] || ""}
+                        onChange={(event) =>
+                            handleAnswer(
+                                question.id,
+                                event.target.value
+                            )
+                        }
+                    />
+                )}
+
+                {question.type === "time" && (
+                    <input
+                        type="time"
+                        className="answer-input"
+                        value={answers[question.id] || ""}
+                        onChange={(event) =>
+                            handleAnswer(
+                                question.id,
+                                event.target.value
+                            )
+                        }
+                    />
+                )}
+
+                {question.type === "file" && (
+                    <div className="evidence-upload">
+                        <label>{question.labelUpload}</label>
+
+                        <p>
+                            Jika tersedia, unggah bukti pendukung
+                            yang sesuai.
+                        </p>
+
+                        <input
+                            type="file"
+                            accept=".jpg,.jpeg,.png,.pdf"
+                            onChange={(event) =>
+                                handleEvidence(
+                                    question.id,
+                                    event.target.files[0]
+                                )
+                            }
+                        />
+
+                        {evidence[question.id] && (
+                            <small>
+                                File dipilih: {evidence[question.id].name}
+                            </small>
+                        )}
+                    </div>
+                )}
+
+                {tampilkanBukti && (
+                    <div className="evidence-upload">
+                        <label>{question.labelUpload}</label>
+
+                        <p>
+                            Silakan unggah bukti pendukung jika tersedia.
+                        </p>
+
+                        {question.uploadWajib && (
+                            <small>Bukti wajib diunggah.</small>
+                        )}
+
+                        <input
+                            type="file"
+                            accept=".jpg,.jpeg,.png,.pdf"
+                            onChange={(event) =>
+                                handleEvidence(
+                                    question.id,
+                                    event.target.files[0]
+                                )
+                            }
+                        />
+
+                        {evidence[question.id] && (
+                            <small>
+                                File dipilih: {evidence[question.id].name}
+                            </small>
+                        )}
+                    </div>
+                )}
+            </div>
+        );
+    };
+
+    if (isLoadingQuestions) {
+        return (
+            <>
+                <Navbar />
+
+                <main className="kuesioner-page">
+                    <section className="kuesioner-header">
+                        <h1>Kuesioner Kelayakan Mustahiq</h1>
+                        <p>Memuat pertanyaan screening...</p>
+                    </section>
+                </main>
+
+                <Footer />
+            </>
+        );
+    }
+
     return (
         <>
             <Navbar />
@@ -310,32 +854,9 @@ function Kuisioner() {
                     <h1>Kuesioner Kelayakan Mustahiq</h1>
 
                     <p>
-                        Jawablah setiap pertanyaan sesuai dengan
-                        kondisi Anda yang sebenarnya.
+                        Jawablah pertanyaan sesuai dengan kondisi
+                        Anda yang sebenarnya.
                     </p>
-
-                    <div className="progress-info">
-                        <span>
-                            Halaman {currentPage} dari {totalPages}
-                        </span>
-
-                        <span>
-                            {questions.length} Pertanyaan
-                        </span>
-                    </div>
-
-                    <div className="progress-bar">
-                        <div
-                            className="progress-fill"
-                            style={{
-                                width: `${
-                                    totalPages > 0
-                                        ? (currentPage / totalPages) * 100
-                                        : 0
-                                }%`,
-                            }}
-                        />
-                    </div>
                 </section>
 
                 {errorMessage && (
@@ -362,137 +883,222 @@ function Kuisioner() {
                     </div>
                 )}
 
-                <section className="question-container">
-                    {currentQuestions.map((question, index) => (
-                        <div
-                            className="question-card"
-                            key={question.id}
-                        >
-                            <div className="question-number">
-                                Pertanyaan {startIndex + index + 1}
-                            </div>
+                {/* TAHAP 1: SCREENING */}
+                {step === "screening" && (
+                    <section className="question-container">
+                        {screening ? (
+                            <>
+                                <div className="question-card screening-card">
+                                    <div className="question-number">
+                                        Screening
+                                    </div>
 
-                            <h3>{question.question}</h3>
+                                    <h3>
+                                        {screening.pertanyaan}
+                                        <span style={{ color: "red", marginLeft: "4px" }}>*</span>
+                                    </h3>
 
-                            {question.type === "radio" && (
-                                <div className="answer-options">
-                                    {question.options.map((option) => (
-                                        <label
-                                            key={option}
-                                            className="answer-option"
-                                        >
-                                            <input
-                                                type="radio"
-                                                name={`question-${question.id}`}
-                                                value={option}
-                                                checked={
-                                                    answers[question.id] === option
-                                                }
-                                                onChange={(event) =>
-                                                    handleAnswer(
-                                                        question.id,
-                                                        event.target.value
-                                                    )
-                                                }
-                                            />
+                                    <p>
+                                        Wajib diisi.
+                                        Pilih semua kondisi yang sesuai dengan keadaan Anda saat ini.
+                                        <span style={{ color: "red" }}>*</span>
+                                    </p>
 
-                                            <span>{option}</span>
-                                        </label>
-                                    ))}
-                                </div>
-                            )}
+                                    {/* CLASS KHUSUS SCREENING */}
+                                    <div className="screening-options">
+                                        {screening.opsi_kondisi.map(
+                                            (option) => (
+                                                <label
+                                                    key={option.kode}
+                                                    className="screening-option"
+                                                >
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={selectedCodes.includes(
+                                                            option.kode
+                                                        )}
+                                                        onChange={(event) =>
+                                                            handleScreeningChange(
+                                                                option.kode,
+                                                                event.target.checked
+                                                            )
+                                                        }
+                                                    />
 
-                            {question.type === "text" && (
-                                <input
-                                    type="text"
-                                    className="answer-input"
-                                    value={answers[question.id] || ""}
-                                    onChange={(event) =>
-                                        handleAnswer(
-                                            question.id,
-                                            event.target.value
-                                        )
-                                    }
-                                    placeholder="Masukkan jawaban Anda"
-                                />
-                            )}
-
-                            {question.type === "number" && (
-                                <input
-                                    type="number"
-                                    className="answer-input"
-                                    value={answers[question.id] || ""}
-                                    onChange={(event) =>
-                                        handleAnswer(
-                                            question.id,
-                                            event.target.value
-                                        )
-                                    }
-                                    placeholder="Masukkan nominal"
-                                />
-                            )}
-
-                            {question.requireEvidence &&
-                                answers[question.id] === "Ya" && (
-                                    <div className="evidence-upload">
-                                        <label>Bukti Pendukung</label>
-
-                                        <p>
-                                            Pertanyaan ini membutuhkan
-                                            bukti pendukung. Silakan
-                                            unggah dokumen yang sesuai.
-                                        </p>
-
-                                        <input
-                                            type="file"
-                                            accept=".jpg,.jpeg,.png,.pdf"
-                                            onChange={(event) =>
-                                                handleEvidence(
-                                                    question.id,
-                                                    event.target.files[0]
-                                                )
-                                            }
-                                        />
-
-                                        {evidence[question.id] && (
-                                            <small>
-                                                File dipilih:{" "}
-                                                {evidence[question.id].name}
-                                            </small>
+                                                    <span>
+                                                        {option.kondisi}
+                                                    </span>
+                                                </label>
+                                            )
                                         )}
                                     </div>
-                                )}
+
+                                    <small className="screening-note">
+                                        Screening hanya digunakan untuk
+                                        menampilkan pertanyaan lanjutan.
+                                        Pilihan ini belum menjadi hasil
+                                        akhir penentuan mustahik.
+                                    </small>
+                                </div>
+
+                                <div className="question-navigation">
+                                    <button
+                                        type="button"
+                                        onClick={handleContinueScreening}
+                                        disabled={
+                                            isSubmitting ||
+                                            selectedCodes.length === 0
+                                        }
+                                    >
+                                        {isSubmitting
+                                            ? "Memproses..."
+                                            : "Lanjut"}
+                                    </button>
+                                </div>
+                            </>
+                        ) : (
+                            <p>
+                                Pertanyaan screening belum tersedia.
+                            </p>
+                        )}
+                    </section>
+                )}
+
+                {/* TAHAP KHUSUS: TIDAK ADA KONDISI */}
+                {step === "none" && (
+                    <section className="question-container">
+                        <div className="question-card">
+                            <h3>Tidak Ada Kondisi yang Dipilih</h3>
+
+                            <p>
+                                Anda memilih "Tidak ada kondisi di atas".
+                                Oleh karena itu, tidak ada pertanyaan
+                                lanjutan asnaf yang ditampilkan.
+                            </p>
+
+                            <p>
+                                Silakan hubungi petugas atau admin
+                                untuk mendapatkan informasi lebih lanjut
+                                mengenai proses pengajuan.
+                            </p>
                         </div>
-                    ))}
-                </section>
 
-                <div className="question-navigation">
-                    <button
-                        type="button"
-                        onClick={handlePrevious}
-                        disabled={currentPage === 1 || isSubmitting}
-                    >
-                        Sebelumnya
-                    </button>
+                        <div className="question-navigation">
+                            <button
+                                type="button"
+                                onClick={handleBackToScreening}
+                            >
+                                Kembali ke Screening
+                            </button>
+                        </div>
+                    </section>
+                )}
 
-                    {currentPage < totalPages ? (
-                        <button
-                            type="button"
-                            onClick={handleNext}
-                            disabled={isSubmitting}
-                        >
-                            Berikutnya
-                        </button>
-                    ) : (
-                        <button
-                            type="button"
-                            onClick={handleSubmit}
-                            disabled={isSubmitting}
-                        >
-                            {isSubmitting ? "Menyimpan..." : "Selesai"}
-                        </button>
-                    )}
-                </div>
+                {/* TAHAP 2: PERTANYAAN LANJUTAN */}
+                {step === "questions" && (
+                    <>
+                        <section className="kuesioner-header">
+                            <div className="progress-info">
+                                <span>
+                                    Halaman {currentPage} dari {totalPages}
+                                </span>
+
+                                <span>
+                                    {questions.length} Pertanyaan
+                                </span>
+                            </div>
+
+                            <div className="progress-bar">
+                                <div
+                                    className="progress-fill"
+                                    style={{
+                                        width: `${
+                                            totalPages > 0
+                                                ? (currentPage / totalPages) * 100
+                                                : 0
+                                        }%`,
+                                    }}
+                                />
+                            </div>
+
+                            <p>
+                                Bagian pertanyaan ditampilkan berdasarkan
+                                kondisi yang Anda pilih pada screening.
+                            </p>
+                        </section>
+
+                        {questions.length === 0 ? (
+                            <section className="question-container">
+                                <div className="question-card">
+                                    <h3>
+                                        Pertanyaan lanjutan belum tersedia
+                                    </h3>
+
+                                    <p>
+                                        Belum ada pertanyaan yang terdaftar
+                                        untuk kondisi yang dipilih.
+                                        Silakan kembali ke screening atau
+                                        hubungi admin.
+                                    </p>
+                                </div>
+
+                                <div className="question-navigation">
+                                    <button
+                                        type="button"
+                                        onClick={handleBackToScreening}
+                                    >
+                                        Kembali
+                                    </button>
+                                </div>
+                            </section>
+                        ) : (
+                            <>
+                                <section className="question-container">
+                                   {currentQuestions.map((question, index) => (
+                                        <div key={question.id}>
+                                            {renderQuestion(question, index)}
+                                        </div>
+                                    ))}
+                                </section>
+                                <div className="question-navigation">
+                                    <button
+                                        type="button"
+                                        onClick={
+                                            currentPage === 1
+                                                ? handleBackToScreening
+                                                : handlePrevious
+                                        }
+                                        disabled={isSubmitting}
+                                    >
+                                        {currentPage === 1
+                                            ? "Kembali ke Screening"
+                                            : "Sebelumnya"}
+                                    </button>
+
+                                    {currentPage < totalPages ? (
+                                        <button
+                                            type="button"
+                                            onClick={handleNext}
+                                            disabled={isSubmitting}
+                                        >
+                                            Berikutnya
+                                        </button>
+                                    ) : (
+                                        <button
+                                            type="button"
+                                            onClick={handleSubmit}
+                                            disabled={isSubmitting}
+                                        >
+                                            {isSubmitting
+                                                ? "Menyimpan..."
+                                                : "Selesai"}
+                                        </button>
+                                    )}
+                                </div>
+                            </>
+                        )}
+                    </>
+                )}
             </main>
 
             <Footer />

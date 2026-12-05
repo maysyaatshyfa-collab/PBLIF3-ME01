@@ -1,5 +1,6 @@
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 
-import { useState } from "react";
 import {
     BookOpen,
     Heart,
@@ -10,8 +11,11 @@ import {
     Wallet,
     Coins,
     RotateCcw,
+    X,
+    ShieldCheck,
 } from "lucide-react";
 
+import zakataraLogo from "../assets/zakatara-logo.png";
 import "../index.css";
 
 const daftarAsnaf = [
@@ -58,6 +62,8 @@ const daftarAsnaf = [
 ];
 
 function InformasiZakat() {
+    const navigate = useNavigate();
+
     const [jenisHitung, setJenisHitung] = useState("penghasilan");
 
     const [penghasilan, setPenghasilan] = useState("");
@@ -68,8 +74,63 @@ function InformasiZakat() {
 
     const [hasilZakat, setHasilZakat] = useState(null);
 
+    // STATE PEMBAYARAN
+    const [showPaymentModal, setShowPaymentModal] = useState(false);
+    const [isPaying, setIsPaying] = useState(false);
+    const [paymentMessage, setPaymentMessage] = useState("");
+    const [paymentError, setPaymentError] = useState("");
+
     const NISAB_PENGHASILAN = 7640144;
     const NISAB_EMAS = 85;
+
+    const CLIENT_KEY = import.meta.env.VITE_MIDTRANS_CLIENT_KEY;
+
+    // OTOMATIS MENUJU KALKULATOR DARI SHORTCUT DASHBOARD
+    useEffect(() => {
+        if (window.location.hash === "#kalkulator-zakat") {
+            const kalkulator = document.getElementById("kalkulator-zakat");
+
+            if (kalkulator) {
+                setTimeout(() => {
+                    kalkulator.scrollIntoView({
+                        behavior: "smooth",
+                        block: "start",
+                    });
+                }, 100);
+            }
+        }
+    }, []);
+
+    // MEMUAT MIDTRANS SNAP SANDBOX
+    useEffect(() => {
+        if (!CLIENT_KEY) {
+            console.error("VITE_MIDTRANS_CLIENT_KEY belum diatur.");
+            return;
+        }
+
+        if (document.getElementById("midtrans-snap-script")) {
+            return;
+        }
+
+        const script = document.createElement("script");
+
+        script.id = "midtrans-snap-script";
+        script.src = "https://app.sandbox.midtrans.com/snap/snap.js";
+        script.setAttribute("data-client-key", CLIENT_KEY);
+        script.setAttribute("data-environment", "sandbox");
+        script.async = true;
+
+        script.onerror = () => {
+            console.error("Gagal memuat Midtrans Snap.");
+        };
+
+        document.body.appendChild(script);
+
+        return () => {
+            // Script tidak dihapus agar dapat digunakan kembali
+            // ketika halaman dibuka ulang.
+        };
+    }, [CLIENT_KEY]);
 
     const formatRupiah = (angka) => {
         return new Intl.NumberFormat("id-ID", {
@@ -136,10 +197,13 @@ function InformasiZakat() {
         }
 
         setHasilZakat({
-            nominal,
+            nominal: Math.round(nominal),
             wajib,
             keterangan,
         });
+
+        setPaymentError("");
+        setPaymentMessage("");
     };
 
     const resetKalkulator = () => {
@@ -149,6 +213,152 @@ function InformasiZakat() {
         setJumlahJiwa("1");
         setNominalFitrah("50000");
         setHasilZakat(null);
+        setPaymentError("");
+        setPaymentMessage("");
+        setShowPaymentModal(false);
+    };
+
+    // MENENTUKAN JENIS ZAKAT UNTUK DATABASE
+    const getJenisZakat = () => {
+        if (jenisHitung === "penghasilan") {
+            return "Zakat Penghasilan";
+        }
+
+        if (jenisHitung === "mal") {
+            return "Zakat Maal";
+        }
+
+        return "Zakat Fitrah";
+    };
+
+    // MEMBUKA POPUP KONFIRMASI
+    const bukaKonfirmasiPembayaran = () => {
+        const akun = JSON.parse(
+            sessionStorage.getItem("akun") || "{}"
+        );
+
+        const role = sessionStorage.getItem("role");
+
+        if (role !== "pemberi" || !akun.id_pemberi) {
+            alert("Silakan login menggunakan akun pemberi zakat terlebih dahulu.");
+            return;
+        }
+
+        if (!hasilZakat || !hasilZakat.wajib || hasilZakat.nominal < 1000) {
+            alert("Hasil perhitungan zakat belum memenuhi ketentuan pembayaran.");
+            return;
+        }
+
+        setPaymentError("");
+        setPaymentMessage("");
+        setShowPaymentModal(true);
+    };
+
+    // MEMBUAT TRANSAKSI DAN MEMBUKA MIDTRANS
+    const handleKonfirmasiPembayaran = async () => {
+        if (isPaying) return;
+
+        setIsPaying(true);
+        setPaymentError("");
+
+        try {
+            const akun = JSON.parse(
+                sessionStorage.getItem("akun") || "{}"
+            );
+
+            const idPemberi = akun.id_pemberi;
+
+            if (!idPemberi) {
+                throw new Error("ID akun pemberi tidak ditemukan. Silakan login kembali.");
+            }
+
+            if (!CLIENT_KEY) {
+                throw new Error("Client Key Midtrans belum diatur di file .env frontend.");
+            }
+
+            const response = await fetch(
+                "http://localhost:5000/api/zakat/create",
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                    },
+                    body: JSON.stringify({
+                        id_pemberi: idPemberi,
+                        jenis_zakat: getJenisZakat(),
+                        nominal: hasilZakat.nominal,
+                    }),
+                }
+            );
+
+            const result = await response.json();
+
+            if (!response.ok) {
+                throw new Error(
+                    result.message || "Gagal membuat transaksi zakat."
+                );
+            }
+
+            if (!result.snap_token) {
+                throw new Error("Token pembayaran Midtrans tidak ditemukan.");
+            }
+
+            if (!window.snap) {
+                throw new Error("Midtrans belum siap. Silakan coba kembali.");
+            }
+
+            setShowPaymentModal(false);
+            setIsPaying(false);
+
+            // MEMBUKA PEMBAYARAN MIDTRANS
+            window.snap.pay(result.snap_token, {
+
+                // PEMBAYARAN BERHASIL
+                onSuccess: function (hasilMidtrans) {
+                    navigate("/pembayaran-berhasil", {
+                        state: {
+                            jenisZakat: getJenisZakat(),
+                            nominal: hasilZakat.nominal,
+                            orderId: result.order_id,
+                            tanggal: new Date().toISOString(),
+                            metodePembayaran:
+                                hasilMidtrans?.payment_type || "Midtrans",
+                            status: "Success",
+                        },
+                    });
+                },
+
+                // PEMBAYARAN MASIH MENUNGGU
+                onPending: function () {
+                    setPaymentMessage(
+                        "Pembayaran masih menunggu penyelesaian. Silakan selesaikan pembayaran sesuai instruksi Midtrans."
+                    );
+                },
+
+                // PEMBAYARAN GAGAL
+                onError: function () {
+                    setPaymentError(
+                        "Pembayaran mengalami kendala. Silakan coba kembali."
+                    );
+                },
+
+                // POPUP MIDTRANS DITUTUP
+                onClose: function () {
+                    console.log(
+                        "Popup pembayaran ditutup. Status transaksi menunggu notifikasi Midtrans."
+                    );
+                },
+            });
+
+        } catch (error) {
+            console.error("Pembayaran zakat gagal:", error);
+
+            setPaymentError(
+                error.message || "Terjadi kesalahan saat membuat pembayaran."
+            );
+
+            setIsPaying(false);
+        }
     };
 
     return (
@@ -272,7 +482,10 @@ function InformasiZakat() {
             </section>
 
             {/* KALKULATOR ZAKAT */}
-            <section className="kalkulator-zakat-section">
+            <section
+                id="kalkulator-zakat"
+                className="kalkulator-zakat-section"
+            >
                 <div className="informasi-zakat-section-title">
                     <span className="informasi-zakat-icon">
                         <Calculator size={21} />
@@ -468,6 +681,18 @@ function InformasiZakat() {
                                 </strong>
 
                                 <p>{hasilZakat.keterangan}</p>
+
+                                {/* TOMBOL BAYAR ZAKAT */}
+                                {hasilZakat.wajib && hasilZakat.nominal >= 1000 && (
+                                    <button
+                                        type="button"
+                                        className="btn-bayar-zakat"
+                                        onClick={bukaKonfirmasiPembayaran}
+                                    >
+                                        <Heart size={18} />
+                                        Bayar Zakat Sekarang
+                                    </button>
+                                )}
                             </div>
                         )}
                     </div>
@@ -521,6 +746,129 @@ function InformasiZakat() {
                 nisab, haul, dan nominal zakat fitrah dapat berbeda
                 berdasarkan jenis harta dan ketetapan lembaga zakat.
             </p>
+
+            {/* POPUP KONFIRMASI PEMBAYARAN */}
+            {showPaymentModal && (
+                <div
+                    className="zakat-payment-overlay"
+                    onMouseDown={(e) => {
+                        if (e.target === e.currentTarget && !isPaying) {
+                            setShowPaymentModal(false);
+                        }
+                    }}
+                >
+                    <div
+                        className="zakat-payment-modal"
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="zakat-payment-title"
+                    >
+                        <button
+                            type="button"
+                            className="zakat-payment-close"
+                            onClick={() => setShowPaymentModal(false)}
+                            disabled={isPaying}
+                            aria-label="Tutup popup"
+                        >
+                            <X size={21} />
+                        </button>
+
+                        <div className="zakat-payment-logo">
+                            <img src={zakataraLogo} alt="Logo ZAKATARA" />
+                        </div>
+
+                        <span className="zakat-payment-label">
+                            KONFIRMASI PEMBAYARAN
+                        </span>
+
+                        <h2 id="zakat-payment-title">
+                            Tunaikan Zakat Anda
+                        </h2>
+
+                        <p className="zakat-payment-description">
+                            Periksa kembali detail zakat sebelum melanjutkan
+                            pembayaran melalui Midtrans.
+                        </p>
+
+                        <div className="zakat-payment-detail">
+                            <div>
+                                <span>Jenis Zakat</span>
+                                <strong>{getJenisZakat()}</strong>
+                            </div>
+
+                            <div>
+                                <span>Nominal Pembayaran</span>
+                                <strong className="zakat-payment-nominal">
+                                    {formatRupiah(hasilZakat?.nominal)}
+                                </strong>
+                            </div>
+                        </div>
+
+                        <div className="zakat-payment-security">
+                            <ShieldCheck size={20} />
+                            <span>
+                                Pembayaran diproses melalui Midtrans Sandbox.
+                            </span>
+                        </div>
+
+                        {paymentError && (
+                            <p className="zakat-payment-error" role="alert">
+                                {paymentError}
+                            </p>
+                        )}
+
+                        <button
+                            type="button"
+                            className="zakat-payment-confirm"
+                            onClick={handleKonfirmasiPembayaran}
+                            disabled={isPaying}
+                        >
+                            {isPaying
+                                ? "Menyiapkan Pembayaran..."
+                                : "Lanjutkan ke Pembayaran"}
+                        </button>
+
+                        <button
+                            type="button"
+                            className="zakat-payment-cancel"
+                            onClick={() => setShowPaymentModal(false)}
+                            disabled={isPaying}
+                        >
+                            Batal
+                        </button>
+
+                        <p className="zakat-payment-footer">
+                            ZAKATARA · Zakat Lebih Terarah
+                        </p>
+                    </div>
+                </div>
+            )}
+
+            {/* PESAN STATUS PEMBAYARAN */}
+            {(paymentMessage || paymentError) && !showPaymentModal && (
+                <div className="zakat-payment-notice">
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setPaymentMessage("");
+                            setPaymentError("");
+                        }}
+                        aria-label="Tutup pesan"
+                    >
+                        <X size={17} />
+                    </button>
+
+                    {paymentMessage && (
+                        <p>{paymentMessage}</p>
+                    )}
+
+                    {paymentError && (
+                        <p className="zakat-payment-error">
+                            {paymentError}
+                        </p>
+                    )}
+                </div>
+            )}
 
         </div>
     );

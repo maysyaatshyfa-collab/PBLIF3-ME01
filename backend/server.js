@@ -1,6 +1,6 @@
 /* global process, require, __dirname */
 
-require("dotenv").config();
+require("dotenv").config(); 
 
 const express = require("express");
 const bcrypt = require("bcryptjs");
@@ -10,6 +10,7 @@ const cors = require("cors");
 const multer = require("multer");
 const path = require("node:path");
 const fs = require("node:fs");
+const snap = require("./midtrans");
 
 // ==================================================
 // KONFIGURASI APLIKASI
@@ -22,7 +23,7 @@ const allowedOrigins = [
     "http://localhost:5173",
     "http://localhost:5174",
     "http://localhost:5175",
-];
+];  
 
 app.use(
     cors({
@@ -31,6 +32,47 @@ app.use(
 );
 
 app.use(express.json({ limit: "2mb" }));
+
+// ======================================
+// KONFIGURASI UPLOAD FOTO EVENT
+// ======================================
+
+const folderEvent = path.join(__dirname, "uploads", "event");
+
+if (!fs.existsSync(folderEvent)) {
+    fs.mkdirSync(folderEvent, { recursive: true });
+}
+
+const storageEvent = multer.diskStorage({
+    destination: (req, file, cb) => {
+        cb(null, folderEvent);
+    },
+
+    filename: (req, file, cb) => {
+        const namaFile = crypto.randomUUID() + path.extname(file.originalname);
+        cb(null, namaFile);
+    }
+});
+
+const uploadEvent = multer({
+    storage: storageEvent,
+    limits: {
+        fileSize: 5 * 1024 * 1024
+    },
+    fileFilter: (req, file, cb) => {
+        const tipeDiizinkan = [
+            "image/jpeg",
+            "image/png",
+            "image/webp"
+        ];
+
+        if (tipeDiizinkan.includes(file.mimetype)) {
+            cb(null, true);
+        } else {
+            cb(new Error("Format foto harus JPG, PNG, atau WEBP."));
+        }
+    }
+});
 
 // ==================================================
 // VALIDASI ENVIRONMENT
@@ -413,15 +455,145 @@ app.post("/api/penerima", async (req, res) => {
 });
 
 
+/* ==================================================
+   REGISTRASI AKUN MUZAKKI
+================================================== */
+
+app.post("/api/pemberi", async (req, res) => {
+    try {
+        const {
+            nama_lengkap,
+            alamat_lengkap,
+            email,
+            no_hp,
+            nik,
+            npwp,
+            password,
+            konfirmasi_password,
+        } = req.body;
+
+        // 1. Validasi data wajib
+        if (
+            !nama_lengkap?.trim() ||
+            !email?.trim() ||
+            !no_hp?.trim() ||
+            !password ||
+            !konfirmasi_password
+        ) {
+            return res.status(400).json({
+                message: "Data wajib belum lengkap.",
+            });
+        }
+
+        // 2. Normalisasi data
+        const namaValue = nama_lengkap.trim();
+        const alamatValue = alamat_lengkap?.trim() || null;
+        const emailValue = email.trim().toLowerCase();
+        const noHpValue = no_hp.trim();
+        const nikValue = nik?.trim() || null;
+        const npwpValue = npwp?.trim() || null;
+
+        // 3. Validasi email
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+        if (!emailRegex.test(emailValue)) {
+            return res.status(400).json({
+                message: "Format email tidak valid.",
+            });
+        }
+
+        // 4. Validasi nomor HP
+        if (!/^\d{10,15}$/.test(noHpValue)) {
+            return res.status(400).json({
+                message: "Nomor HP harus terdiri dari 10-15 digit angka.",
+            });
+        }
+
+        // 5. Validasi NIK jika diisi
+        if (nikValue && !/^\d{16}$/.test(nikValue)) {
+            return res.status(400).json({
+                message: "NIK harus terdiri dari 16 digit angka.",
+            });
+        }
+
+        // 6. Validasi NPWP jika diisi
+        if (npwpValue && !/^\d{16}$/.test(npwpValue)) {
+            return res.status(400).json({
+                message: "NPWP harus terdiri dari 16 digit angka.",
+            });
+        }
+
+        // 7. Validasi password
+        if (password.length < 8) {
+            return res.status(400).json({
+                message: "Password minimal 8 karakter.",
+            });
+        }
+
+        if (password !== konfirmasi_password) {
+            return res.status(400).json({
+                message: "Konfirmasi password tidak sesuai.",
+            });
+        }
+
+        // 8. Enkripsi password
+        const passwordHash = await bcrypt.hash(password, 10);
+
+        // 9. Simpan data ke tabel pemberi
+        const [hasil] = await db.execute(
+            `INSERT INTO pemberi (
+                nama_lengkap,
+                alamat_lengkap,
+                email,
+                no_hp,
+                password,
+                nik,
+                npwp
+            ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+            [
+                namaValue,
+                alamatValue,
+                emailValue,
+                noHpValue,
+                passwordHash,
+                nikValue,
+                npwpValue,
+            ]
+        );
+
+        return res.status(201).json({
+            message: "Registrasi akun Muzakki berhasil.",
+            akun: {
+                id_pemberi: hasil.insertId,
+                nama_lengkap: namaValue,
+                email: emailValue,
+            },
+        });
+
+    } catch (error) {
+        console.error("Gagal registrasi Muzakki:", error);
+
+        // Email, nomor HP, NIK, atau NPWP sudah digunakan
+        if (error.code === "ER_DUP_ENTRY") {
+            return res.status(409).json({
+                message: "Email, nomor HP, NIK, atau NPWP sudah terdaftar.",
+            });
+        }
+
+        return res.status(500).json({
+            message: "Terjadi kesalahan saat registrasi akun Muzakki.",
+        });
+    }
+});
+
+
  // ==================================================
 // AMBIL JAWABAN KUESIONER BERDASARKAN NIK
 // ==================================================
 
 app.get("/api/jawaban-kuesioner", async (req, res) => {
     try {
-        const nik = String(
-            req.query.nik_penerima || ""
-        ).trim();
+        const nik = String(req.query.nik_penerima || "").trim();
 
         if (!/^\d{16}$/.test(nik)) {
             return res.status(400).json({
@@ -433,10 +605,14 @@ app.get("/api/jawaban-kuesioner", async (req, res) => {
             `SELECT
                 jk.id_jawaban,
                 jk.nik_penerima,
+                jk.id_pertanyaan,
                 jk.id_kriteria,
+                pk.pertanyaan,
                 kp.nama_kriteria,
                 jk.nilai_jawaban
              FROM jawaban_kuesioner AS jk
+             LEFT JOIN pertanyaan_kuesioner AS pk
+                ON pk.id_pertanyaan = jk.id_pertanyaan
              LEFT JOIN kriteria_pakar AS kp
                 ON kp.id_kriteria = jk.id_kriteria
              WHERE jk.nik_penerima = ?
@@ -450,17 +626,12 @@ app.get("/api/jawaban-kuesioner", async (req, res) => {
             data: rows,
         });
     } catch (error) {
-        console.error(
-            "Gagal mengambil jawaban kuesioner:",
-            error.message
-        );
-
+        console.error("Gagal mengambil jawaban kuesioner:", error.message);
         return res.status(500).json({
             message: "Gagal mengambil jawaban kuesioner.",
         });
     }
 });
-
 
 // ==================================================
 // SIMPAN JAWABAN KUESIONER
@@ -607,6 +778,7 @@ app.post("/api/jawaban-kuesioner", async (req, res) => {
                 }
 
                 jawabanUntukDisimpan.push({
+                    id_pertanyaan: Number(item.id_pertanyaan),
                     id_kriteria: Number(pertanyaan.id_kriteria),
                     nilai_jawaban: String(pilihanCocok),
                 });
@@ -636,6 +808,7 @@ app.post("/api/jawaban-kuesioner", async (req, res) => {
                 }
 
                 jawabanUntukDisimpan.push({
+                    id_pertanyaan: Number(item.id_pertanyaan),
                     id_kriteria: Number(pertanyaan.id_kriteria),
                     nilai_jawaban: JSON.stringify(nilai),
                 });
@@ -658,6 +831,7 @@ app.post("/api/jawaban-kuesioner", async (req, res) => {
             }
 
             jawabanUntukDisimpan.push({
+                id_pertanyaan: Number(item.id_pertanyaan),
                 id_kriteria: Number(pertanyaan.id_kriteria),
                 nilai_jawaban: nilai.trim(),
             });
@@ -677,11 +851,13 @@ app.post("/api/jawaban-kuesioner", async (req, res) => {
             await connection.execute(
                 `INSERT INTO jawaban_kuesioner (
                     nik_penerima,
+                    id_pertanyaan,
                     id_kriteria,
                     nilai_jawaban
-                ) VALUES (?, ?, ?)`,
+                ) VALUES (?, ?, ?, ?)`,
                 [
                     nik,
+                    item.id_pertanyaan,
                     item.id_kriteria,
                     item.nilai_jawaban,
                 ]
@@ -746,20 +922,17 @@ app.post(
         let transactionStarted = false;
 
         try {
-            const nik = String(
-                req.body.nik_penerima || ""
-            ).trim();
+            const nik = String(req.body.nik_penerima || "").trim();
+            const idPertanyaan = Number(req.body.id_pertanyaan);
 
-            const idKriteria = Number(
-                req.body.id_kriteria
-            );
-
-            if (!nik || !Number.isInteger(idKriteria) || idKriteria <= 0) {
+            if (
+                !/^\d{16}$/.test(nik) ||
+                !Number.isInteger(idPertanyaan) ||
+                idPertanyaan <= 0
+            ) {
                 await hapusFile(req.file?.path);
-
                 return res.status(400).json({
-                    message:
-                        "NIK penerima dan ID kriteria wajib diisi.",
+                    message: "NIK penerima dan ID pertanyaan wajib diisi dengan benar.",
                 });
             }
 
@@ -772,75 +945,127 @@ app.post(
             connection = await db.getConnection();
 
             const [penerima] = await connection.execute(
-                `SELECT nik
-                 FROM penerima
-                 WHERE nik = ?`,
+                `SELECT nik FROM penerima WHERE nik = ? LIMIT 1`,
                 [nik]
             );
 
             if (penerima.length === 0) {
                 await hapusFile(req.file.path);
-
                 return res.status(404).json({
-                    message:
-                        "Data calon penerima tidak ditemukan.",
+                    message: "Data calon penerima tidak ditemukan.",
                 });
             }
 
-            const [jawaban] = await connection.execute(
-                `SELECT id_kriteria
-                 FROM jawaban_kuesioner
-                 WHERE nik_penerima = ?
-                   AND id_kriteria = ?
-                   AND nilai_jawaban = 'Ya'
+            // ID kriteria dan aturan upload diambil dari pertanyaan terkait.
+            const [pertanyaanRows] = await connection.execute(
+                `SELECT
+                    id_pertanyaan,
+                    id_kriteria,
+                    tampilkan_upload_jika_ya,
+                    upload_wajib,
+                    label_upload
+                 FROM pertanyaan_kuesioner
+                 WHERE id_pertanyaan = ?
                  LIMIT 1`,
-                [nik, idKriteria]
+                [idPertanyaan]
             );
 
-            if (jawaban.length === 0) {
+            if (pertanyaanRows.length === 0) {
                 await hapusFile(req.file.path);
-
-                return res.status(400).json({
-                    message:
-                        "Dokumen hanya dapat diunggah untuk pertanyaan yang dijawab Ya.",
+                return res.status(404).json({
+                    message: "Pertanyaan kuesioner tidak ditemukan.",
                 });
             }
+
+            const pertanyaan = pertanyaanRows[0];
+            const idKriteria = Number(pertanyaan.id_kriteria);
+
+            if (!Number(pertanyaan.tampilkan_upload_jika_ya)) {
+                await hapusFile(req.file.path);
+                return res.status(400).json({
+                    message: "Pertanyaan ini tidak menyediakan unggah bukti pendukung.",
+                });
+            }
+
+            // Bukti hanya diterima jika jawaban untuk pertanyaan yang sama adalah Ya.
+            const [jawabanRows] = await connection.execute(
+    `SELECT nilai_jawaban
+     FROM jawaban_kuesioner
+     WHERE nik_penerima = ?
+       AND id_pertanyaan = ?`,
+    [nik, idPertanyaan]
+);
+
+const jawabanDiizinkan = jawabanRows.some((row) => {
+    let nilai = row.nilai_jawaban;
+
+    // Mendukung jawaban checkbox berbentuk JSON.
+    try {
+        const parsed = JSON.parse(nilai);
+
+        if (Array.isArray(parsed)) {
+            return parsed.some((item) =>
+                ["ya", "iya", "yes"].includes(
+                    String(item).trim().toLowerCase()
+                )
+            );
+        }
+
+        if (typeof parsed === "string") {
+            nilai = parsed;
+        }
+    } catch {
+        // Jawaban bukan JSON, gunakan nilai aslinya.
+    }
+
+    return ["ya", "iya", "yes"].includes(
+        String(nilai || "").trim().toLowerCase()
+    );
+});
+
+if (!jawabanDiizinkan) {
+    await hapusFile(req.file.path);
+
+    return res.status(400).json({
+        message: "Bukti hanya dapat diunggah untuk pertanyaan yang dijawab Ya.",
+    });
+}
 
             await connection.beginTransaction();
             transactionStarted = true;
 
+            // Ambil file lama hanya untuk pertanyaan ini, bukan semua pertanyaan di kriterianya.
             const [dokumenLama] = await connection.execute(
                 `SELECT path_file
                  FROM bukti_pendukung
                  WHERE nik_penerima = ?
-                   AND id_kriteria = ?`,
-                [nik, idKriteria]
+                   AND id_pertanyaan = ?`,
+                [nik, idPertanyaan]
             );
 
-            // Satu dokumen aktif per pertanyaan.
             await connection.execute(
                 `DELETE FROM bukti_pendukung
                  WHERE nik_penerima = ?
-                   AND id_kriteria = ?`,
-                [nik, idKriteria]
+                   AND id_pertanyaan = ?`,
+                [nik, idPertanyaan]
             );
 
-            const pathPublik =
-                `/uploads/bukti-pendukung/${req.file.filename}`;
+            const pathPublik = `/uploads/bukti-pendukung/${req.file.filename}`;
 
             await connection.execute(
                 `INSERT INTO bukti_pendukung (
                     nik_penerima,
+                    id_pertanyaan,
                     id_kriteria,
                     nama_file,
                     nama_file_simpan,
                     path_file,
                     tipe_file,
                     ukuran_file
-                )
-                VALUES (?, ?, ?, ?, ?, ?, ?)`,
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
                 [
                     nik,
+                    idPertanyaan,
                     idKriteria,
                     req.file.originalname,
                     req.file.filename,
@@ -853,55 +1078,36 @@ app.post(
             await connection.commit();
             transactionStarted = false;
 
-            // Hapus file lama setelah penggantian berhasil.
+            // File lama dihapus setelah transaksi database berhasil.
             for (const dokumen of dokumenLama) {
                 if (dokumen.path_file) {
-                    const namaLama = path.basename(
-                        dokumen.path_file
-                    );
-
-                    await hapusFile(
-                        path.join(uploadRoot, namaLama)
-                    );
+                    await hapusFile(path.join(uploadRoot, path.basename(dokumen.path_file)));
                 }
             }
 
             return res.status(201).json({
-                message:
-                    "Dokumen pendukung berhasil disimpan.",
+                message: "Dokumen pendukung berhasil disimpan.",
                 dokumen: {
                     nama_file: req.file.originalname,
+                    id_pertanyaan: idPertanyaan,
                     id_kriteria: idKriteria,
                     path_file: pathPublik,
                 },
             });
         } catch (error) {
             if (connection && transactionStarted) {
-                try {
-                    await connection.rollback();
-                } catch (rollbackError) {
-                    console.error(
-                        "Gagal membatalkan transaksi dokumen:",
-                        rollbackError.message
-                    );
-                }
+                await connection.rollback().catch((rollbackError) => {
+                    console.error("Gagal rollback transaksi dokumen:", rollbackError.message);
+                });
             }
 
             await hapusFile(req.file?.path);
-
-            console.error(
-                "Gagal menyimpan dokumen pendukung:",
-                error.message
-            );
-
+            console.error("Gagal menyimpan dokumen pendukung:", error.message);
             return res.status(500).json({
-                message:
-                    "Gagal menyimpan dokumen pendukung.",
+                message: "Gagal menyimpan dokumen pendukung.",
             });
         } finally {
-            if (connection) {
-                connection.release();
-            }
+            if (connection) connection.release();
         }
     }
 );
@@ -1142,30 +1348,39 @@ app.get("/api/admin/pengajuan/:nik", async (req, res) => {
         // 2. Ambil jawaban kuesioner beserta nama kriteria
         const [jawaban] = await db.execute(
             `SELECT
+                jk.id_jawaban,
+                jk.id_pertanyaan,
                 jk.id_kriteria,
+                pk.pertanyaan,
                 kp.nama_kriteria,
                 jk.nilai_jawaban
              FROM jawaban_kuesioner AS jk
+             LEFT JOIN pertanyaan_kuesioner AS pk
+                ON pk.id_pertanyaan = jk.id_pertanyaan
              LEFT JOIN kriteria_pakar AS kp
                 ON kp.id_kriteria = jk.id_kriteria
              WHERE jk.nik_penerima = ?
-             ORDER BY jk.id_kriteria ASC`,
+             ORDER BY jk.id_pertanyaan ASC, jk.id_jawaban ASC`,
             [nik]
         );
 
         // 3. Ambil dokumen pendukung
         const [dokumen] = await db.execute(
             `SELECT
-                id_bukti,
-                id_kriteria,
-                nama_file,
-                path_file,
-                tipe_file,
-                ukuran_file,
-                created_at
-             FROM bukti_pendukung
-             WHERE nik_penerima = ?
-             ORDER BY id_kriteria ASC`,
+                bp.id_bukti,
+                bp.id_pertanyaan,
+                bp.id_kriteria,
+                pk.pertanyaan,
+                bp.nama_file,
+                bp.path_file,
+                bp.tipe_file,
+                bp.ukuran_file,
+                bp.created_at
+             FROM bukti_pendukung AS bp
+             LEFT JOIN pertanyaan_kuesioner AS pk
+                ON pk.id_pertanyaan = bp.id_pertanyaan
+             WHERE bp.nik_penerima = ?
+             ORDER BY bp.id_pertanyaan ASC, bp.id_bukti ASC`,
             [nik]
         );
 
@@ -1339,17 +1554,13 @@ app.post("/api/admin", async (req, res) => {
 ================================================== */
 
 app.put("/api/admin/pengajuan/:nik/verifikasi", async (req, res) => {
-    console.log("ROUTE VERIFIKASI TERPANGGIL");
-    console.log("NIK:", req.params.nik);
-    console.log("BODY:", req.body);
-
     try {
         const nik = String(req.params.nik || "").trim();
         const { hasil, golongan, catatan } = req.body;
 
-        if (!nik) {
+        if (!/^\d{16}$/.test(nik)) {
             return res.status(400).json({
-                message: "NIK pengajuan wajib diisi.",
+                message: "NIK pengajuan tidak valid.",
             });
         }
 
@@ -1377,7 +1588,10 @@ app.put("/api/admin/pengajuan/:nik/verifikasi", async (req, res) => {
         }
 
         const [rows] = await db.execute(
-            "SELECT nik FROM penerima WHERE nik = ? LIMIT 1",
+            `SELECT nik
+             FROM penerima
+             WHERE nik = ?
+             LIMIT 1`,
             [nik]
         );
 
@@ -1409,14 +1623,30 @@ app.put("/api/admin/pengajuan/:nik/verifikasi", async (req, res) => {
             ]
         );
 
+        // Ambil data terbaru setelah berhasil disimpan
+        const [dataTerbaru] = await db.execute(
+            `SELECT
+                status_pengajuan,
+                status_akun,
+                golongan_mustahik,
+                catatan_admin,
+                tanggal_verifikasi
+             FROM penerima
+             WHERE nik = ?
+             LIMIT 1`,
+            [nik]
+        );
+
         return res.status(200).json({
-            message: "Hasil verifikasi berhasil disimpan.",
-            status_pengajuan: hasil,
-            status_akun: statusAkun,
-            golongan_mustahik: golongan,
+            message: "Status verifikasi berhasil disimpan.",
+            ...dataTerbaru[0],
         });
+
     } catch (error) {
-        console.error("Gagal menyimpan verifikasi:", error);
+        console.error(
+            "Gagal menyimpan verifikasi:",
+            error
+        );
 
         return res.status(500).json({
             message: "Gagal menyimpan hasil verifikasi.",
@@ -1524,14 +1754,16 @@ app.post("/api/login", async (req, res) => {
                 await bcrypt.compare(password, akun.password)
             ) {
                 return res.json({
-                    message: "Login pemberi berhasil.",
-                    role: "pemberi",
-                    akun: {
-                        id: akun.id,
-                        nama_lengkap: akun.nama_lengkap,
-                        email: akun.email,
-                    },
-                });
+                   message: "Login pemberi berhasil.",
+                   role: "pemberi",
+                   akun: {
+                   id: akun.id,
+                   id_pemberi: akun.id,
+                   nama_lengkap: akun.nama_lengkap,
+                   email: akun.email,
+                   no_hp: akun.no_hp,
+                },
+});
             }
         }
 
@@ -1896,144 +2128,412 @@ app.get("/api/admin", async (req, res) => {
   }
 });
 
+
+ // ==================================================
+ // API SCREENING KUESIONER
+ // ==================================================
+
+ // GET: Mengambil pertanyaan screening yang tersedia
+ app.get("/api/screening", async (req, res) => {
+     try {
+         const [rows] = await db.execute(
+             `SELECT
+                 id_screening,
+                 kode_screening,
+                 pertanyaan,
+                 opsi_kondisi,
+                 wajib_diisi,
+                 urutan
+              FROM screening_kuesioner
+              ORDER BY urutan ASC, id_screening ASC`
+         );
+
+         const data = rows.map((item) => {
+             let opsi = item.opsi_kondisi;
+
+             if (typeof opsi === "string") {
+                 try {
+                     opsi = JSON.parse(opsi);
+                 } catch {
+                     opsi = [];
+                 }
+             }
+
+             return {
+                 ...item,
+                 opsi_kondisi: Array.isArray(opsi) ? opsi : [],
+                 wajib_diisi: Boolean(item.wajib_diisi),
+             };
+         });
+
+         return res.status(200).json({
+             message: "Pertanyaan screening berhasil diambil.",
+             total: data.length,
+             data,
+         });
+
+     } catch (error) {
+         console.error(
+             "Gagal mengambil pertanyaan screening:",
+             error.message
+         );
+
+         return res.status(500).json({
+             message: "Gagal mengambil pertanyaan screening.",
+         });
+     }
+ });
+
+
 // ==================================================
-// KONSTANTA ASNAF UNTUK API KRITERIA
+// SIMPAN JAWABAN SCREENING
+// ==================================================
+
+app.post("/api/jawaban-screening", async (req, res) => {
+    let connection;
+    let transactionStarted = false;
+
+    try {
+        const { nik_penerima, id_screening, kode_kondisi } = req.body;
+
+        const nik = String(nik_penerima || "").trim();
+        const idScreening = Number(id_screening);
+
+        // 1. Validasi NIK
+        if (!/^\d{16}$/.test(nik)) {
+            return res.status(400).json({
+                message: "NIK penerima harus terdiri dari 16 digit.",
+            });
+        }
+
+        // 2. Validasi ID screening
+        if (!Number.isInteger(idScreening) || idScreening <= 0) {
+            return res.status(400).json({
+                message: "ID screening tidak valid.",
+            });
+        }
+
+        // 3. Validasi pilihan kondisi
+        if (
+            !Array.isArray(kode_kondisi) ||
+            kode_kondisi.length === 0 ||
+            kode_kondisi.some(
+                (kode) =>
+                    typeof kode !== "string" ||
+                    !kode.trim()
+            ) ||
+            new Set(kode_kondisi).size !== kode_kondisi.length
+        ) {
+            return res.status(400).json({
+                message: "Pilihan kondisi screening wajib diisi dengan benar.",
+            });
+        }
+
+        connection = await db.getConnection();
+
+        // 4. Pastikan penerima terdaftar
+        const [penerima] = await connection.execute(
+            `SELECT nik
+             FROM penerima
+             WHERE nik = ?
+             LIMIT 1`,
+            [nik]
+        );
+
+        if (penerima.length === 0) {
+            return res.status(404).json({
+                message: "Data penerima tidak ditemukan.",
+            });
+        }
+
+        // 5. Ambil pilihan kondisi yang tersedia
+        const [screeningRows] = await connection.execute(
+            `SELECT opsi_kondisi
+             FROM screening_kuesioner
+             WHERE id_screening = ?
+             LIMIT 1`,
+            [idScreening]
+        );
+
+        if (screeningRows.length === 0) {
+            return res.status(404).json({
+                message: "Pertanyaan screening tidak ditemukan.",
+            });
+        }
+
+        let opsiKondisi = screeningRows[0].opsi_kondisi;
+
+        if (typeof opsiKondisi === "string") {
+            opsiKondisi = JSON.parse(opsiKondisi);
+        }
+
+        if (!Array.isArray(opsiKondisi)) {
+            return res.status(500).json({
+                message: "Data pilihan kondisi screening tidak valid.",
+            });
+        }
+
+        // 6. Pastikan semua kode kondisi tersedia
+        const kodeTersedia = opsiKondisi.map(
+            (item) => item.kode
+        );
+
+        const kodeValid = kode_kondisi.every(
+            (kode) => kodeTersedia.includes(kode.trim())
+        );
+
+        if (!kodeValid) {
+            return res.status(400).json({
+                message: "Ada kode kondisi yang tidak tersedia pada screening.",
+            });
+        }
+
+        // 7. Simpan jawaban menggunakan transaksi
+        await connection.beginTransaction();
+        transactionStarted = true;
+
+        // Hapus jawaban screening lama agar tidak terjadi duplikasi
+        await connection.execute(
+            `DELETE FROM jawaban_screening
+             WHERE nik_penerima = ?
+               AND id_screening = ?`,
+            [nik, idScreening]
+        );
+
+        // Simpan setiap kondisi yang dipilih
+        for (const kode of kode_kondisi) {
+            await connection.execute(
+                `INSERT INTO jawaban_screening (
+                    nik_penerima,
+                    id_screening,
+                    kode_kondisi
+                ) VALUES (?, ?, ?)`,
+                [nik, idScreening, kode.trim()]
+            );
+        }
+
+        await connection.commit();
+        transactionStarted = false;
+
+        return res.status(201).json({
+            message: "Jawaban screening berhasil disimpan.",
+            jumlah_jawaban: kode_kondisi.length,
+            data: {
+                nik_penerima: nik,
+                id_screening: idScreening,
+                kode_kondisi,
+            },
+        });
+
+    } catch (error) {
+        if (connection && transactionStarted) {
+            await connection.rollback().catch(() => {});
+        }
+
+        console.error(
+            "Gagal menyimpan jawaban screening:",
+            error.message
+        );
+
+        return res.status(500).json({
+            message: "Gagal menyimpan jawaban screening.",
+        });
+
+    } finally {
+        if (connection) {
+            connection.release();
+        }
+    }
+});
+
+
+// ==================================================
+// AMBIL JAWABAN SCREENING BERDASARKAN NIK
+// ==================================================
+
+app.get("/api/jawaban-screening/:nik", async (req, res) => {
+    try {
+        const nik = String(req.params.nik || "").trim();
+
+        // Validasi NIK
+        if (!/^\d{16}$/.test(nik)) {
+            return res.status(400).json({
+                message: "NIK harus terdiri dari 16 digit.",
+            });
+        }
+
+        // Ambil jawaban screening beserta pertanyaannya
+        const [rows] = await db.execute(
+            `SELECT
+                js.id_jawaban_screening,
+                js.nik_penerima,
+                js.id_screening,
+                sk.kode_screening,
+                sk.pertanyaan,
+                js.kode_kondisi,
+                js.created_at
+             FROM jawaban_screening js
+             JOIN screening_kuesioner sk
+                ON js.id_screening = sk.id_screening
+             WHERE js.nik_penerima = ?
+             ORDER BY js.id_jawaban_screening ASC`,
+            [nik]
+        );
+
+        return res.status(200).json({
+            message: rows.length > 0
+                ? "Jawaban screening berhasil diambil."
+                : "Penerima belum memiliki jawaban screening.",
+            total: rows.length,
+            data: rows,
+        });
+
+    } catch (error) {
+        console.error(
+            "Gagal mengambil jawaban screening:",
+            error.message
+        );
+
+        return res.status(500).json({
+            message: "Gagal mengambil jawaban screening.",
+        });
+    }
+});
+
+// ==================================================
+// API KRITERIA PAKAR
 // ==================================================
 
 const LABEL_ASNAF_KRITERIA = {
     fakir: "Fakir",
     miskin: "Miskin",
     amil: "Amil",
+    mualaf: "Mualaf",
     muallaf: "Mualaf",
-    riqab: "Riqab",
     gharim: "Gharim",
-    fisabilillah: "Fi Sabilillah",
     "ibnu-sabil": "Ibnu Sabil",
+    riqab: "Riqab",
+    fisabilillah: "Fisabilillah",
 };
 
+// GET: Mengambil seluruh data kriteria atau berdasarkan asnaf
+app.get("/api/admin/kriteria", async (req, res) => {
+    try {
+        const asnaf = String(req.query.asnaf || "")
+            .trim()
+            .toLowerCase();
 
-// ==================================================
-// 18. AMBIL KRITERIA PAKAR BERDASARKAN ASNAF
-// ==================================================
+        let sql = `
+            SELECT
+                id_kriteria,
+                nama_kriteria,
+                bobot_kriteria
+            FROM kriteria_pakar
+        `;
 
-app.get(
-    "/api/admin/kriteria",
-    async (req, res) => {
-        try {
-            const asnaf = String(
-                req.query.asnaf || ""
-            ).trim().toLowerCase();
+        const values = [];
 
-            const labelAsnaf =
-                LABEL_ASNAF_KRITERIA[asnaf];
+        // Jika parameter asnaf dikirim, filter berdasarkan nama asnaf
+        if (asnaf) {
+            const namaAsnaf = LABEL_ASNAF_KRITERIA[asnaf];
 
-            if (!labelAsnaf) {
+            if (!namaAsnaf) {
                 return res.status(400).json({
-                    message:
-                        "Golongan asnaf tidak valid.",
+                    message: "Golongan asnaf tidak valid.",
                 });
             }
 
-            const [rows] = await db.execute(
-                `SELECT
-                    id_kriteria,
-                    nama_kriteria,
-                    bobot_kriteria
-                 FROM kriteria_pakar
-                 WHERE LOWER(nama_kriteria) LIKE LOWER(?)
-                 ORDER BY id_kriteria ASC`,
-                [`${labelAsnaf} -%`]
-            );
-
-            return res.json({
-                data: rows,
-            });
-        } catch (error) {
-            console.error(
-                "Gagal mengambil kriteria:",
-                error.message
-            );
-
-            return res.status(500).json({
-                message:
-                    "Gagal mengambil kriteria.",
-            });
+            sql += ` WHERE LOWER(nama_kriteria) = LOWER(?)`;
+            values.push(namaAsnaf);
         }
+
+        sql += ` ORDER BY id_kriteria ASC`;
+
+        const [rows] = await db.execute(sql, values);
+
+        return res.status(200).json({
+            total: rows.length,
+            data: rows,
+        });
+
+    } catch (error) {
+        console.error(
+            "Gagal mengambil data kriteria:",
+            error.message
+        );
+
+        return res.status(500).json({
+            message: "Gagal mengambil data kriteria.",
+        });
     }
-);
+});
 
-// ================================================
-// AMBIL SEMUA PERTANYAAN KUESIONER
-// ================================================
+// ==================================================
+// AMBIL SEMUA PERTANYAAN BERDASARKAN URUTAN KRITERIA
+// ==================================================
 
-app.get(
-    "/api/admin/pertanyaan/semua",
-    async (req, res) => {
-        try {
-            const [rows] = await db.execute(`
-                SELECT
-                    id_pertanyaan,
-                    id_kriteria,
-                    pertanyaan,
-                    tipe_jawaban,
-                    opsi_jawaban,
-                    wajib_diisi,
-                    tampilkan_upload_jika_ya,
-                    upload_wajib,
-                    label_upload,
-                    urutan
-                FROM pertanyaan_kuesioner
-                ORDER BY
-                    id_kriteria ASC,
-                    urutan ASC,
-                    id_pertanyaan ASC
-            `);
+app.get("/api/admin/pertanyaan/semua", async (req, res) => {
+    try {
+        const [rows] = await db.execute(`
+            SELECT
+                p.id_pertanyaan,
+                p.id_kriteria,
+                k.nama_kriteria,
+                p.pertanyaan,
+                p.tipe_jawaban,
+                p.opsi_jawaban,
+                p.wajib_diisi,
+                p.tampilkan_upload_jika_ya,
+                p.upload_wajib,
+                p.label_upload,
+                p.urutan
+            FROM pertanyaan_kuesioner p
+            INNER JOIN kriteria_pakar k
+                ON p.id_kriteria = k.id_kriteria
+            ORDER BY
+                k.id_kriteria ASC,
+                p.urutan ASC,
+                p.id_pertanyaan ASC
+        `);
 
-            const data = rows.map((item) => {
-                let opsiJawaban = item.opsi_jawaban;
+        const data = rows.map((item) => {
+            let opsi = item.opsi_jawaban;
 
-                if (typeof opsiJawaban === "string") {
-                    try {
-                        opsiJawaban = JSON.parse(
-                            opsiJawaban
-                        );
-                    } catch {
-                        opsiJawaban = [];
-                    }
+            if (typeof opsi === "string") {
+                try {
+                    opsi = JSON.parse(opsi);
+                } catch {
+                    opsi = [];
                 }
+            }
 
-                return {
-                    ...item,
-                    opsi_jawaban: opsiJawaban,
-                    wajib_diisi: Boolean(
-                        item.wajib_diisi
-                    ),
-                    tampilkan_upload_jika_ya: Boolean(
-                        item.tampilkan_upload_jika_ya
-                    ),
-                    upload_wajib: Boolean(
-                        item.upload_wajib
-                    ),
-                };
-            });
+            return {
+                ...item,
+                opsi_jawaban: Array.isArray(opsi) ? opsi : [],
+                wajib_diisi: Boolean(item.wajib_diisi),
+                tampilkan_upload_jika_ya: Boolean(
+                    item.tampilkan_upload_jika_ya
+                ),
+                upload_wajib: Boolean(item.upload_wajib),
+            };
+        });
 
-            return res.json({
-                total: data.length,
-                data,
-            });
-        } catch (error) {
-            console.error(
-                "Gagal mengambil semua pertanyaan:",
-                error
-            );
+        return res.status(200).json({
+            total: data.length,
+            data,
+        });
 
-            return res.status(500).json({
-                message:
-                    "Gagal mengambil semua pertanyaan.",
-            });
-        }
+    } catch (error) {
+        console.error(
+            "Gagal mengambil semua pertanyaan:",
+            error.message
+        );
+
+        return res.status(500).json({
+            message: "Gagal mengambil semua pertanyaan.",
+        });
     }
-);
+});
 
 // ==================================================
 // 19. AMBIL PERTANYAAN BERDASARKAN ID KRITERIA
@@ -2047,6 +2547,7 @@ app.get(
                 req.query.id_kriteria
             );
 
+            // Validasi ID kriteria
             if (
                 !Number.isInteger(idKriteria) ||
                 idKriteria <= 0
@@ -2057,6 +2558,7 @@ app.get(
                 });
             }
 
+            // Ambil pertanyaan berdasarkan ID kriteria
             const [rows] = await db.execute(
                 `SELECT
                     id_pertanyaan,
@@ -2071,10 +2573,11 @@ app.get(
                     urutan
                  FROM pertanyaan_kuesioner
                  WHERE id_kriteria = ?
-                 ORDER BY urutan ASC, id_pertanyaan ASC`,
+                 ORDER BY id_pertanyaan ASC`,
                 [idKriteria]
             );
 
+            // Normalisasi data dari database
             const data = rows.map((item) => {
                 let opsiJawaban = item.opsi_jawaban;
 
@@ -2088,24 +2591,35 @@ app.get(
                     }
                 }
 
+                if (!Array.isArray(opsiJawaban)) {
+                    opsiJawaban = [];
+                }
+
                 return {
                     ...item,
+
                     opsi_jawaban: opsiJawaban,
+
                     wajib_diisi: Boolean(
                         item.wajib_diisi
                     ),
+
                     tampilkan_upload_jika_ya: Boolean(
                         item.tampilkan_upload_jika_ya
                     ),
+
                     upload_wajib: Boolean(
                         item.upload_wajib
                     ),
                 };
             });
 
-            return res.json({
+            // Kirim respons ke frontend
+            return res.status(200).json({
+                total: data.length,
                 data,
             });
+
         } catch (error) {
             console.error(
                 "Gagal mengambil pertanyaan:",
@@ -2119,6 +2633,7 @@ app.get(
         }
     }
 );
+
 
 // ==================================================
 // 20. TAMBAH PERTANYAAN
@@ -2473,23 +2988,27 @@ app.delete(
 
             // Periksa apakah pertanyaan sudah memiliki jawaban.
             const [jawaban] = await connection.execute(
-                `SELECT id_kriteria
+                `SELECT id_jawaban
                  FROM jawaban_kuesioner
-                 WHERE id_kriteria = (
-                     SELECT id_kriteria
-                     FROM pertanyaan_kuesioner
-                     WHERE id_pertanyaan = ?
-                 )
+                 WHERE id_pertanyaan = ?
                  LIMIT 1`,
                 [idPertanyaan]
             );
 
-            if (jawaban.length > 0) {
+            const [dokumen] = await connection.execute(
+                `SELECT id_bukti
+                 FROM bukti_pendukung
+                 WHERE id_pertanyaan = ?
+                 LIMIT 1`,
+                [idPertanyaan]
+            );
+
+            if (jawaban.length > 0 || dokumen.length > 0) {
                 await connection.rollback();
 
                 return res.status(409).json({
                     message:
-                        "Pertanyaan tidak dapat dihapus karena kriterianya sudah memiliki jawaban kuesioner.",
+                        "Pertanyaan tidak dapat dihapus karena sudah memiliki jawaban atau bukti pendukung.",
                 });
             }
 
@@ -2832,6 +3351,1182 @@ app.get("/api/admin/dashboard", async (req, res) => {
         });
     }
 });
+
+// ==================================================
+// AMBIL DAFTAR EVENT DONASI
+// ==================================================
+
+app.get("/api/event", async (req, res) => {
+    try {
+        const [rows] = await db.execute(`
+            SELECT
+                id_event,
+                nama_event,
+                deskripsi,
+                kategori,
+                DATE_FORMAT(tanggal_event, '%Y-%m-%d') AS tanggal_event,
+                lokasi,
+                gambar,
+                target_dana,
+                dana_terkumpul,
+                status_event
+            FROM event_donasi
+            WHERE status_event = 'Aktif'
+            ORDER BY created_at DESC
+        `);
+
+        return res.status(200).json({
+            message: "Data event berhasil diambil.",
+            total: rows.length,
+            data: rows,
+        });
+
+    } catch (error) {
+        console.error(
+            "Gagal mengambil data event:",
+            error
+        );
+
+        return res.status(500).json({
+            message: "Gagal mengambil data event.",
+        });
+    }
+});
+
+
+// ==================================================
+// AMBIL DETAIL EVENT BERDASARKAN ID
+// ==================================================
+
+app.get("/api/event/:id", async (req, res) => {
+    try {
+        const { id } = req.params;
+
+        const [rows] = await db.execute(`
+            SELECT
+                id_event,
+                nama_event,
+                deskripsi,
+                kategori,
+                DATE_FORMAT(tanggal_event, '%Y-%m-%d') AS tanggal_event,
+                lokasi,
+                gambar,
+                target_dana,
+                dana_terkumpul,
+                status_event
+            FROM event_donasi
+            WHERE id_event = ?
+            LIMIT 1
+        `, [id]);
+
+        if (rows.length === 0) {
+            return res.status(404).json({
+                message: "Event tidak ditemukan."
+            });
+        }
+
+        return res.status(200).json({
+            message: "Detail event berhasil diambil.",
+            data: rows[0]
+        });
+
+    } catch (error) {
+        console.error("Gagal mengambil detail event:", error);
+
+        return res.status(500).json({
+            message: "Gagal mengambil detail event."
+        });
+    }
+});
+
+
+// ==================================================
+// TAMBAH SATU ATAU BEBERAPA EVENT DONASI
+// ==================================================
+
+app.post("/api/admin/event", async (req, res) => {
+    try {
+        // Bisa menerima satu objek atau array beberapa event
+        const events = Array.isArray(req.body)
+            ? req.body
+            : [req.body];
+
+        if (!events.length) {
+            return res.status(400).json({
+                message: "Data event tidak boleh kosong."
+            });
+        }
+
+        const dataEvent = [];
+
+        // Validasi setiap event
+        for (let i = 0; i < events.length; i++) {
+            const event = events[i];
+
+            if (
+                !event ||
+                typeof event.nama_event !== "string" ||
+                !event.nama_event.trim() ||
+                typeof event.kategori !== "string" ||
+                !event.kategori.trim() ||
+                event.target_dana === undefined ||
+                event.target_dana === null ||
+                event.target_dana === "" ||
+                event.id_admin === undefined ||
+                event.id_admin === null ||
+                event.id_admin === ""
+            ) {
+                return res.status(400).json({
+                    message: `Data wajib event ke-${i + 1} belum lengkap.`
+                });
+            }
+
+            const target = Number(event.target_dana);
+            const adminId = Number(event.id_admin);
+
+            if (!Number.isFinite(target) || target <= 0) {
+                return res.status(400).json({
+                    message: `Target dana event ke-${i + 1} harus lebih dari 0.`
+                });
+            }
+
+            if (!Number.isInteger(adminId) || adminId <= 0) {
+                return res.status(400).json({
+                    message: `ID admin event ke-${i + 1} tidak valid.`
+                });
+            }
+
+            dataEvent.push({
+                nama_event: event.nama_event.trim(),
+                deskripsi: event.deskripsi || null,
+                kategori: event.kategori.trim(),
+                tanggal_event: event.tanggal_event || null,
+                lokasi: event.lokasi || null,
+                gambar: event.gambar || null,
+                target_dana: target,
+                id_admin: adminId
+            });
+        }
+
+        // Periksa semua ID admin
+        const adminIds = [...new Set(
+            dataEvent.map(event => event.id_admin)
+        )];
+
+        const placeholders = adminIds.map(() => "?").join(", ");
+
+        const [admin] = await db.execute(
+            `SELECT id_admin FROM admin
+             WHERE id_admin IN (${placeholders})`,
+            adminIds
+        );
+
+        const adminTerdaftar = admin.map(
+            item => Number(item.id_admin)
+        );
+
+        const adminTidakAda = adminIds.filter(
+            id => !adminTerdaftar.includes(id)
+        );
+
+        if (adminTidakAda.length > 0) {
+            return res.status(404).json({
+                message: "Ada ID admin yang tidak ditemukan.",
+                id_admin_tidak_ditemukan: adminTidakAda
+            });
+        }
+
+        // Siapkan query untuk memasukkan banyak event
+        const values = [];
+        const placeholdersEvent = dataEvent.map(() => {
+            return "(?, ?, ?, ?, ?, ?, ?, 0, 'Aktif', ?)";
+        }).join(", ");
+
+        dataEvent.forEach(event => {
+            values.push(
+                event.nama_event,
+                event.deskripsi,
+                event.kategori,
+                event.tanggal_event,
+                event.lokasi,
+                event.gambar,
+                event.target_dana,
+                event.id_admin
+            );
+        });
+
+        // Simpan seluruh event sekaligus
+        const [hasil] = await db.execute(
+            `INSERT INTO event_donasi (
+                nama_event,
+                deskripsi,
+                kategori,
+                tanggal_event,
+                lokasi,
+                gambar,
+                target_dana,
+                dana_terkumpul,
+                status_event,
+                id_admin
+            ) VALUES ${placeholdersEvent}`,
+            values
+        );
+
+        return res.status(201).json({
+            message: `${hasil.affectedRows} event berhasil ditambahkan.`,
+            total: hasil.affectedRows,
+            id_event_awal: hasil.insertId
+        });
+
+    } catch (error) {
+        console.error("Gagal menambahkan event:", error);
+
+        return res.status(500).json({
+            message: "Gagal menambahkan event.",
+            error: error.message
+        });
+    }
+});
+
+// ======================================
+// TAMBAH EVENT DENGAN FOTO
+// ======================================
+
+app.post(
+    "/api/admin/event/upload",
+    uploadEvent.single("gambar"),
+    async (req, res) => {
+        try {
+            const {
+                nama_event,
+                deskripsi,
+                kategori,
+                tanggal_event,
+                lokasi,
+                target_dana,
+                id_admin
+            } = req.body;
+
+            if (
+                !nama_event?.trim() ||
+                !kategori?.trim() ||
+                !target_dana ||
+                !id_admin
+            ) {
+                return res.status(400).json({
+                    message: "Data event wajib diisi."
+                });
+            }
+
+            if (!req.file) {
+                return res.status(400).json({
+                    message: "Foto event wajib diunggah."
+                });
+            }
+
+            const target = Number(target_dana);
+            const adminId = Number(id_admin);
+
+            if (!Number.isFinite(target) || target <= 0) {
+                return res.status(400).json({
+                    message: "Target dana tidak valid."
+                });
+            }
+
+            const [admin] = await db.execute(
+                "SELECT id_admin FROM admin WHERE id_admin = ?",
+                [adminId]
+            );
+
+            if (!admin.length) {
+                return res.status(404).json({
+                    message: "Admin tidak ditemukan."
+                });
+            }
+
+            const gambar = `/uploads/event/${req.file.filename}`;
+
+            const [hasil] = await db.execute(
+                `INSERT INTO event_donasi (
+                    nama_event,
+                    deskripsi,
+                    kategori,
+                    tanggal_event,
+                    lokasi,
+                    gambar,
+                    target_dana,
+                    dana_terkumpul,
+                    status_event,
+                    id_admin
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 'Aktif', ?)`,
+                [
+                    nama_event.trim(),
+                    deskripsi || null,
+                    kategori.trim(),
+                    tanggal_event || null,
+                    lokasi || null,
+                    gambar,
+                    target,
+                    adminId
+                ]
+            );
+
+            return res.status(201).json({
+                message: "Event dan foto berhasil ditambahkan.",
+                id_event: hasil.insertId,
+                gambar
+            });
+
+        } catch (error) {
+            console.error("Gagal upload event:", error);
+
+            return res.status(500).json({
+                message: "Gagal menambahkan event.",
+                error: error.message
+            });
+        }
+    }
+);
+
+
+
+// ==================================================
+// MIDTRANS - MEMBUAT PEMBAYARAN DONASI EVENT
+// ==================================================
+
+app.post("/api/donasi/create", async (req, res) => {
+    try {
+        const { id_pemberi, id_event, nominal } = req.body;
+
+        // Validasi input
+        const jumlah = Number(nominal);
+
+        if (
+            !id_pemberi ||
+            !id_event ||
+            !Number.isSafeInteger(jumlah) ||
+            jumlah < 1000
+        ) {
+            return res.status(400).json({
+                message: "Data donasi tidak valid. Minimal donasi Rp1.000."
+            });
+        }
+
+        // Cek data pemberi
+        const [pemberiRows] = await db.execute(
+            `SELECT id_pemberi, nama_lengkap, email, no_hp
+             FROM pemberi
+             WHERE id_pemberi = ?
+             LIMIT 1`,
+            [id_pemberi]
+        );
+
+        if (pemberiRows.length === 0) {
+            return res.status(404).json({
+                message: "Data pemberi tidak ditemukan."
+            });
+        }
+
+        const pemberi = pemberiRows[0];
+
+        // Cek event masih aktif
+        const [eventRows] = await db.execute(
+            `SELECT id_event, nama_event
+             FROM event_donasi
+             WHERE id_event = ? AND status_event = 'Aktif'
+             LIMIT 1`,
+            [id_event]
+        );
+
+        if (eventRows.length === 0) {
+            return res.status(404).json({
+                message: "Event tidak ditemukan atau sudah tidak aktif."
+            });
+        }
+
+        const event = eventRows[0];
+
+        // Membuat order ID unik
+        const orderId =
+            "ZKT-" +
+            Date.now() +
+            "-" +
+            crypto.randomBytes(4).toString("hex").toUpperCase();
+
+        // Simpan transaksi dengan status Pending
+        const [hasilInsert] = await db.execute(
+            `INSERT INTO transaksi_donasi
+             (id_pemberi, id_event, jenis_dana, nominal,
+              metode_pembayaran, status_pembayaran, order_id)
+             VALUES (?, ?, 'Donasi Event', ?, 'Midtrans', 'Pending', ?)`,
+            [id_pemberi, id_event, jumlah, orderId]
+        );
+
+        try {
+            // Membuat transaksi Midtrans Snap
+            const parameter = {
+                transaction_details: {
+                    order_id: orderId,
+                    gross_amount: jumlah
+                },
+                customer_details: {
+                    first_name: pemberi.nama_lengkap,
+                    email: pemberi.email,
+                    phone: pemberi.no_hp
+                },
+                item_details: [
+                    {
+                        id: String(event.id_event),
+                        price: jumlah,
+                        quantity: 1,
+                        name: ("Donasi " + event.nama_event).substring(0, 50)
+                    }
+                ]
+            };
+
+            const transaksi = await snap.createTransaction(parameter);
+
+            // Simpan token dan URL pembayaran
+            await db.execute(
+                `UPDATE transaksi_donasi
+                 SET snap_token = ?, redirect_url = ?
+                 WHERE id_transaksi = ?`,
+                [
+                    transaksi.token,
+                    transaksi.redirect_url,
+                    hasilInsert.insertId
+                ]
+            );
+
+            return res.json({
+                message: "Transaksi berhasil dibuat.",
+                order_id: orderId,
+                snap_token: transaksi.token,
+                redirect_url: transaksi.redirect_url
+            });
+
+        } catch (errorMidtrans) {
+            await db.execute(
+                `UPDATE transaksi_donasi
+                 SET status_pembayaran = 'Failed'
+                 WHERE id_transaksi = ?`,
+                [hasilInsert.insertId]
+            );
+
+            throw errorMidtrans;
+        }
+
+    } catch (error) {
+        console.error("Gagal membuat pembayaran:", error);
+
+        return res.status(500).json({
+            message: "Gagal membuat transaksi pembayaran.",
+            error: error.message
+        });
+    }
+});
+
+
+// ==================================================
+// MIDTRANS - MEMBUAT PEMBAYARAN ZAKAT
+// ==================================================
+
+app.post("/api/zakat/create", async (req, res) => {
+    try {
+        const { id_pemberi, jenis_zakat, nominal } = req.body;
+
+        const jumlah = Number(nominal);
+
+        // Jenis zakat yang diizinkan
+        const daftarJenisZakat = [
+            "Zakat Penghasilan",
+            "Zakat Maal",
+            "Zakat Fitrah"
+        ];
+
+        // Validasi data
+        if (
+            !id_pemberi ||
+            !daftarJenisZakat.includes(jenis_zakat) ||
+            !Number.isSafeInteger(jumlah) ||
+            jumlah < 1000
+        ) {
+            return res.status(400).json({
+                message: "Data pembayaran zakat tidak valid."
+            });
+        }
+
+        // Ambil data pemberi
+        const [pemberiRows] = await db.execute(
+            `SELECT id_pemberi, nama_lengkap, email, no_hp
+             FROM pemberi
+             WHERE id_pemberi = ?
+             LIMIT 1`,
+            [id_pemberi]
+        );
+
+        if (pemberiRows.length === 0) {
+            return res.status(404).json({
+                message: "Data pemberi tidak ditemukan."
+            });
+        }
+
+        const pemberi = pemberiRows[0];
+
+        // Buat order ID unik
+        const orderId =
+            "ZKT-ZAKAT-" +
+            Date.now() +
+            "-" +
+            crypto.randomBytes(4).toString("hex").toUpperCase();
+
+        // Simpan transaksi zakat.
+        // id_event dibuat NULL karena transaksi ini bukan donasi event.
+        const [hasilInsert] = await db.execute(
+            `INSERT INTO transaksi_donasi
+             (
+                id_pemberi,
+                id_event,
+                jenis_dana,
+                nominal,
+                metode_pembayaran,
+                status_pembayaran,
+                order_id
+             )
+             VALUES (?, NULL, ?, ?, 'Midtrans', 'Pending', ?)`,
+            [
+                id_pemberi,
+                jenis_zakat,
+                jumlah,
+                orderId
+            ]
+        );
+
+        try {
+            // Buat transaksi Midtrans Snap
+            const parameter = {
+                transaction_details: {
+                    order_id: orderId,
+                    gross_amount: jumlah
+                },
+                customer_details: {
+                    first_name: pemberi.nama_lengkap,
+                    email: pemberi.email || "",
+                    phone: pemberi.no_hp || ""
+                },
+                item_details: [
+                    {
+                        id: jenis_zakat.replace(/\s+/g, "-").toLowerCase(),
+                        price: jumlah,
+                        quantity: 1,
+                        name: jenis_zakat
+                    }
+                ]
+            };
+
+            const transaksi = await snap.createTransaction(parameter);
+
+            // Simpan token dan URL pembayaran
+            await db.execute(
+                `UPDATE transaksi_donasi
+                 SET snap_token = ?,
+                     redirect_url = ?
+                 WHERE id_transaksi = ?`,
+                [
+                    transaksi.token,
+                    transaksi.redirect_url,
+                    hasilInsert.insertId
+                ]
+            );
+
+            return res.json({
+                message: "Transaksi zakat berhasil dibuat.",
+                order_id: orderId,
+                snap_token: transaksi.token,
+                redirect_url: transaksi.redirect_url
+            });
+
+        } catch (errorMidtrans) {
+            await db.execute(
+                `UPDATE transaksi_donasi
+                 SET status_pembayaran = 'Failed'
+                 WHERE id_transaksi = ?`,
+                [hasilInsert.insertId]
+            );
+
+            throw errorMidtrans;
+        }
+
+    } catch (error) {
+        console.error("Gagal membuat pembayaran zakat:", error);
+
+        return res.status(500).json({
+            message: "Gagal membuat transaksi pembayaran zakat.",
+            error: error.message
+        });
+    }
+});
+
+
+// ==================================================
+// MIDTRANS - NOTIFIKASI PEMBAYARAN (WEBHOOK)
+// ==================================================
+
+app.post("/api/donasi/notification", async (req, res) => {
+    let connection;
+
+    try {
+        const notification = req.body;
+
+        const {
+            order_id,
+            status_code,
+            gross_amount,
+            signature_key,
+            transaction_status,
+            fraud_status,
+            transaction_id,
+            payment_type
+        } = notification;
+
+        // ==========================================
+        // 1. VALIDASI DATA NOTIFIKASI
+        // ==========================================
+
+        if (
+            !order_id ||
+            !status_code ||
+            !gross_amount ||
+            !signature_key ||
+            !transaction_status
+        ) {
+            return res.status(400).json({
+                message: "Data notifikasi Midtrans tidak lengkap."
+            });
+        }
+
+        // ==========================================
+        // 2. AMBIL SIGNATURE SECRET KEY
+        // ==========================================
+
+        const signatureKey = process.env.MIDTRANS_SIGNATURE_KEY;
+
+        if (!signatureKey) {
+            console.error(
+                "MIDTRANS_SIGNATURE_KEY belum dikonfigurasi."
+            );
+
+            return res.status(500).json({
+                message: "Signature Secret Key belum dikonfigurasi."
+            });
+        }
+
+        // ==========================================
+        // 3. VERIFIKASI SIGNATURE MIDTRANS
+        // ==========================================
+
+        const signatureAsli = crypto
+            .createHash("sha512")
+            .update(
+                order_id +
+                status_code +
+                gross_amount +
+                signatureKey
+            )
+            .digest("hex");
+
+        const signatureValid =
+            /^[a-f0-9]{128}$/i.test(signature_key) &&
+            crypto.timingSafeEqual(
+                Buffer.from(signatureAsli, "hex"),
+                Buffer.from(signature_key, "hex")
+            );
+
+        if (!signatureValid) {
+            console.error(
+                "Signature notifikasi Midtrans tidak valid."
+            );
+
+            return res.status(403).json({
+                message: "Signature notifikasi tidak valid."
+            });
+        }
+
+        // ==========================================
+        // 4. TANGANI TEST NOTIFICATION MIDTRANS
+        // ==========================================
+
+        if (order_id.startsWith("payment_notif_test_")) {
+            console.log(
+                "Test notification Midtrans berhasil diterima."
+            );
+
+            return res.status(200).json({
+                message: "Test notification berhasil diterima."
+            });
+        }
+
+        // ==========================================
+        // 5. TENTUKAN STATUS PEMBAYARAN
+        // ==========================================
+
+        let statusBaru = null;
+
+        if (transaction_status === "settlement") {
+            statusBaru = "Success";
+
+        } else if (
+            transaction_status === "capture" &&
+            fraud_status === "accept"
+        ) {
+            statusBaru = "Success";
+
+        } else if (
+            transaction_status === "pending" ||
+            (
+                transaction_status === "capture" &&
+                fraud_status === "challenge"
+            )
+        ) {
+            statusBaru = "Pending";
+
+        } else if (
+            transaction_status === "deny" ||
+            transaction_status === "cancel" ||
+            transaction_status === "expire" ||
+            transaction_status === "failure"
+        ) {
+            statusBaru = "Failed";
+        }
+
+        if (!statusBaru) {
+            console.log(
+                "Status Midtrans belum diproses:",
+                transaction_status
+            );
+
+            return res.status(200).json({
+                message: "Notifikasi diterima, status tidak mengubah transaksi."
+            });
+        }
+
+        // ==========================================
+        // 6. HUBUNGKAN KE DATABASE
+        // ==========================================
+
+        connection = await db.getConnection();
+
+        await connection.beginTransaction();
+
+        // ==========================================
+        // 7. CARI DAN KUNCI TRANSAKSI
+        // ==========================================
+
+        const [transaksiRows] = await connection.execute(
+            `SELECT
+                id_transaksi,
+                id_event,
+                nominal,
+                status_pembayaran
+             FROM transaksi_donasi
+             WHERE order_id = ?
+             LIMIT 1
+             FOR UPDATE`,
+            [order_id]
+        );
+
+        if (transaksiRows.length === 0) {
+            await connection.rollback();
+
+            return res.status(404).json({
+                message: "Transaksi tidak ditemukan."
+            });
+        }
+
+        const transaksi = transaksiRows[0];
+
+        // ==========================================
+        // 8. VALIDASI NOMINAL PEMBAYARAN
+        // ==========================================
+
+        const nominalDatabase = Math.round(
+            Number(transaksi.nominal) * 100
+        );
+
+        const nominalMidtrans = Math.round(
+            Number(gross_amount) * 100
+        );
+
+        if (
+            !Number.isFinite(nominalDatabase) ||
+            !Number.isFinite(nominalMidtrans) ||
+            nominalDatabase !== nominalMidtrans
+        ) {
+            await connection.rollback();
+
+            console.error(
+                "Nominal transaksi tidak cocok:",
+                order_id
+            );
+
+            return res.status(400).json({
+                message: "Nominal pembayaran tidak sesuai."
+            });
+        }
+
+        // ==========================================
+        // 9. CEGAH PEMROSESAN SUCCESS BERULANG
+        // ==========================================
+
+        const statusLama = transaksi.status_pembayaran;
+
+        if (statusLama === "Success") {
+
+            await connection.execute(
+                `UPDATE transaksi_donasi
+                 SET midtrans_transaction_id = ?,
+                     payment_type = ?,
+                     fraud_status = ?
+                 WHERE id_transaksi = ?`,
+                [
+                    transaction_id || null,
+                    payment_type || null,
+                    fraud_status || null,
+                    transaksi.id_transaksi
+                ]
+            );
+
+            await connection.commit();
+
+            return res.status(200).json({
+                message: "Transaksi sudah berhasil diproses sebelumnya."
+            });
+        }
+
+        // ==========================================
+        // 10. UPDATE STATUS TRANSAKSI
+        // ==========================================
+
+        await connection.execute(
+            `UPDATE transaksi_donasi
+             SET status_pembayaran = ?,
+                 tanggal_bayar = CASE
+                     WHEN ? = 'Success'
+                     THEN COALESCE(tanggal_bayar, NOW())
+                     ELSE tanggal_bayar
+                 END,
+                 midtrans_transaction_id = ?,
+                 payment_type = ?,
+                 fraud_status = ?
+             WHERE id_transaksi = ?`,
+            [
+                statusBaru,
+                statusBaru,
+                transaction_id || null,
+                payment_type || null,
+                fraud_status || null,
+                transaksi.id_transaksi
+            ]
+        );
+
+       
+// ==========================================
+// 11. TAMBAHKAN DANA EVENT JIKA SUCCESS
+// ==========================================
+
+if (statusBaru === "Success" && transaksi.id_event !== null) {
+
+    await connection.execute(
+        `UPDATE event_donasi
+         SET dana_terkumpul =
+             COALESCE(dana_terkumpul, 0) + ?
+         WHERE id_event = ?`,
+        [
+            transaksi.nominal,
+            transaksi.id_event
+        ]
+    );
+
+    console.log(
+        "Dana event berhasil diperbarui:",
+        transaksi.id_event,
+        transaksi.nominal
+    );
+
+} else if (statusBaru === "Success") {
+
+    console.log(
+        "Pembayaran zakat berhasil:",
+        order_id,
+        transaksi.nominal
+    );
+}
+
+        // ==========================================
+        // 12. SIMPAN PERUBAHAN DATABASE
+        // ==========================================
+
+        await connection.commit();
+
+        console.log(
+            `Notifikasi Midtrans berhasil: ${order_id} - ${statusBaru}`
+        );
+
+        return res.status(200).json({
+            message: "Notifikasi pembayaran berhasil diproses.",
+            order_id,
+            status_pembayaran: statusBaru
+        });
+
+    } catch (error) {
+
+        if (connection) {
+            await connection.rollback();
+        }
+
+        console.error(
+            "Gagal memproses notifikasi Midtrans:",
+            error
+        );
+
+        return res.status(500).json({
+            message: "Gagal memproses notifikasi pembayaran."
+        });
+
+    } finally {
+
+        if (connection) {
+            connection.release();
+        }
+    }
+});
+
+
+// ==================================================
+// RIWAYAT DONASI PEMBERI
+// ==================================================
+
+app.get("/api/pemberi/:id_pemberi/riwayat-donasi", async (req, res) => {
+    try {
+        const idPemberi = Number(req.params.id_pemberi);
+
+        if (!Number.isInteger(idPemberi) || idPemberi <= 0) {
+            return res.status(400).json({
+                message: "ID pemberi tidak valid."
+            });
+        }
+
+        const [rows] = await db.execute(
+            `SELECT
+                td.id_transaksi,
+                td.id_pemberi,
+                td.id_event,
+                ed.nama_event,
+                td.jenis_dana,
+                td.nominal,
+                td.metode_pembayaran,
+                td.status_pembayaran,
+                td.tanggal_bayar,
+                td.order_id,
+                td.payment_type
+             FROM transaksi_donasi td
+             LEFT JOIN event_donasi ed
+                ON td.id_event = ed.id_event
+             WHERE td.id_pemberi = ?
+             ORDER BY td.id_transaksi DESC`,
+            [idPemberi]
+        );
+
+        return res.status(200).json({
+            message: "Riwayat donasi berhasil diambil.",
+            total: rows.length,
+            data: rows
+        });
+
+    } catch (error) {
+        console.error("Gagal mengambil riwayat donasi:", error);
+
+        return res.status(500).json({
+            message: "Gagal mengambil riwayat donasi."
+        });
+    }
+});
+
+
+// ==================================================
+// AMBIL PROFIL PEMBERI
+// ==================================================
+
+app.get("/api/pemberi/dashboard/:id_pemberi", async (req, res) => {
+    try {
+        const idPemberi = Number(req.params.id_pemberi);
+
+        if (!Number.isInteger(idPemberi) || idPemberi <= 0) {
+            return res.status(400).json({
+                message: "ID pemberi tidak valid."
+            });
+        }
+
+        const [rows] = await db.execute(
+            `SELECT
+                nama_lengkap,
+                alamat_lengkap,
+                email,
+                no_hp,
+                nik,
+                npwp
+             FROM pemberi
+             WHERE id_pemberi = ?
+             LIMIT 1`,
+            [idPemberi]
+        );
+
+        if (rows.length === 0) {
+            return res.status(404).json({
+                message: "Data pemberi tidak ditemukan."
+            });
+        }
+
+        return res.status(200).json({
+            message: "Profil pemberi berhasil diambil.",
+            pemberi: rows[0]
+        });
+
+    } catch (error) {
+        console.error("Gagal mengambil profil pemberi:", error);
+
+        return res.status(500).json({
+            message: "Gagal mengambil profil pemberi."
+        });
+    }
+});
+
+
+// ==================================================
+// UPDATE PROFIL PEMBERI
+// ==================================================
+
+app.put("/api/pemberi/profil/:id_pemberi", async (req, res) => {
+    try {
+        const idPemberi = Number(req.params.id_pemberi);
+
+        const {
+            nama_lengkap,
+            alamat_lengkap,
+            email,
+            no_hp,
+            nik,
+            npwp
+        } = req.body;
+
+        if (!Number.isInteger(idPemberi) || idPemberi <= 0) {
+            return res.status(400).json({
+                message: "ID pemberi tidak valid."
+            });
+        }
+
+        if (
+            !nama_lengkap?.trim() ||
+            !email?.trim() ||
+            !no_hp?.trim()
+        ) {
+            return res.status(400).json({
+                message: "Nama, email, dan nomor HP wajib diisi."
+            });
+        }
+
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+            return res.status(400).json({
+                message: "Format email tidak valid."
+            });
+        }
+
+        if (!/^\d{10,15}$/.test(no_hp.trim())) {
+            return res.status(400).json({
+                message: "Nomor HP harus terdiri dari 10-15 digit."
+            });
+        }
+
+        if (nik?.trim() && !/^\d{16}$/.test(nik.trim())) {
+            return res.status(400).json({
+                message: "NIK harus terdiri dari 16 digit."
+            });
+        }
+
+        if (npwp?.trim() && !/^\d{16}$/.test(npwp.trim())) {
+            return res.status(400).json({
+                message: "NPWP harus terdiri dari 16 digit."
+            });
+        }
+
+        const [cek] = await db.execute(
+            `SELECT id_pemberi
+             FROM pemberi
+             WHERE id_pemberi = ?
+             LIMIT 1`,
+            [idPemberi]
+        );
+
+        if (cek.length === 0) {
+            return res.status(404).json({
+                message: "Data pemberi tidak ditemukan."
+            });
+        }
+
+        await db.execute(
+            `UPDATE pemberi SET
+                nama_lengkap = ?,
+                alamat_lengkap = ?,
+                email = ?,
+                no_hp = ?,
+                nik = ?,
+                npwp = ?
+             WHERE id_pemberi = ?`,
+            [
+                nama_lengkap.trim(),
+                alamat_lengkap?.trim() || null,
+                email.trim().toLowerCase(),
+                no_hp.trim(),
+                nik?.trim() || null,
+                npwp?.trim() || null,
+                idPemberi
+            ]
+        );
+
+        const [profil] = await db.execute(
+            `SELECT
+                nama_lengkap,
+                alamat_lengkap,
+                email,
+                no_hp,
+                nik,
+                npwp
+             FROM pemberi
+             WHERE id_pemberi = ?
+             LIMIT 1`,
+            [idPemberi]
+        );
+
+        return res.status(200).json({
+            message: "Profil berhasil diperbarui.",
+            pemberi: profil[0]
+        });
+
+    } catch (error) {
+        console.error("Gagal memperbarui profil pemberi:", error);
+
+        if (error.code === "ER_DUP_ENTRY") {
+            return res.status(409).json({
+                message: "Email, nomor HP, NIK, atau NPWP sudah digunakan."
+            });
+        }
+
+        return res.status(500).json({
+            message: "Gagal memperbarui profil pemberi."
+        });
+    }
+});
+
 
 // ==================================================
 // ENDPOINT TIDAK DITEMUKAN

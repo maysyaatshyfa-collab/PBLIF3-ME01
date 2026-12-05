@@ -1,5 +1,4 @@
-
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
     Search,
     CalendarDays,
@@ -12,13 +11,83 @@ import {
 
 import "../index.css";
 
+// ========================================
+// FORMAT RUPIAH
+// ========================================
+
 function formatRupiah(nominal) {
     return new Intl.NumberFormat("id-ID", {
         style: "currency",
         currency: "IDR",
         maximumFractionDigits: 0,
-    }).format(nominal || 0);
+    }).format(Number(nominal) || 0);
 }
+
+// ========================================
+// FORMAT TANGGAL
+// ========================================
+
+function formatTanggal(tanggal) {
+    if (!tanggal) return "-";
+
+    const nilaiTanggal = String(tanggal).substring(0, 10);
+
+    const [tahun, bulan, hari] = nilaiTanggal.split("-");
+
+    if (!tahun || !bulan || !hari) return "-";
+
+    return new Date(
+        Number(tahun),
+        Number(bulan) - 1,
+        Number(hari)
+    ).toLocaleDateString("id-ID", {
+        day: "2-digit",
+        month: "long",
+        year: "numeric",
+    });
+}
+
+// ========================================
+// NORMALISASI STATUS PEMBAYARAN
+// ========================================
+
+function formatStatus(status) {
+    const nilai = String(status || "").toLowerCase();
+
+    if (["success", "settlement", "capture"].includes(nilai)) {
+        return "Berhasil";
+    }
+
+    if (["pending", "authorize"].includes(nilai)) {
+        return "Menunggu";
+    }
+
+    return "Gagal";
+}
+
+// ========================================
+// FORMAT METODE PEMBAYARAN
+// ========================================
+
+function formatMetode(metode, paymentType) {
+    const tipe = String(paymentType || "").toLowerCase();
+
+    if (tipe === "qris") return "QRIS";
+    if (tipe === "gopay") return "GoPay";
+    if (tipe === "shopeepay") return "ShopeePay";
+    if (tipe === "bank_transfer") return "Transfer Bank";
+    if (tipe === "echannel") return "Mandiri Bill";
+    if (tipe === "cstore") return "Gerai Retail";
+    if (tipe === "credit_card") return "Kartu Kredit";
+
+    if (metode) return metode;
+
+    return "-";
+}
+
+// ========================================
+// KOMPONEN RIWAYAT DONASI
+// ========================================
 
 function RiwayatDonasi() {
     const [kataKunci, setKataKunci] = useState("");
@@ -26,16 +95,123 @@ function RiwayatDonasi() {
     const [tanggal, setTanggal] = useState("");
     const [halaman, setHalaman] = useState(1);
 
-    // Data akan dihubungkan ke backend setelah fitur transaksi dibuat.
-    const riwayat = [];
+    const [riwayat, setRiwayat] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
+
+    // ========================================
+    // AMBIL DATA DARI DATABASE
+    // ========================================
+
+    useEffect(() => {
+        let aktif = true;
+
+        async function ambilRiwayatDonasi() {
+            try {
+                setLoading(true);
+                setError("");
+
+                const akun = JSON.parse(
+                    sessionStorage.getItem("akun") || "null"
+                );
+
+                const role = sessionStorage.getItem("role");
+
+                if (
+                    !akun ||
+                    !akun.id_pemberi ||
+                    (role && role !== "pemberi")
+                ) {
+                    throw new Error(
+                        "Silakan login menggunakan akun pemberi terlebih dahulu."
+                    );
+                }
+
+                const response = await fetch(
+                    `http://localhost:5000/api/pemberi/${akun.id_pemberi}/riwayat-donasi`
+                );
+
+                const hasil = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(
+                        hasil.message || "Gagal mengambil riwayat donasi."
+                    );
+                }
+
+                const data = Array.isArray(hasil.data)
+                    ? hasil.data
+                    : [];
+
+                // Ubah format database menjadi format tampilan.
+                const dataFormat = data.map((item) => {
+                    const jenisDana = item.jenis_dana;
+
+                    const namaJenis = item.id_event
+                        ? item.nama_event || "Donasi Event"
+                        : jenisDana || "Donasi";
+
+                    return {
+                        id: item.id_transaksi,
+                        tanggal: item.tanggal_bayar
+                            ? String(item.tanggal_bayar).substring(0, 10)
+                            : "",
+                        jenis: namaJenis,
+                        metode: formatMetode(
+                            item.metode_pembayaran,
+                            item.payment_type
+                        ),
+                        nominal: Number(item.nominal) || 0,
+                        status: formatStatus(
+                            item.status_pembayaran
+                        ),
+                    };
+                });
+
+                if (aktif) {
+                    setRiwayat(dataFormat);
+                }
+            } catch (err) {
+                console.error(
+                    "Gagal mengambil riwayat donasi:",
+                    err
+                );
+
+                if (aktif) {
+                    setError(
+                        err.message ||
+                        "Terjadi kesalahan saat mengambil data."
+                    );
+                }
+            } finally {
+                if (aktif) {
+                    setLoading(false);
+                }
+            }
+        }
+
+        ambilRiwayatDonasi();
+
+        return () => {
+            aktif = false;
+        };
+    }, []);
+
+    // ========================================
+    // DAFTAR JENIS DONASI
+    // ========================================
 
     const jenisDonasi = [
         "Semua jenis",
-        "Zakat",
-        "Infak",
-        "Sedekah",
-        "Wakaf",
+        "Zakat Penghasilan",
+        "Zakat Maal",
+        "Zakat Fitrah",
+        "Donasi Event",
     ];
+
+    // ========================================
+    // FILTER DATA DONASI
+    // ========================================
 
     const dataFilter = useMemo(() => {
         return riwayat.filter((item) => {
@@ -44,7 +220,14 @@ function RiwayatDonasi() {
                 .includes(kataKunci.toLowerCase());
 
             const cocokJenis =
-                jenis === "Semua jenis" || item.jenis === jenis;
+                jenis === "Semua jenis" ||
+                (
+                    jenis === "Donasi Event"
+                        ? item.jenis !== "Zakat Penghasilan" &&
+                          item.jenis !== "Zakat Maal" &&
+                          item.jenis !== "Zakat Fitrah"
+                        : item.jenis === jenis
+                );
 
             const cocokTanggal =
                 !tanggal || item.tanggal === tanggal;
@@ -53,6 +236,10 @@ function RiwayatDonasi() {
         });
     }, [riwayat, kataKunci, jenis, tanggal]);
 
+    // ========================================
+    // PAGINATION
+    // ========================================
+
     const perHalaman = 5;
 
     const totalHalaman = Math.max(
@@ -60,19 +247,34 @@ function RiwayatDonasi() {
         Math.ceil(dataFilter.length / perHalaman)
     );
 
+    const halamanAktif = Math.min(halaman, totalHalaman);
+
     const dataTampil = dataFilter.slice(
-        (halaman - 1) * perHalaman,
-        halaman * perHalaman
+        (halamanAktif - 1) * perHalaman,
+        halamanAktif * perHalaman
     );
 
-    const totalDonasi = riwayat.reduce(
-        (total, item) => total + item.nominal,
-        0
-    );
+    // ========================================
+    // PERHITUNGAN RINGKASAN
+    // ========================================
 
-    const donasiBerhasil = riwayat.filter(
+    // Total nominal hanya menghitung transaksi berhasil.
+    const totalDonasi = riwayat
+        .filter((item) => item.status === "Berhasil")
+        .reduce(
+            (total, item) => total + item.nominal,
+            0
+        );
+
+    const jumlahTransaksi = riwayat.length;
+
+    const penyaluranBerhasil = riwayat.filter(
         (item) => item.status === "Berhasil"
     ).length;
+
+    // ========================================
+    // TAMPILAN
+    // ========================================
 
     return (
         <div className="riwayat-donasi-page">
@@ -95,8 +297,9 @@ function RiwayatDonasi() {
                     <div className="donasi-summary-icon orange">
                         <Wallet size={23} />
                     </div>
+
                     <div>
-                        <p>Total Donasi</p>
+                        <p>Total Donasi Berhasil</p>
                         <h3>{formatRupiah(totalDonasi)}</h3>
                     </div>
                 </div>
@@ -105,9 +308,10 @@ function RiwayatDonasi() {
                     <div className="donasi-summary-icon green">
                         <Heart size={23} />
                     </div>
+
                     <div>
                         <p>Jumlah Transaksi</p>
-                        <h3>{riwayat.length} Donasi</h3>
+                        <h3>{jumlahTransaksi} Transaksi</h3>
                     </div>
                 </div>
 
@@ -115,9 +319,10 @@ function RiwayatDonasi() {
                     <div className="donasi-summary-icon blue">
                         <CheckCircle2 size={23} />
                     </div>
+
                     <div>
-                        <p>Donasi Berhasil</p>
-                        <h3>{donasiBerhasil} Transaksi</h3>
+                        <p>Penyaluran Berhasil</p>
+                        <h3>{penyaluranBerhasil} Berhasil</h3>
                     </div>
                 </div>
 
@@ -138,6 +343,7 @@ function RiwayatDonasi() {
 
                     <label className="donasi-filter-tanggal">
                         <CalendarDays size={17} />
+
                         <input
                             type="date"
                             value={tanggal}
@@ -166,6 +372,7 @@ function RiwayatDonasi() {
 
                     <label className="donasi-filter-cari">
                         <Search size={17} />
+
                         <input
                             type="search"
                             placeholder="Cari jenis donasi..."
@@ -182,6 +389,7 @@ function RiwayatDonasi() {
                 {/* TABEL */}
                 <div className="riwayat-donasi-table-wrapper">
                     <table className="riwayat-donasi-table">
+
                         <thead>
                             <tr>
                                 <th>No.</th>
@@ -194,7 +402,26 @@ function RiwayatDonasi() {
                         </thead>
 
                         <tbody>
-                            {dataTampil.length === 0 ? (
+
+                            {loading ? (
+                                <tr>
+                                    <td
+                                        colSpan="6"
+                                        className="donasi-data-kosong"
+                                    >
+                                        Memuat riwayat donasi...
+                                    </td>
+                                </tr>
+                            ) : error ? (
+                                <tr>
+                                    <td
+                                        colSpan="6"
+                                        className="donasi-data-kosong"
+                                    >
+                                        {error}
+                                    </td>
+                                </tr>
+                            ) : dataTampil.length === 0 ? (
                                 <tr>
                                     <td
                                         colSpan="6"
@@ -204,11 +431,14 @@ function RiwayatDonasi() {
                                             <div className="donasi-empty-icon">
                                                 <Heart size={30} />
                                             </div>
-                                            <h3>Belum Ada Riwayat Donasi</h3>
+
+                                            <h3>
+                                                Belum Ada Riwayat Donasi
+                                            </h3>
+
                                             <p>
-                                                Riwayat donasi Anda akan
-                                                ditampilkan di sini setelah
-                                                melakukan donasi.
+                                                Tidak ada data donasi
+                                                yang sesuai dengan pencarian.
                                             </p>
                                         </div>
                                     </td>
@@ -217,34 +447,55 @@ function RiwayatDonasi() {
                                 dataTampil.map((item, index) => (
                                     <tr key={item.id}>
                                         <td>
-                                            {(halaman - 1) * perHalaman +
-                                                index + 1}
+                                            {(halamanAktif - 1) * perHalaman
+                                                + index + 1}
                                         </td>
-                                        <td>{item.tanggal}</td>
-                                        <td>{item.jenis}</td>
-                                        <td>{item.metode}</td>
-                                        <td>{formatRupiah(item.nominal)}</td>
+
                                         <td>
-                                            <span className="donasi-status">
+                                            {formatTanggal(item.tanggal)}
+                                        </td>
+
+                                        <td>{item.jenis}</td>
+
+                                        <td>{item.metode}</td>
+
+                                        <td>
+                                            {formatRupiah(item.nominal)}
+                                        </td>
+
+                                        <td>
+                                            <span
+                                                className={`donasi-status ${
+                                                    item.status === "Berhasil"
+                                                        ? "berhasil"
+                                                        : item.status === "Menunggu"
+                                                        ? "menunggu"
+                                                        : "gagal"
+                                                }`}
+                                            >
                                                 {item.status}
                                             </span>
                                         </td>
                                     </tr>
                                 ))
                             )}
+
                         </tbody>
+
                     </table>
                 </div>
 
                 {/* FOOTER PAGINATION */}
                 <div className="riwayat-donasi-footer">
+
                     <span>
-                        Menampilkan {dataFilter.length
-                            ? (halaman - 1) * perHalaman + 1
+                        Menampilkan{" "}
+                        {dataFilter.length
+                            ? (halamanAktif - 1) * perHalaman + 1
                             : 0}
                         {" - "}
                         {Math.min(
-                            halaman * perHalaman,
+                            halamanAktif * perHalaman,
                             dataFilter.length
                         )}
                         {" dari "}
@@ -252,27 +503,37 @@ function RiwayatDonasi() {
                     </span>
 
                     <div className="donasi-pagination">
+
                         <button
                             type="button"
-                            disabled={halaman <= 1}
-                            onClick={() => setHalaman((h) => h - 1)}
+                            disabled={halamanAktif <= 1}
+                            onClick={() =>
+                                setHalaman((h) => Math.max(1, h - 1))
+                            }
                         >
                             <ChevronLeft size={18} />
                         </button>
 
-                        <span>{halaman}</span>
+                        <span>{halamanAktif}</span>
 
                         <button
                             type="button"
-                            disabled={halaman >= totalHalaman}
-                            onClick={() => setHalaman((h) => h + 1)}
+                            disabled={halamanAktif >= totalHalaman}
+                            onClick={() =>
+                                setHalaman((h) =>
+                                    Math.min(totalHalaman, h + 1)
+                                )
+                            }
                         >
                             <ChevronRight size={18} />
                         </button>
+
                     </div>
+
                 </div>
 
             </section>
+
         </div>
     );
 }

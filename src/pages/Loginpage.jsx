@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import zakataraLogo from "../assets/zakatara-logo.png";
@@ -75,6 +74,8 @@ const handleLogin = async (e) => {
         sessionStorage.setItem("role", role);
 
         console.log("Login berhasil. Menuju:", tujuan);
+        console.log("DATA AKUN YANG DISIMPAN:", result.akun);
+        console.log("ROLE YANG DISIMPAN:", role);
 
         navigate(tujuan, { replace: true });
     } catch (error) {
