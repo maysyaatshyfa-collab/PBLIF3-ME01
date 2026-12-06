@@ -1,4 +1,3 @@
-
 import { useNavigate } from "react-router-dom";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
@@ -267,4 +266,4 @@ function FormDataDiri() {
     );
     }
 
-    export default FormDataDiri;
+export default FormDataDiri;

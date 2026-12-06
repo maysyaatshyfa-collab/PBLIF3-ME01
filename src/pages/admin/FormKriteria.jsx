@@ -1,5 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+
+const API_URL = "http://localhost:5000/api";
 
 const NAMA_ASNAF = {
   fakir: "Fakir",
@@ -8,7 +10,7 @@ const NAMA_ASNAF = {
   muallaf: "Muallaf",
   riqab: "Riqab",
   gharim: "Gharim",
-  fisabilillah: "Fisabilillah",
+  fisabilillah: "Fi Sabilillah",
   "ibnu-sabil": "Ibnu Sabil",
 };
 
@@ -38,72 +40,244 @@ const TIPE_JAWABAN = [
 const TIPE_PILIHAN = ["pilihan", "checkbox", "dropdown"];
 
 function buatId() {
-  return `kriteria-${Date.now()}-${Math.random()
+  return `pertanyaan-${Date.now()}-${Math.random()
     .toString(36)
     .slice(2, 8)}`;
 }
 
-function buatKodePertanyaan(asnaf, index) {
+function nilaiBoolean(value) {
+  return value === true || Number(value) === 1;
+}
+
+function buatKodeKriteria(asnaf, nomorUrut) {
   const awalan = KODE_ASNAF[asnaf] || "K";
-  return `${awalan}-${String(index + 1).padStart(2, "0")}`;
+
+  return `${awalan}${String(nomorUrut).padStart(2, "0")}`;
 }
 
 function buatPertanyaan() {
   return {
     id: buatId(),
-    kode: "",
+    idDatabase: null,
+    idKriteriaAsal: null,
+    urutan: null,
     pertanyaan: "",
     tipeJawaban: "singkat",
     opsi: ["Pilihan 1", "Pilihan 2"],
     wajibDiisi: true,
+    requireEvidence: false,
+    tampilkanUploadJikaYa: false,
+    labelUpload: "Unggah bukti pendukung",
   };
 }
 
-function bacaData(asnaf) {
-  try {
-    const data = JSON.parse(
-      localStorage.getItem(`kriteria-${asnaf}`) || "[]"
-    );
+function ubahDataDatabase(item) {
+  let opsi = item.opsi_jawaban;
 
-    return Array.isArray(data) ? data : [];
-  } catch {
-    return [];
+  if (typeof opsi === "string") {
+    try {
+      opsi = JSON.parse(opsi);
+    } catch {
+      opsi = [];
+    }
   }
+
+  if (!Array.isArray(opsi)) {
+    opsi = [];
+  }
+
+  return {
+    id: buatId(),
+    idDatabase: item.id_pertanyaan,
+    idKriteriaAsal: String(item.id_kriteria),
+    urutan: Number(item.urutan) || 1,
+    pertanyaan: item.pertanyaan || "",
+    tipeJawaban: item.tipe_jawaban || "singkat",
+    opsi,
+    wajibDiisi: nilaiBoolean(item.wajib_diisi),
+    requireEvidence: nilaiBoolean(item.upload_wajib),
+    tampilkanUploadJikaYa: nilaiBoolean(
+      item.tampilkan_upload_jika_ya
+    ),
+    labelUpload:
+      item.label_upload || "Unggah bukti pendukung",
+  };
+}
+
+async function ambilJSON(response) {
+  const hasil = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    throw new Error(
+      hasil.message || "Terjadi kesalahan pada server."
+    );
+  }
+
+  return hasil;
 }
 
 function FormKriteria() {
   const { asnaf, id } = useParams();
   const navigate = useNavigate();
-  const modeEdit = Boolean(id);
+
   const namaAsnaf = NAMA_ASNAF[asnaf] || "Fakir";
+  const modeEdit = Boolean(id);
 
-  const [pertanyaan, setPertanyaan] = useState(() => {
-    const data = bacaData(asnaf);
+  const [daftarNamaKriteria, setDaftarNamaKriteria] = useState([]);
+  const [semuaPertanyaanDB, setSemuaPertanyaanDB] = useState([]);
 
-    if (modeEdit) {
-      const item = data.find(
-        (kriteria) => String(kriteria.id) === String(id)
-      );
+  const [idKriteria, setIdKriteria] = useState("");
+  const [namaKriteria, setNamaKriteria] = useState("");
 
-      if (item) {
-        return [
-          {
-            ...buatPertanyaan(),
-            ...item,
-            tipeJawaban: item.tipeJawaban || "singkat",
-            opsi: Array.isArray(item.opsi)
-              ? item.opsi
-              : ["Pilihan 1", "Pilihan 2"],
-            wajibDiisi: item.wajibDiisi ?? true,
-          },
-        ];
+  const [pertanyaan, setPertanyaan] = useState([
+    buatPertanyaan(),
+  ]);
+
+  const [loadingKriteria, setLoadingKriteria] = useState(true);
+  const [menyimpan, setMenyimpan] = useState(false);
+  const [pesanError, setPesanError] = useState("");
+
+  const daftarKriteriaUrut = [...daftarNamaKriteria].sort(
+    (a, b) =>
+      Number(a.id_kriteria) - Number(b.id_kriteria)
+  );
+
+  const nomorKriteria =
+    daftarKriteriaUrut.findIndex(
+      (item) =>
+        String(item.id_kriteria) === String(idKriteria)
+    ) + 1;
+
+  const kodeKriteria = buatKodeKriteria(
+    asnaf,
+    nomorKriteria > 0 ? nomorKriteria : 1
+  );
+
+  useEffect(() => {
+    let masihAktif = true;
+
+    async function ambilData() {
+      try {
+        setLoadingKriteria(true);
+        setPesanError("");
+
+        const responseKriteria = await fetch(
+          `${API_URL}/admin/kriteria?asnaf=${encodeURIComponent(asnaf)}`
+        );
+
+        const hasilKriteria = await ambilJSON(responseKriteria);
+
+        const dataKriteria = Array.isArray(hasilKriteria.data)
+          ? [...hasilKriteria.data].sort(
+              (a, b) =>
+                Number(a.id_kriteria) - Number(b.id_kriteria)
+            )
+          : [];
+
+        if (!masihAktif) return;
+
+        setDaftarNamaKriteria(dataKriteria);
+
+        const semuaPertanyaan = [];
+
+        for (const kriteria of dataKriteria) {
+          const responsePertanyaan = await fetch(
+            `${API_URL}/admin/pertanyaan?id_kriteria=${encodeURIComponent(
+              kriteria.id_kriteria
+            )}`
+          );
+
+          const hasilPertanyaan = await ambilJSON(
+            responsePertanyaan
+          );
+
+          const dataPertanyaan = Array.isArray(
+            hasilPertanyaan.data
+          )
+            ? hasilPertanyaan.data
+            : [];
+
+          dataPertanyaan.forEach((item) => {
+            semuaPertanyaan.push({
+              ...item,
+              id_kriteria: kriteria.id_kriteria,
+              nama_kriteria: kriteria.nama_kriteria,
+            });
+          });
+        }
+
+        if (!masihAktif) return;
+
+        semuaPertanyaan.sort((a, b) => {
+          const bedaKriteria =
+            Number(a.id_kriteria) - Number(b.id_kriteria);
+
+          if (bedaKriteria !== 0) return bedaKriteria;
+
+          const bedaUrutan =
+            Number(a.urutan || 0) - Number(b.urutan || 0);
+
+          if (bedaUrutan !== 0) return bedaUrutan;
+
+          return (
+            Number(a.id_pertanyaan) -
+            Number(b.id_pertanyaan)
+          );
+        });
+
+        setSemuaPertanyaanDB(semuaPertanyaan);
+
+        if (modeEdit) {
+          const dataEdit = semuaPertanyaan.find(
+            (item) =>
+              String(item.id_pertanyaan) === String(id)
+          );
+
+          if (!dataEdit) {
+            throw new Error(
+              "Pertanyaan yang ingin diedit tidak ditemukan."
+            );
+          }
+
+          setIdKriteria(String(dataEdit.id_kriteria));
+          setNamaKriteria(dataEdit.nama_kriteria || "");
+
+          setPertanyaan([
+            ubahDataDatabase(dataEdit),
+          ]);
+        } else {
+          if (dataKriteria.length > 0) {
+            setIdKriteria(
+              String(dataKriteria[0].id_kriteria)
+            );
+
+            setNamaKriteria(
+              dataKriteria[0].nama_kriteria
+            );
+          } else {
+            setIdKriteria("");
+            setNamaKriteria("");
+          }
+
+          setPertanyaan([buatPertanyaan()]);
+        }
+      } catch (error) {
+        if (masihAktif) {
+          setPesanError(error.message);
+        }
+      } finally {
+        if (masihAktif) {
+          setLoadingKriteria(false);
+        }
       }
     }
 
-    return [buatPertanyaan()];
-  });
+    ambilData();
 
-  const [pesanError, setPesanError] = useState("");
+    return () => {
+      masihAktif = false;
+    };
+  }, [asnaf, id, modeEdit]);
 
   function ubahPertanyaan(idPertanyaan, perubahan) {
     setPertanyaan((dataLama) =>
@@ -126,95 +300,76 @@ function FormKriteria() {
     setPesanError("");
   }
 
-  function duplikatPertanyaan(item) {
-    setPertanyaan((dataLama) => {
-      const index = dataLama.findIndex(
-        (itemLama) => itemLama.id === item.id
-      );
-
-      const salinan = {
-        ...item,
-        id: buatId(),
-        kode: "",
-        opsi: [...(item.opsi || [])],
-      };
-
-      const hasil = [...dataLama];
-      hasil.splice(index + 1, 0, salinan);
-
-      return hasil;
-    });
-
-    setPesanError("");
-  }
-
   function hapusPertanyaan(idPertanyaan) {
     if (pertanyaan.length === 1) {
-      setPesanError("Minimal harus ada satu pertanyaan.");
+      setPesanError(
+        "Minimal harus ada satu pertanyaan."
+      );
       return;
     }
 
     setPertanyaan((dataLama) =>
-      dataLama.filter((item) => item.id !== idPertanyaan)
+      dataLama.filter(
+        (item) => item.id !== idPertanyaan
+      )
     );
-
-    setPesanError("");
   }
 
-  function pindahkanPertanyaan(index, arah) {
-    const tujuan = index + arah;
-
-    if (tujuan < 0 || tujuan >= pertanyaan.length) {
-      return;
-    }
-
-    setPertanyaan((dataLama) => {
-      const hasil = [...dataLama];
-
-      [hasil[index], hasil[tujuan]] = [
-        hasil[tujuan],
-        hasil[index],
-      ];
-
-      return hasil;
-    });
-
-    setPesanError("");
-  }
-
-  function simpanKuesioner(event) {
+  async function simpanKuesioner(event) {
     event.preventDefault();
+
+    if (menyimpan) return;
+
     setPesanError("");
 
-    const dataLama = bacaData(asnaf);
-
-    const pertanyaanTidakLengkap = pertanyaan.findIndex(
-      (item) => !item.pertanyaan.trim()
-    );
-
-    if (pertanyaanTidakLengkap !== -1) {
+    if (!idKriteria) {
       setPesanError(
-        `Isi teks pertanyaan pada pertanyaan ${
-          pertanyaanTidakLengkap + 1
-        }.`
+        "Silakan pilih nama kriteria terlebih dahulu."
       );
       return;
     }
 
-    const hasilPertanyaan = pertanyaan.map((item, index) => ({
+    const kriteriaValid = daftarKriteriaUrut.some(
+      (item) =>
+        String(item.id_kriteria) === String(idKriteria)
+    );
+
+    if (!kriteriaValid) {
+      setPesanError(
+        "Kriteria yang dipilih tidak ditemukan di database."
+      );
+      return;
+    }
+
+    if (pertanyaan.length === 0) {
+      setPesanError(
+        "Tambahkan minimal satu pertanyaan."
+      );
+      return;
+    }
+
+    const pertanyaanKosong = pertanyaan.findIndex(
+      (item) => !item.pertanyaan.trim()
+    );
+
+    if (pertanyaanKosong !== -1) {
+      setPesanError(
+        `Isi pertanyaan nomor ${pertanyaanKosong + 1} terlebih dahulu.`
+      );
+      return;
+    }
+
+    const dataSiapSimpan = pertanyaan.map((item) => ({
       ...item,
-      kode: buatKodePertanyaan(asnaf, index),
       pertanyaan: item.pertanyaan.trim(),
-      tipeJawaban: item.tipeJawaban,
       opsi: TIPE_PILIHAN.includes(item.tipeJawaban)
-        ? item.opsi.map((opsi) => opsi.trim()).filter(Boolean)
+        ? item.opsi
+            .map((opsi) => String(opsi).trim())
+            .filter(Boolean)
         : [],
-      wajibDiisi: item.wajibDiisi,
-      asnaf,
-      namaAsnaf,
     }));
 
-    const pilihanTidakLengkap = hasilPertanyaan.some(
+    const pilihanTidakLengkap = dataSiapSimpan.some(
       (item) =>
         TIPE_PILIHAN.includes(item.tipeJawaban) &&
         item.opsi.length < 2
@@ -222,47 +377,119 @@ function FormKriteria() {
 
     if (pilihanTidakLengkap) {
       setPesanError(
-        "Pertanyaan pilihan harus memiliki minimal dua opsi jawaban."
+        "Pertanyaan pilihan harus memiliki minimal dua opsi."
       );
       return;
     }
 
-    let dataBaru;
-
-    if (modeEdit) {
-      const pertanyaanUtama = hasilPertanyaan[0];
-
-      dataBaru = dataLama.map((item) =>
-        String(item.id) === String(id)
-          ? { ...item, ...pertanyaanUtama, id: item.id }
-          : item
-      );
-
-      const pertanyaanTambahan = hasilPertanyaan.slice(1);
-      dataBaru = [...dataBaru, ...pertanyaanTambahan];
-    } else {
-      dataBaru = [...dataLama, ...hasilPertanyaan];
-    }
-
-    // Rapikan kode semua pertanyaan sesuai urutan penyimpanan.
-    dataBaru = dataBaru.map((item, index) => ({
-      ...item,
-      kode: buatKodePertanyaan(asnaf, index),
-      asnaf,
-      namaAsnaf,
-    }));
+    setMenyimpan(true);
 
     try {
-      localStorage.setItem(
-        `kriteria-${asnaf}`,
-        JSON.stringify(dataBaru)
+      const pertanyaanKriteria = semuaPertanyaanDB.filter(
+        (item) =>
+          String(item.id_kriteria) === String(idKriteria)
       );
 
-      navigate(`/admin/kriteria/${asnaf}`);
-    } catch {
-      setPesanError(
-        "Data gagal disimpan. Periksa kapasitas penyimpanan browser."
+      const nomorTerakhir = pertanyaanKriteria.reduce(
+        (terbesar, item) =>
+          Math.max(
+            terbesar,
+            Number(item.urutan) || 0
+          ),
+        0
       );
+
+      if (modeEdit) {
+        const item = dataSiapSimpan[0];
+
+        const kriteriaTidakBerubah =
+          String(item.idKriteriaAsal) === String(idKriteria);
+
+        const urutanBaru = kriteriaTidakBerubah
+          ? Number(item.urutan) || 1
+          : nomorTerakhir + 1;
+
+        const payload = {
+          id_kriteria: Number(idKriteria),
+          pertanyaan: item.pertanyaan,
+          tipe_jawaban: item.tipeJawaban,
+          opsi_jawaban: TIPE_PILIHAN.includes(
+            item.tipeJawaban
+          )
+            ? item.opsi
+            : null,
+          wajib_diisi: item.wajibDiisi ? 1 : 0,
+          tampilkan_upload_jika_ya:
+            item.tampilkanUploadJikaYa ? 1 : 0,
+          upload_wajib: item.requireEvidence ? 1 : 0,
+          label_upload:
+            item.labelUpload ||
+            "Unggah bukti pendukung",
+          urutan: urutanBaru,
+        };
+
+        const response = await fetch(
+          `${API_URL}/admin/pertanyaan/${id}`,
+          {
+            method: "PUT",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify(payload),
+          }
+        );
+
+        await ambilJSON(response);
+      } else {
+        for (
+          let index = 0;
+          index < dataSiapSimpan.length;
+          index++
+        ) {
+          const item = dataSiapSimpan[index];
+
+          const payload = {
+            id_kriteria: Number(idKriteria),
+            pertanyaan: item.pertanyaan,
+            tipe_jawaban: item.tipeJawaban,
+            opsi_jawaban: TIPE_PILIHAN.includes(
+              item.tipeJawaban
+            )
+              ? item.opsi
+              : null,
+            wajib_diisi: item.wajibDiisi ? 1 : 0,
+            tampilkan_upload_jika_ya:
+              item.tampilkanUploadJikaYa ? 1 : 0,
+            upload_wajib: item.requireEvidence ? 1 : 0,
+            label_upload:
+              item.labelUpload ||
+              "Unggah bukti pendukung",
+            urutan: nomorTerakhir + index + 1,
+          };
+
+          const response = await fetch(
+            `${API_URL}/admin/pertanyaan`,
+            {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify(payload),
+            }
+          );
+
+          await ambilJSON(response);
+        }
+      }
+
+      navigate(`/admin/kriteria/${asnaf}`);
+    } catch (error) {
+      setPesanError(
+        error.message ||
+          "Data pertanyaan gagal disimpan."
+      );
+    } finally {
+      setMenyimpan(false);
     }
   }
 
@@ -280,7 +507,9 @@ function FormKriteria() {
 
         <button
           type="button"
-          onClick={() => navigate(`/admin/kriteria/${asnaf}`)}
+          onClick={() =>
+            navigate(`/admin/kriteria/${asnaf}`)
+          }
         >
           {namaAsnaf}
         </button>
@@ -288,315 +517,325 @@ function FormKriteria() {
         <span>/</span>
 
         <span>
-          {modeEdit ? "Edit Kuesioner" : "Tambah Kuesioner"}
+          {modeEdit ? "Edit Kriteria" : "Tambah Kriteria"}
         </span>
       </nav>
 
       <header className="form-kriteria-heading">
-        <p className="form-kriteria-eyebrow">
-          PEMBUAT KUESIONER
-        </p>
-
         <h1>
-          {modeEdit ? "Edit Pertanyaan" : "Buat Kuesioner"}
+          {modeEdit ? "Edit Kriteria" : "Tambah Kriteria"}{" "}
+          {kodeKriteria}
         </h1>
 
         <p>
-          Buat pertanyaan dan tentukan jenis jawaban untuk calon
-          mustahik golongan {namaAsnaf}.
+          Atur informasi kriteria dan pertanyaan kuesioner
+          untuk golongan {namaAsnaf}.
         </p>
       </header>
 
-      <form onSubmit={simpanKuesioner}>
-        <div className="form-kriteria-info">
-          <label htmlFor="nama-golongan">
-            Golongan Asnaf
-          </label>
-
-          <input
-            id="nama-golongan"
-            value={namaAsnaf}
-            readOnly
-          />
-
-          <p>
-            Kode pertanyaan dibuat otomatis berdasarkan golongan
-            asnaf dan urutan pertanyaan.
-          </p>
+      {loadingKriteria ? (
+        <div className="form-kriteria-panel">
+          <p>Memuat data kriteria dan pertanyaan...</p>
         </div>
+      ) : (
+        <form onSubmit={simpanKuesioner}>
+          <section className="form-kriteria-panel">
+            <h2>Informasi Kriteria</h2>
 
-        {pertanyaan.map((item, index) => (
-          <article
-            className="builder-question-card"
-            key={item.id}
-          >
-            <div className="builder-question-top">
-              <span className="builder-question-number">
-                Pertanyaan {index + 1}
-              </span>
-
-              <div className="builder-question-move">
-                <button
-                  type="button"
-                  onClick={() => pindahkanPertanyaan(index, -1)}
-                  disabled={index === 0}
-                  aria-label="Pindahkan pertanyaan ke atas"
-                  title="Pindahkan ke atas"
-                >
-                  ↑
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => pindahkanPertanyaan(index, 1)}
-                  disabled={index === pertanyaan.length - 1}
-                  aria-label="Pindahkan pertanyaan ke bawah"
-                  title="Pindahkan ke bawah"
-                >
-                  ↓
-                </button>
-              </div>
-            </div>
-
-            <div className="builder-field">
-              <label htmlFor={`kode-${item.id}`}>
-                Kode Pertanyaan
-              </label>
-
-              <input
-                id={`kode-${item.id}`}
-                type="text"
-                value={buatKodePertanyaan(asnaf, index)}
-                readOnly
-              />
-            </div>
-
-            <div className="builder-field">
-              <label htmlFor={`pertanyaan-${item.id}`}>
-                Pertanyaan
-              </label>
-
-              <textarea
-                id={`pertanyaan-${item.id}`}
-                value={item.pertanyaan}
-                onChange={(event) =>
-                  ubahPertanyaan(item.id, {
-                    pertanyaan: event.target.value,
-                  })
-                }
-                placeholder="Tuliskan pertanyaan di sini"
-                rows={3}
-                required
-              />
-            </div>
-
-            <div className="builder-field">
-              <label htmlFor={`tipe-${item.id}`}>
-                Jenis jawaban
-              </label>
-
-              <select
-                id={`tipe-${item.id}`}
-                value={item.tipeJawaban}
-                onChange={(event) =>
-                  ubahPertanyaan(item.id, {
-                    tipeJawaban: event.target.value,
-                  })
-                }
-              >
-                {TIPE_JAWABAN.map((tipe) => (
-                  <option
-                    key={tipe.value}
-                    value={tipe.value}
-                  >
-                    {tipe.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {TIPE_PILIHAN.includes(item.tipeJawaban) && (
+            <div className="form-kriteria-info-grid">
               <div className="builder-field">
-                <label>Opsi jawaban</label>
+                <label htmlFor="kode-kriteria">
+                  Kode Kriteria
+                </label>
 
-                <p className="builder-help">
-                  Masukkan satu pilihan per baris.
-                </p>
-
-                <textarea
-                  value={item.opsi.join("\n")}
-                  onChange={(event) =>
-                    ubahPertanyaan(item.id, {
-                      opsi: event.target.value.split("\n"),
-                    })
-                  }
-                  placeholder={"Pilihan 1\nPilihan 2"}
-                  rows={4}
+                <input
+                  id="kode-kriteria"
+                  value={kodeKriteria}
+                  readOnly
                 />
               </div>
-            )}
 
-            <div className="builder-answer-preview">
-              <span className="builder-preview-label">
-                Pratinjau jawaban
-              </span>
+              <div className="builder-field">
+                <label htmlFor="nama-kriteria">
+                  Nama Kriteria
+                </label>
 
-              {item.tipeJawaban === "singkat" && (
-                <input
-                  type="text"
-                  placeholder="Jawaban singkat"
-                  disabled
-                />
-              )}
+                <select
+                  id="nama-kriteria"
+                  value={idKriteria}
+                  onChange={(event) => {
+                    const idTerpilih = event.target.value;
 
-              {item.tipeJawaban === "paragraf" && (
-                <textarea
-                  placeholder="Jawaban panjang"
-                  rows={3}
-                  disabled
-                />
-              )}
+                    setIdKriteria(idTerpilih);
 
-              {item.tipeJawaban === "pilihan" && (
-                <div className="builder-preview-options">
-                  {(item.opsi.filter(Boolean).length
-                    ? item.opsi.filter(Boolean)
-                    : ["Pilihan 1", "Pilihan 2"]
-                  ).map((opsi, opsiIndex) => (
-                    <label key={`${item.id}-${opsiIndex}`}>
-                      <input type="radio" disabled />
-                      <span>{opsi}</span>
-                    </label>
-                  ))}
-                </div>
-              )}
+                    const kriteriaTerpilih =
+                      daftarKriteriaUrut.find(
+                        (item) =>
+                          String(item.id_kriteria) ===
+                          idTerpilih
+                      );
 
-              {item.tipeJawaban === "checkbox" && (
-                <div className="builder-preview-options">
-                  {(item.opsi.filter(Boolean).length
-                    ? item.opsi.filter(Boolean)
-                    : ["Pilihan 1", "Pilihan 2"]
-                  ).map((opsi, opsiIndex) => (
-                    <label key={`${item.id}-${opsiIndex}`}>
-                      <input type="checkbox" disabled />
-                      <span>{opsi}</span>
-                    </label>
-                  ))}
-                </div>
-              )}
-
-              {item.tipeJawaban === "dropdown" && (
-                <select disabled defaultValue="">
-                  <option value="">Pilih jawaban</option>
-
-                  {item.opsi.filter(Boolean).map((opsi, opsiIndex) => (
-                    <option
-                      key={`${item.id}-${opsiIndex}`}
-                      value={opsi}
-                    >
-                      {opsi}
+                    setNamaKriteria(
+                      kriteriaTerpilih?.nama_kriteria || ""
+                    );
+                  }}
+                  disabled={
+                    daftarKriteriaUrut.length === 0
+                  }
+                >
+                  {daftarKriteriaUrut.length === 0 ? (
+                    <option value="">
+                      Belum ada kriteria untuk asnaf ini
                     </option>
-                  ))}
+                  ) : (
+                    daftarKriteriaUrut.map((item) => (
+                      <option
+                        key={item.id_kriteria}
+                        value={String(item.id_kriteria)}
+                      >
+                        {item.nama_kriteria}
+                      </option>
+                    ))
+                  )}
                 </select>
-              )}
+              </div>
 
-              {item.tipeJawaban === "tanggal" && (
-                <input type="date" disabled />
-              )}
+              <div className="builder-field">
+                <label htmlFor="asnaf-kriteria">
+                  Asnaf
+                </label>
 
-              {item.tipeJawaban === "waktu" && (
-                <input type="time" disabled />
-              )}
-
-              {item.tipeJawaban === "file" && (
-                <div className="builder-file-preview">
-                  <span aria-hidden="true">↥</span>
-
-                  <div>
-                    <strong>Unggah file</strong>
-                    <p>
-                      Calon mustahik dapat memilih dokumen.
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              {item.tipeJawaban === "skala" && (
-                <div className="builder-scale-preview">
-                  {[1, 2, 3, 4, 5].map((nilai) => (
-                    <span key={nilai}>{nilai}</span>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <div className="builder-question-footer">
-              <label className="builder-required">
                 <input
-                  type="checkbox"
-                  checked={item.wajibDiisi}
-                  onChange={(event) =>
-                    ubahPertanyaan(item.id, {
-                      wajibDiisi: event.target.checked,
-                    })
-                  }
+                  id="asnaf-kriteria"
+                  value={namaAsnaf}
+                  readOnly
                 />
-
-                <span>Wajib diisi</span>
-              </label>
-
-              <div className="builder-question-actions">
-                <button
-                  type="button"
-                  onClick={() => duplikatPertanyaan(item)}
-                >
-                  Duplikat
-                </button>
-
-                <button
-                  type="button"
-                  className="builder-delete-button"
-                  onClick={() => hapusPertanyaan(item.id)}
-                >
-                  Hapus
-                </button>
               </div>
             </div>
-          </article>
-        ))}
+          </section>
 
-        {pesanError && (
-          <p className="builder-error" role="alert">
-            {pesanError}
-          </p>
-        )}
+          <section className="form-kriteria-panel">
+            <h2>Pertanyaan Kuesioner</h2>
 
-        <button
-          type="button"
-          className="builder-add-question"
-          onClick={tambahPertanyaan}
-        >
-          <span aria-hidden="true">+</span>
-          Tambah pertanyaan
-        </button>
+            {pertanyaan.map((item, index) => (
+              <article
+                className="form-question-item"
+                key={item.id}
+              >
+                <div className="form-question-heading">
+                  <div className="form-question-title">
+                    <span>
+                      Pertanyaan {index + 1}
+                    </span>
+                  </div>
 
-        <div className="builder-submit-actions">
-          <button
-            type="button"
-            className="builder-cancel-button"
-            onClick={() => navigate(`/admin/kriteria/${asnaf}`)}
-          >
-            Batal
-          </button>
+                  {!modeEdit && pertanyaan.length > 1 && (
+                    <button
+                      type="button"
+                      className="builder-delete-button"
+                      onClick={() =>
+                        hapusPertanyaan(item.id)
+                      }
+                    >
+                      Hapus
+                    </button>
+                  )}
+                </div>
 
-          <button
-            type="submit"
-            className="builder-save-button"
-          >
-            Simpan Kuesioner
-          </button>
-        </div>
-      </form>
+                <div className="builder-field">
+                  <label htmlFor={`pertanyaan-${item.id}`}>
+                    Pertanyaan
+                  </label>
+
+                  <textarea
+                    id={`pertanyaan-${item.id}`}
+                    value={item.pertanyaan}
+                    onChange={(event) =>
+                      ubahPertanyaan(item.id, {
+                        pertanyaan: event.target.value,
+                      })
+                    }
+                    placeholder="Masukkan pertanyaan kuesioner"
+                    rows={3}
+                    required
+                  />
+                </div>
+
+                <div className="builder-field">
+                  <label htmlFor={`tipe-${item.id}`}>
+                    Jenis Jawaban
+                  </label>
+
+                  <select
+                    id={`tipe-${item.id}`}
+                    value={item.tipeJawaban}
+                    onChange={(event) =>
+                      ubahPertanyaan(item.id, {
+                        tipeJawaban: event.target.value,
+                      })
+                    }
+                  >
+                    {TIPE_JAWABAN.map((tipe) => (
+                      <option
+                        key={tipe.value}
+                        value={tipe.value}
+                      >
+                        {tipe.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {TIPE_PILIHAN.includes(
+                  item.tipeJawaban
+                ) && (
+                  <div className="builder-field">
+                    <label>Opsi Jawaban</label>
+
+                    {item.opsi.map(
+                      (opsi, opsiIndex) => (
+                        <div
+                          className="form-option-row"
+                          key={`${item.id}-${opsiIndex}`}
+                        >
+                          <input
+                            value={opsi}
+                            onChange={(event) => {
+                              const opsiBaru = [
+                                ...item.opsi,
+                              ];
+
+                              opsiBaru[opsiIndex] =
+                                event.target.value;
+
+                              ubahPertanyaan(item.id, {
+                                opsi: opsiBaru,
+                              });
+                            }}
+                            placeholder={`Pilihan ${
+                              opsiIndex + 1
+                            }`}
+                          />
+
+                          {item.opsi.length > 2 && (
+                            <button
+                              type="button"
+                              className="form-remove-option"
+                              onClick={() =>
+                                ubahPertanyaan(item.id, {
+                                  opsi: item.opsi.filter(
+                                    (_, i) =>
+                                      i !== opsiIndex
+                                  ),
+                                })
+                              }
+                            >
+                              ×
+                            </button>
+                          )}
+                        </div>
+                      )
+                    )}
+
+                    <button
+                      type="button"
+                      className="form-add-option"
+                      onClick={() =>
+                        ubahPertanyaan(item.id, {
+                          opsi: [
+                            ...item.opsi,
+                            `Pilihan ${
+                              item.opsi.length + 1
+                            }`,
+                          ],
+                        })
+                      }
+                    >
+                      + Tambah opsi
+                    </button>
+                  </div>
+                )}
+
+                <div className="form-question-settings">
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={item.wajibDiisi}
+                      onChange={(event) =>
+                        ubahPertanyaan(item.id, {
+                          wajibDiisi:
+                            event.target.checked,
+                        })
+                      }
+                    />
+
+                    Wajib diisi
+                  </label>
+
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={item.requireEvidence}
+                      onChange={(event) =>
+                        ubahPertanyaan(item.id, {
+                          requireEvidence:
+                            event.target.checked,
+                          tampilkanUploadJikaYa:
+                            event.target.checked,
+                        })
+                      }
+                    />
+
+                    Wajib unggah bukti pendukung
+                  </label>
+                </div>
+              </article>
+            ))}
+
+            {!modeEdit && (
+              <button
+                type="button"
+                className="form-add-question"
+                onClick={tambahPertanyaan}
+              >
+                + Tambah pertanyaan
+              </button>
+            )}
+          </section>
+
+          {pesanError && (
+            <p className="builder-error" role="alert">
+              {pesanError}
+            </p>
+          )}
+
+          <div className="form-kriteria-actions">
+            <button
+              type="button"
+              className="form-cancel-button"
+              onClick={() =>
+                navigate(`/admin/kriteria/${asnaf}`)
+              }
+              disabled={menyimpan}
+            >
+              Batal
+            </button>
+
+            <button
+              type="submit"
+              className="form-save-button"
+              disabled={
+                menyimpan ||
+                daftarKriteriaUrut.length === 0
+              }
+            >
+              {menyimpan
+                ? "Menyimpan..."
+                : "Simpan Kriteria"}
+            </button>
+          </div>
+        </form>
+      )}
     </section>
   );
 }

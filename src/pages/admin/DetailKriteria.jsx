@@ -1,218 +1,463 @@
-import { useState } from "react";
-import { createPortal } from "react-dom";
-import { Link, useParams } from "react-router-dom";
 
-const dataKriteriaAwal = [
-  {
-    id: 1,
-    kode: "K01",
-    pertanyaan: "Apakah calon mustahik memiliki penghasilan tetap?",
-    status: "Aktif",
-  },
-  {
-    id: 2,
-    kode: "K02",
-    pertanyaan:
-      "Apakah penghasilan calon mustahik mencukupi kebutuhan sehari-hari?",
-    status: "Aktif",
-  },
-  {
-    id: 3,
-    kode: "K03",
-    pertanyaan: "Apakah calon mustahik memiliki tempat tinggal yang layak?",
-    status: "Aktif",
-  },
-  {
-    id: 4,
-    kode: "K04",
-    pertanyaan: "Apakah calon mustahik mampu memenuhi kebutuhan pokok?",
-    status: "Aktif",
-  },
-  {
-    id: 5,
-    kode: "K05",
-    pertanyaan: "Apakah calon mustahik membutuhkan bantuan zakat?",
-    status: "Aktif",
-  },
-];
+import "../../index.css";
+import { useState, useEffect, useCallback } from "react";
+import { createPortal } from "react-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
+
+const API_URL = "http://localhost:5000/api";
 
 const namaAsnaf = {
   fakir: "Fakir",
   miskin: "Miskin",
   amil: "Amil",
-  muallaf: "Muallaf",
+  muallaf: "Mualaf",
   riqab: "Riqab",
   gharim: "Gharim",
   fisabilillah: "Fisabilillah",
   "ibnu-sabil": "Ibnu Sabil",
 };
 
+const KODE_ASNAF = {
+  fakir: "F",
+  miskin: "M",
+  amil: "A",
+  muallaf: "MU",
+  riqab: "R",
+  gharim: "G",
+  fisabilillah: "FS",
+  "ibnu-sabil": "IS",
+};
+
+// Membuat kode pertanyaan berdasarkan urutan di database.
+function buatKodePertanyaan(asnaf, nomorUrutan) {
+  const awalan = KODE_ASNAF[asnaf] || "K";
+
+  if (!nomorUrutan) return "-";
+
+  return `${awalan}${String(nomorUrutan).padStart(2, "0")}`;
+}
+
+function nilaiBoolean(value) {
+  return value === true || Number(value) === 1;
+}
+
 function DetailKriteria() {
   const { asnaf } = useParams();
+  const navigate = useNavigate();
 
   const [search, setSearch] = useState("");
   const [itemDetail, setItemDetail] = useState(null);
-
-  const [dataKriteria, setDataKriteria] = useState(() => {
-    try {
-      const dataTersimpan = localStorage.getItem(`kriteria-${asnaf}`);
-
-      return dataTersimpan
-        ? JSON.parse(dataTersimpan)
-        : dataKriteriaAwal;
-    } catch {
-      return dataKriteriaAwal;
-    }
-  });
+  const [dataKriteria, setDataKriteria] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   const nama = namaAsnaf[asnaf] || "Fakir";
 
+  // =========================================
+  // AMBIL KRITERIA DAN PERTANYAAN
+  // =========================================
+
+  const ambilDataKriteria = useCallback(async () => {
+    try {
+      setError("");
+
+      const responseKriteria = await fetch(
+        `${API_URL}/admin/kriteria?asnaf=${encodeURIComponent(asnaf)}`
+      );
+
+      const hasilKriteria = await responseKriteria.json();
+
+      if (!responseKriteria.ok) {
+        throw new Error(
+          hasilKriteria.message || "Gagal mengambil data kriteria."
+        );
+      }
+
+      const daftarKriteria = [
+        ...(hasilKriteria.data || []),
+      ].sort(
+        (a, b) =>
+          Number(a.id_kriteria) - Number(b.id_kriteria)
+      );
+
+      const hasilGabungan = await Promise.all(
+        daftarKriteria.map(async (kriteria) => {
+          const responsePertanyaan = await fetch(
+            `${API_URL}/admin/pertanyaan?id_kriteria=${encodeURIComponent(
+              kriteria.id_kriteria
+            )}`
+          );
+
+          const hasilPertanyaan =
+            await responsePertanyaan.json();
+
+          if (!responsePertanyaan.ok) {
+            throw new Error(
+              hasilPertanyaan.message ||
+                "Gagal mengambil pertanyaan kriteria."
+            );
+          }
+
+          const daftarPertanyaan = [
+            ...(hasilPertanyaan.data || []),
+          ].sort((a, b) => {
+            const bedaUrutan =
+              Number(a.urutan || 0) -
+              Number(b.urutan || 0);
+
+            if (bedaUrutan !== 0) {
+              return bedaUrutan;
+            }
+
+            return (
+              Number(a.id_pertanyaan) -
+              Number(b.id_pertanyaan)
+            );
+          });
+
+          // Kriteria belum memiliki pertanyaan.
+          if (daftarPertanyaan.length === 0) {
+            return [
+              {
+                id: null,
+                id_kriteria: kriteria.id_kriteria,
+                nama_kriteria: kriteria.nama_kriteria,
+                bobot_kriteria: kriteria.bobot_kriteria,
+                pertanyaan: "",
+                tipe_jawaban: "",
+                wajib_diisi: false,
+                tampilkan_upload_jika_ya: false,
+                upload_wajib: false,
+                label_upload: "",
+                urutan: 0,
+              },
+            ];
+          }
+
+          // Kriteria sudah memiliki pertanyaan.
+          return daftarPertanyaan.map((pertanyaan) => ({
+            ...pertanyaan,
+            id: pertanyaan.id_pertanyaan,
+            id_kriteria: kriteria.id_kriteria,
+            nama_kriteria: kriteria.nama_kriteria,
+            bobot_kriteria: kriteria.bobot_kriteria,
+            wajib_diisi: nilaiBoolean(
+              pertanyaan.wajib_diisi
+            ),
+            tampilkan_upload_jika_ya: nilaiBoolean(
+              pertanyaan.tampilkan_upload_jika_ya
+            ),
+            upload_wajib: nilaiBoolean(
+              pertanyaan.upload_wajib
+            ),
+          }));
+        })
+      );
+
+      const semuaData = hasilGabungan.flat();
+
+      setDataKriteria(semuaData);
+    } catch (error) {
+      console.error("Gagal mengambil kriteria:", error);
+
+      setError(
+        error.message ||
+          "Terjadi kesalahan saat mengambil data."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [asnaf]);
+
+  // =========================================
+  // PANGGIL API SAAT HALAMAN DIBUKA
+  // =========================================
+
+  useEffect(() => {
+    setLoading(true);
+    ambilDataKriteria();
+  }, [ambilDataKriteria]);
+
+  // =========================================
+  // MEMBUAT KODE PERTANYAAN
+  // =========================================
+
+  function getKode(item) {
+    return buatKodePertanyaan(
+      asnaf,
+      item.urutan
+    );
+  }
+
+  // =========================================
+  // STATUS PERTANYAAN
+  // =========================================
+
+  function getStatus(item) {
+    return nilaiBoolean(item.wajib_diisi)
+      ? "Aktif"
+      : "Nonaktif";
+  }
+
+  // =========================================
+  // PENCARIAN
+  // =========================================
+
   const dataFilter = dataKriteria.filter((item) => {
+    const teksPertanyaan = item.pertanyaan || "";
+    const kode = getKode(item);
+    const kataKunci = search.toLowerCase();
+
     return (
-      item.kode.toLowerCase().includes(search.toLowerCase()) ||
-      item.pertanyaan.toLowerCase().includes(search.toLowerCase())
+      teksPertanyaan.toLowerCase().includes(kataKunci) ||
+      kode.toLowerCase().includes(kataKunci) ||
+      (item.nama_kriteria || "")
+        .toLowerCase()
+        .includes(kataKunci)
     );
   });
 
-  function hapusKriteria(id) {
+  // =========================================
+  // TOTAL DATA
+  // =========================================
+
+  const totalKriteria = new Set(
+    dataKriteria.map((item) => item.id_kriteria)
+  ).size;
+
+  const totalPertanyaan = dataKriteria.filter(
+    (item) => item.id !== null
+  ).length;
+
+  // =========================================
+  // NAVIGASI TAMBAH DAN EDIT
+  // =========================================
+
+  function bukaTambah() {
+    navigate(`/admin/kriteria/${asnaf}/tambah`);
+  }
+
+  function bukaEdit(item) {
+    if (!item.id) return;
+
+    navigate(
+      `/admin/kriteria/${asnaf}/${item.id}/edit`
+    );
+  }
+
+  // =========================================
+  // HAPUS PERTANYAAN
+  // =========================================
+
+  async function hapusKriteria(id) {
+    if (!id) return;
+
     const yakin = window.confirm(
-      "Apakah kamu yakin ingin menghapus kriteria ini?"
+      "Apakah kamu yakin ingin menghapus pertanyaan ini?"
     );
 
     if (!yakin) return;
 
-    const dataBaru = dataKriteria.filter((item) => item.id !== id);
+    try {
+      const response = await fetch(
+        `${API_URL}/admin/pertanyaan/${id}`,
+        {
+          method: "DELETE",
+        }
+      );
 
-    setDataKriteria(dataBaru);
+      const hasil = await response.json();
 
-    localStorage.setItem(
-      `kriteria-${asnaf}`,
-      JSON.stringify(dataBaru)
-    );
+      if (!response.ok) {
+        throw new Error(
+          hasil.message || "Gagal menghapus pertanyaan."
+        );
+      }
 
-    if (itemDetail?.id === id) {
       setItemDetail(null);
+
+      alert(
+        hasil.message || "Pertanyaan berhasil dihapus."
+      );
+
+      setLoading(true);
+      await ambilDataKriteria();
+    } catch (error) {
+      console.error(
+        "Gagal menghapus pertanyaan:",
+        error
+      );
+
+      alert(
+        error.message ||
+          "Terjadi kesalahan saat menghapus."
+      );
     }
   }
 
+  // =========================================
+  // COBA LAGI
+  // =========================================
+
+  function cobaAmbilData() {
+    setLoading(true);
+    setError("");
+    ambilDataKriteria();
+  }
+
+  // =========================================
+  // TAMPILAN
+  // =========================================
+
   return (
-    <div>
-      <div className="mb-5">
-        <Link
-          to="/admin/kriteria"
-          className="text-sm text-gray-500 hover:text-orange-500"
-        >
+    <div className="detail-kriteria-page">
+      <div className="kriteria-breadcrumb">
+        <Link to="/admin/kriteria">
           ← Kembali ke Kelola Kriteria
         </Link>
       </div>
 
-      <div className="mb-8">
-        <h1 className="text-2xl font-bold text-gray-900">
-          {nama}
-        </h1>
+      <div className="kriteria-header">
+        <h1>{nama}</h1>
 
-        <p className="mt-1 max-w-3xl text-sm leading-6 text-gray-500">
-          Kelola kriteria dan aturan penilaian yang digunakan untuk
-          membantu mengidentifikasi calon mustahik golongan{" "}
-          {nama.toLowerCase()}.
+        <p>
+          Kelola kriteria dan aturan penilaian yang digunakan
+          untuk membantu mengidentifikasi calon mustahik
+          golongan {nama.toLowerCase()}.
         </p>
       </div>
 
-      <div className="mb-6 w-full max-w-xs rounded-xl bg-white p-5 shadow-sm ring-1 ring-gray-100">
-        <p className="text-sm text-gray-500">
-          Kriteria
-        </p>
+      {/* STATISTIK */}
+      <div className="kriteria-summary">
+        <p>Total Kriteria</p>
+        <strong>{totalKriteria}</strong>
 
-        <p className="mt-1 text-2xl font-bold text-gray-900">
-          {dataKriteria.length}
-        </p>
+        <p>Total Pertanyaan</p>
+        <strong>{totalPertanyaan}</strong>
       </div>
 
-      <div className="mb-6 rounded-xl bg-white p-4 shadow-sm ring-1 ring-gray-100">
-        <input
-          type="text"
-          placeholder="Cari kode kriteria atau pertanyaan..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="w-full rounded-lg border border-gray-200 px-4 py-3 text-sm outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100"
-        />
+      {/* TOOLBAR */}
+      <div className="kriteria-toolbar">
+        <div className="kriteria-search">
+          <input
+            type="text"
+            placeholder="Cari pertanyaan..."
+            value={search}
+            onChange={(e) =>
+              setSearch(e.target.value)
+            }
+          />
+        </div>
+
+        <button
+          type="button"
+          className="kriteria-button"
+          onClick={bukaTambah}
+        >
+          + Tambah Pertanyaan
+        </button>
       </div>
 
-      <div className="overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-gray-100">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="bg-gray-50">
+      {/* LOADING */}
+      {loading && (
+        <div className="kriteria-empty">
+          Memuat data kriteria...
+        </div>
+      )}
+
+      {/* ERROR */}
+      {!loading && error && (
+        <div className="kriteria-empty">
+          {error}
+          <br />
+
+          <button
+            type="button"
+            className="kriteria-button"
+            onClick={cobaAmbilData}
+          >
+            Coba Lagi
+          </button>
+        </div>
+      )}
+
+      {/* TABEL */}
+      {!loading && !error && (
+        <div className="kriteria-table-wrapper">
+          <table className="kriteria-table">
+            <thead>
               <tr>
-                <th className="px-6 py-4 text-xs font-semibold text-gray-500">
-                  No
-                </th>
-
-                <th className="px-6 py-4 text-xs font-semibold text-gray-500">
-                  Kode Kriteria
-                </th>
-
-                <th className="px-6 py-4 text-xs font-semibold text-gray-500">
-                  Pertanyaan
-                </th>
-
-                <th className="px-6 py-4 text-center text-xs font-semibold text-gray-500">
-                  Status
-                </th>
-
-                <th className="px-6 py-4 text-center text-xs font-semibold text-gray-500">
-                  Aksi
-                </th>
+                <th>No</th>
+                <th>Kode</th>
+                <th>Pertanyaan</th>
+                <th>Status</th>
+                <th>Aksi</th>
               </tr>
             </thead>
 
-            <tbody className="divide-y divide-gray-100">
+            <tbody>
               {dataFilter.map((item, index) => (
-                <tr key={item.id} className="hover:bg-gray-50">
-                  <td className="px-6 py-4 text-gray-500">
-                    {index + 1}
+                <tr
+                  key={`${item.id_kriteria}-${item.id || "kosong"}`}
+                >
+                  <td>{index + 1}</td>
+
+                  <td>{getKode(item)}</td>
+
+                  <td>
+                    {item.pertanyaan ||
+                      "Belum ada pertanyaan"}
                   </td>
 
-                  <td className="px-6 py-4 font-medium text-gray-900">
-                    {item.kode}
-                  </td>
-
-                  <td className="px-6 py-4 text-gray-600">
-                    {item.pertanyaan}
-                  </td>
-
-                  <td className="px-6 py-4 text-center">
-                    <span className="rounded-full bg-green-100 px-3 py-1 text-xs font-medium text-green-700">
-                      {item.status}
+                  <td>
+                    <span
+                      className={`transaksi-status ${
+                        item.id && nilaiBoolean(item.wajib_diisi)
+                          ? "status-berhasil"
+                          : ""
+                      }`}
+                    >
+                      {item.id
+                        ? getStatus(item)
+                        : "Belum tersedia"}
                     </span>
                   </td>
 
-                  <td className="px-6 py-4 text-center">
-                    <div className="flex justify-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setItemDetail(item)}
-                        className="rounded-lg px-3 py-2 text-xs font-medium text-gray-600 hover:bg-gray-100"
-                      >
-                        Detail
-                      </button>
+                  <td>
+                    <div className="kriteria-actions">
+                      {item.id && (
+                        <>
+                          <button
+                            type="button"
+                            className="kriteria-action detail"
+                            onClick={() =>
+                              setItemDetail(item)
+                            }
+                          >
+                            Detail
+                          </button>
 
-                      <button
-                        type="button"
-                        onClick={() =>
-                          alert(`Edit ${item.kode}`)
-                        }
-                        className="rounded-lg px-3 py-2 text-xs font-medium text-orange-500 hover:bg-orange-50"
-                      >
-                        Edit
-                      </button>
+                          <button
+                            type="button"
+                            className="kriteria-action edit"
+                            onClick={() =>
+                              bukaEdit(item)
+                            }
+                          >
+                            Edit
+                          </button>
 
-                      <button
-                        type="button"
-                        onClick={() => hapusKriteria(item.id)}
-                        className="rounded-lg px-3 py-2 text-xs font-medium text-red-500 hover:bg-red-50"
-                      >
-                        Hapus
-                      </button>
+                          <button
+                            type="button"
+                            className="kriteria-action delete"
+                            onClick={() =>
+                              hapusKriteria(item.id)
+                            }
+                          >
+                            Hapus
+                          </button>
+                        </>
+                      )}
                     </div>
                   </td>
                 </tr>
@@ -221,18 +466,19 @@ function DetailKriteria() {
               {dataFilter.length === 0 && (
                 <tr>
                   <td
-                    colSpan="5"
-                    className="px-6 py-10 text-center text-gray-500"
+                    colSpan={5}
+                    className="kriteria-empty"
                   >
-                    Kriteria tidak ditemukan.
+                    Pertanyaan tidak ditemukan.
                   </td>
                 </tr>
               )}
             </tbody>
           </table>
         </div>
-      </div>
+      )}
 
+      {/* MODAL DETAIL */}
       {itemDetail &&
         createPortal(
           <div
@@ -244,7 +490,9 @@ function DetailKriteria() {
               role="dialog"
               aria-modal="true"
               aria-labelledby="judul-detail-kriteria"
-              onClick={(event) => event.stopPropagation()}
+              onClick={(event) =>
+                event.stopPropagation()
+              }
             >
               <div className="kriteria-modal-header">
                 <h2 id="judul-detail-kriteria">
@@ -267,14 +515,62 @@ function DetailKriteria() {
               </div>
 
               <div className="kriteria-modal-field">
-                <span>Kode Kriteria</span>
-                <strong>{itemDetail.kode || "-"}</strong>
+                <span>Kode Pertanyaan</span>
+                <strong>{getKode(itemDetail)}</strong>
+              </div>
+
+              <div className="kriteria-modal-field">
+                <span>Nama Kriteria</span>
+                <strong>
+                  {itemDetail.nama_kriteria || "-"}
+                </strong>
               </div>
 
               <div className="kriteria-modal-field">
                 <span>Pertanyaan</span>
-                <p>{itemDetail.pertanyaan || "-"}</p>
+                <p>
+                  {itemDetail.pertanyaan || "-"}
+                </p>
               </div>
+
+              <div className="kriteria-modal-field">
+                <span>Jenis Jawaban</span>
+                <strong>
+                  {itemDetail.tipe_jawaban ||
+                    "Belum ditentukan"}
+                </strong>
+              </div>
+
+              <div className="kriteria-modal-field">
+                <span>Wajib Diisi</span>
+                <strong>
+                  {nilaiBoolean(itemDetail.wajib_diisi)
+                    ? "Ya"
+                    : "Tidak"}
+                </strong>
+              </div>
+
+              <div className="kriteria-modal-field">
+                <span>Bukti Pendukung</span>
+                <strong>
+                  {nilaiBoolean(
+                    itemDetail.tampilkan_upload_jika_ya
+                  )
+                    ? nilaiBoolean(itemDetail.upload_wajib)
+                      ? "Wajib"
+                      : "Opsional"
+                    : "Tidak tersedia"}
+                </strong>
+              </div>
+
+              {itemDetail.label_upload && (
+                <div className="kriteria-modal-field">
+                  <span>Label Upload</span>
+                  <strong>
+                    {itemDetail.label_upload}
+                  </strong>
+                </div>
+              )}
 
               <div className="kriteria-modal-footer">
                 <button
