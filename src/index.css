@@ -32,6 +32,10 @@ body {
 ================================================== */
 
 .navbar {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+
   width: 100%;
   min-height: 60px;
   padding: 0 65px;
@@ -42,6 +46,11 @@ body {
   justify-content: space-between;
 
   background-color: var(--white);
+  transition: box-shadow 0.3s ease;
+}
+
+.navbar.navbar-scrolled {
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.08);
 }
 
 .logo {
@@ -112,6 +121,26 @@ body {
   background-color: var(--orange);
 }
 
+
+/* ==================================================
+   SCROLL PROGRESS
+================================================== */
+
+.scroll-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 9999;
+
+  width: 100%;
+  height: 3px;
+
+  background-color: var(--orange);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+
+
 /* ==================================================
    HERO
 ================================================== */
@@ -125,6 +154,7 @@ body {
   justify-content: center;
 
   position: relative;
+  overflow: hidden;
 
   background-image: url("./assets/zakat-hero.jpg");
   background-size: cover;
@@ -138,7 +168,15 @@ body {
   content: "";
   position: absolute;
   inset: 0;
-  background-color: rgba(0, 0, 0, 0.35);
+  background:
+    radial-gradient(ellipse 60% 70% at center, rgba(0, 0, 0, 0.6) 0%, rgba(0, 0, 0, 0) 100%),
+    rgba(0, 0, 0, 0.4);
+}
+
+.hero-label,
+.hero h1,
+.hero-description {
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.65);
 }
 
 .hero-overlay {
@@ -173,6 +211,20 @@ body {
   letter-spacing: -0.02em;
 }
 
+.word-mask {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: top;
+
+  padding-bottom: 0.12em;
+  margin-bottom: -0.12em;
+}
+
+.word {
+  display: inline-block;
+  will-change: transform;
+}
+
 .hero-description {
   max-width: 800px;
   margin: 0 auto 28px;
@@ -199,12 +251,12 @@ body {
   font-size: 18px;
   font-weight: 600;
 
-  transition: 0.2s;
+  transition: background-color 0.2s ease, translate 0.2s ease;
 }
 
 .hero-button:hover {
   background-color: var(--orange-dark);
-  transform: translateY(-2px);
+  translate: 0 -2px;
 }
 
 
@@ -286,11 +338,12 @@ body {
   position: relative;
   left: 20px;
 
-  transition: transform 0.3s ease;
+  transition: translate 0.3s ease, box-shadow 0.3s ease;
 }
 
 .features-card:hover {
-  transform: translateY(-8px);
+  translate: 0 -8px;
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.08);
 }
 
 .features-card-icon {
@@ -423,7 +476,7 @@ body {
   background-color: white;
 
   cursor: pointer;
-  transition: all 0.3s ease;
+  transition: transform 0.3s ease, background-color 0.3s ease, box-shadow 0.3s ease;
 }
 
 .step-item:not(:last-child) .step-top::after {
@@ -435,6 +488,16 @@ body {
   margin: 0 15px;
 
   background-color: #d9d9d9;
+  transition: background-color 0.5s ease;
+}
+
+.step-item.is-active .step-dot {
+  background-color: var(--orange, #F7941D);
+  box-shadow: 0 0 0 6px rgba(247, 148, 29, 0.2);
+}
+
+.step-item.is-active:not(:last-child) .step-top::after {
+  background-color: var(--orange, #F7941D);
 }
 
 .step-dot:hover {
@@ -469,7 +532,8 @@ body {
   transition: 0.3s ease;
 }
 
-.step-item:has(.step-dot:hover) .steps-content p {
+.step-item:has(.step-dot:hover) .steps-content p,
+.step-item.is-active .steps-content p {
   opacity: 1;
   visibility: visible;
 }
@@ -507,6 +571,8 @@ body {
   display: flex;
   justify-content: center;
   gap: 30px;
+
+  perspective: 1200px;
 }
 
 .information-card {
@@ -525,6 +591,12 @@ body {
   color: var(--orange);
 
   box-sizing: border-box;
+  transition: box-shadow 0.3s ease;
+  will-change: transform;
+}
+
+.information-card:hover {
+  box-shadow: 0 18px 36px rgba(0, 0, 0, 0.1);
 }
 
 .information-number {
@@ -748,9 +820,6 @@ body {
   padding-bottom: 55px;
 }
 
-
-/* BRAND */
-
 .footer-brand h2 {
   margin: 0;
 
@@ -782,9 +851,6 @@ body {
   line-height: 1.7;
 }
 
-
-/* FOOTER COLUMN */
-
 .footer-column {
   display: flex;
   flex-direction: column;
@@ -815,9 +881,6 @@ body {
   color: var(--orange);
 }
 
-
-/* FOOTER ABOUT */
-
 .footer-about p {
   max-width: 280px;
   margin: 0;
@@ -827,9 +890,6 @@ body {
   font-size: 13px;
   line-height: 1.7;
 }
-
-
-/* FOOTER BOTTOM */
 
 .footer-bottom {
   width: 100%;
@@ -861,7 +921,6 @@ body {
 
 @media screen and (max-width: 1200px) {
 
-  /* NAVBAR */
   .navbar {
     padding: 0 35px;
   }
@@ -888,8 +947,6 @@ body {
     font-size: 13px;
   }
 
-
-  /* HERO */
   .hero {
     min-height: 280px;
     padding: 55px 35px;
@@ -913,8 +970,6 @@ body {
     font-size: 16px;
   }
 
-
-  /* FEATURES */
   .features {
     padding: 45px 35px;
     gap: 30px;
@@ -940,8 +995,6 @@ body {
     left: 0;
   }
 
-
-  /* STEPS */
   .steps {
     padding: 75px 35px;
   }
@@ -951,8 +1004,6 @@ body {
     width: 100%;
   }
 
-
-  /* INFORMATION */
   .information {
     padding: 65px 35px;
   }
@@ -968,8 +1019,6 @@ body {
     padding: 22px;
   }
 
-
-  /* DETAIL */
   .information-detail {
     padding: 60px 35px;
   }
@@ -982,8 +1031,6 @@ body {
     font-size: 38px;
   }
 
-
-  /* FOOTER */
   .footer {
     padding: 55px 35px 0;
   }
@@ -1001,7 +1048,6 @@ body {
 
 @media screen and (max-width: 900px) {
 
-  /* HERO */
   .hero {
     min-height: 260px;
     padding: 45px 25px;
@@ -1025,8 +1071,6 @@ body {
     padding: 12px 22px;
   }
 
-
-  /* FEATURES */
   .features {
     flex-direction: column;
     align-items: stretch;
@@ -1071,8 +1115,6 @@ body {
     font-size: 12px;
   }
 
-
-  /* STEPS */
   .steps {
     padding: 65px 30px;
   }
@@ -1120,8 +1162,6 @@ body {
     visibility: visible;
   }
 
-
-  /* INFORMATION */
   .information {
     padding: 60px 30px;
   }
@@ -1137,8 +1177,6 @@ body {
     min-height: 260px;
   }
 
-
-  /* DETAIL */
   .information-detail {
     padding: 50px 30px;
   }
@@ -1156,8 +1194,6 @@ body {
     font-size: 32px;
   }
 
-
-  /* FOOTER */
   .footer {
     padding: 50px 30px 0;
   }
@@ -1176,7 +1212,6 @@ body {
 
 @media screen and (max-width: 600px) {
 
-  /* HERO */
   .hero {
     min-height: 300px;
     padding: 45px 20px;
@@ -1210,8 +1245,6 @@ body {
     padding: 11px 20px;
   }
 
-
-  /* FEATURES */
   .features {
     padding: 45px 22px;
     gap: 25px;
@@ -1253,8 +1286,6 @@ body {
     font-size: 13px;
   }
 
-
-  /* STEPS */
   .steps {
     padding: 55px 22px;
   }
@@ -1295,8 +1326,6 @@ body {
     line-height: 1.6;
   }
 
-
-  /* INFORMATION */
   .information {
     padding: 50px 22px;
   }
@@ -1319,8 +1348,6 @@ body {
     font-size: 13px;
   }
 
-
-  /* DETAIL */
   .information-detail {
     padding: 40px 22px;
   }
@@ -1353,8 +1380,6 @@ body {
     line-height: 1.7;
   }
 
-
-  /* FOOTER */
   .footer {
     padding: 50px 25px 0;
   }
@@ -3100,7 +3125,7 @@ body {
   min-height: 100vh;
   padding: 0;
   box-sizing: border-box;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 /* Tablet dan HP */
@@ -6105,7 +6130,7 @@ body {
 
 
 /* =================================
-   DAFTAR EVENT PEMBERI
+   DAFTAR EVENT
 ================================= */
 
 .daftar-event-page {
@@ -6117,25 +6142,50 @@ body {
   box-sizing: border-box;
 }
 
-/* HEADER */
+
+/* =================================
+   HEADER
+================================= */
 
 .daftar-event-header {
   margin-bottom: 25px;
 }
 
 .daftar-event-header h1 {
-  font-size: 28px;
   margin: 0 0 8px;
+
+  font-family: inherit;
+  font-size: 28px;
+  line-height: 1.2;
   font-weight: 700;
+  letter-spacing: normal;
+}
+
+.daftar-event-header h1 .word-mask {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: top;
+
+  padding-bottom: 0.12em;
+  margin-bottom: -0.12em;
+}
+
+.daftar-event-header h1 .word {
+  display: inline-block;
+  will-change: transform;
 }
 
 .daftar-event-header p {
-  font-size: 15px;
-  color: #666;
   margin: 0;
+
+  color: #666;
+  font-size: 15px;
 }
 
-/* PENCARIAN DAN FILTER */
+
+/* =================================
+   PENCARIAN DAN FILTER
+================================= */
 
 .daftar-event-filter {
   display: flex;
@@ -6146,35 +6196,83 @@ body {
 .event-search {
   flex: 1;
   height: 48px;
+
   display: flex;
   align-items: center;
   gap: 10px;
+
   padding: 0 15px;
+
   border: 1px solid #e5e5e5;
   border-radius: 9px;
   background: white;
   color: #777;
   box-sizing: border-box;
+
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.event-search:focus-within {
+  border-color: var(--orange, #f7941d);
+  box-shadow: 0 0 0 4px rgba(247, 148, 29, 0.18);
 }
 
 .event-search input {
   width: 100%;
+
   border: none;
   outline: none;
+
   font-size: 14px;
+}
+
+.event-search-clear {
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  border: none;
+  border-radius: 50%;
+  background-color: #eeeeee;
+  color: #555555;
+
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.event-search-clear:hover {
+  background-color: var(--orange, #f7941d);
+  color: #ffffff;
 }
 
 .event-category-select {
   width: 200px;
+  height: 48px;
   padding: 0 12px;
+
   border: 1px solid #e5e5e5;
   border-radius: 9px;
   background: white;
+
   font-size: 14px;
   outline: none;
+
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
 }
 
-/* GRID EVENT */
+.event-category-select:focus {
+  border-color: var(--orange, #f7941d);
+  box-shadow: 0 0 0 4px rgba(247, 148, 29, 0.18);
+}
+
+
+/* =================================
+   GRID EVENT
+================================= */
 
 .daftar-event-list {
   display: grid;
@@ -6184,30 +6282,41 @@ body {
   align-items: stretch;
 }
 
-/* CARD EVENT */
+
+/* =================================
+   CARD EVENT
+================================= */
 
 .daftar-event-card {
   display: flex;
   flex-direction: column;
+
+  margin: 0;
+  padding: 0;
+
   background: #fff;
   border-radius: 14px;
   overflow: hidden;
-  padding: 0;
-  margin: 0;
   box-shadow: 0 3px 12px rgba(0, 0, 0, 0.05);
+
+  transition: translate 0.3s ease, box-shadow 0.3s ease;
 }
 
 .daftar-event-card:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 5px 18px rgba(0, 0, 0, 0.06);
+  translate: 0 -8px;
+  box-shadow: 0 18px 36px rgba(0, 0, 0, 0.1);
 }
 
-/* GAMBAR EVENT */
+
+/* =================================
+   GAMBAR EVENT
+================================= */
 
 .daftar-event-image {
   width: 100%;
   height: 180px;
   flex-shrink: 0;
+
   overflow: hidden;
   background: #f5f5f5;
 }
@@ -6215,17 +6324,29 @@ body {
 .daftar-event-image img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+
   display: block;
+  object-fit: cover;
+
+  will-change: transform;
+  transition: scale 0.6s ease;
 }
 
-/* KONTEN EVENT */
+.daftar-event-card:hover .daftar-event-image img {
+  scale: 1.06;
+}
+
+
+/* =================================
+   KONTEN EVENT
+================================= */
 
 .daftar-event-content {
   display: flex;
   flex-direction: column;
   flex: 1;
   min-width: 0;
+
   padding: 18px;
   box-sizing: border-box;
 }
@@ -6233,24 +6354,29 @@ body {
 .event-category-badge {
   align-self: flex-start;
   display: inline-block;
+
+  margin-bottom: 10px;
+  padding: 5px 12px;
+
   background: #fff0df;
   color: #e68100;
-  padding: 5px 12px;
+
   border-radius: 20px;
   font-size: 12px;
-  margin-bottom: 10px;
 }
 
 .daftar-event-content h3 {
+  margin: 0 0 12px;
+
   font-size: 17px;
   line-height: 1.4;
-  margin: 0 0 12px;
 }
 
 .event-information {
   display: flex;
   flex-direction: column;
   gap: 9px;
+
   margin-bottom: 12px;
 }
 
@@ -6258,6 +6384,7 @@ body {
   display: flex;
   align-items: center;
   gap: 7px;
+
   color: #666;
   font-size: 12px;
 }
@@ -6268,13 +6395,17 @@ body {
 }
 
 .daftar-event-content p {
+  margin: 0 0 12px;
+
   color: #666;
   font-size: 13px;
   line-height: 1.6;
-  margin: 0 0 12px;
 }
 
-/* PROGRESS DONASI */
+
+/* =================================
+   PROGRESS DONASI
+================================= */
 
 .event-progress {
   width: 100%;
@@ -6286,6 +6417,7 @@ body {
   justify-content: space-between;
   align-items: center;
   gap: 8px;
+
   margin-bottom: 8px;
   font-size: 12px;
 }
@@ -6303,28 +6435,57 @@ body {
 .event-progress-track {
   width: 100%;
   height: 8px;
+
   background: #eeeeee;
   border-radius: 20px;
   overflow: hidden;
 }
 
 .event-progress-fill {
+  position: relative;
   height: 100%;
+
   background: #16a34a;
   border-radius: 20px;
-  transition: width 0.3s ease;
+  overflow: hidden;
+}
+
+.event-progress-fill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+
+  background: linear-gradient(90deg,
+      transparent 0%,
+      rgba(255, 255, 255, 0.45) 50%,
+      transparent 100%);
+  transform: translateX(-100%);
+  animation: progress-shine 2.8s ease-in-out infinite;
 }
 
 .event-progress small {
   display: block;
   margin-top: 6px;
+
   color: #666;
   font-size: 11px;
 }
 
-/* =========================================
+@keyframes progress-shine {
+  0% {
+    transform: translateX(-100%);
+  }
+
+  60%,
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+
+/* =================================
    PROGRESS DONASI DETAIL EVENT
-========================================= */
+================================= */
 
 .detail-event-progress {
   width: 100%;
@@ -6357,11 +6518,15 @@ body {
 .detail-event-progress small {
   display: block;
   margin-top: 11px;
+
   color: #666;
   font-size: 15px;
 }
 
-/* TOMBOL DETAIL */
+
+/* =================================
+   TOMBOL DETAIL
+================================= */
 
 .event-detail-link {
   display: inline-flex;
@@ -6369,45 +6534,117 @@ body {
   justify-content: center;
   align-self: flex-start;
   gap: 8px;
-  padding: 9px 16px;
+
   margin-top: auto;
+  padding: 9px 16px;
+
   background: #f7941d;
   color: white;
+
   text-decoration: none;
   border-radius: 7px;
   font-size: 13px;
   font-weight: 600;
-  transition: 0.2s;
+
+  transition: background-color 0.2s ease;
 }
 
 .event-detail-link:hover {
   background: #e68100;
 }
 
-/* EVENT KOSONG */
+.event-detail-link svg {
+  transition: transform 0.25s ease;
+}
+
+.event-detail-link:hover svg {
+  transform: translateX(5px);
+}
+
+
+/* =================================
+   LOADING SKELETON
+================================= */
+
+.event-skeleton {
+  padding: 16px;
+
+  background: #fff;
+  border-radius: 14px;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.05);
+  box-sizing: border-box;
+}
+
+.event-skeleton-image,
+.event-skeleton-line {
+  border-radius: 10px;
+  background: linear-gradient(90deg,
+      #eeeeee 0%,
+      #f7f7f7 50%,
+      #eeeeee 100%);
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.4s ease-in-out infinite;
+}
+
+.event-skeleton-image {
+  height: 160px;
+  margin-bottom: 18px;
+}
+
+.event-skeleton-line {
+  height: 14px;
+  margin-bottom: 12px;
+}
+
+.event-skeleton-line.short {
+  width: 40%;
+}
+
+@keyframes skeleton-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+
+/* =================================
+   EVENT KOSONG
+================================= */
 
 .event-empty {
   grid-column: 1 / -1;
-  text-align: center;
+
   padding: 50px 20px;
+
   color: #666;
+  text-align: center;
 }
 
-/* PAGINATION */
+
+/* =================================
+   PAGINATION
+================================= */
 
 .event-pagination {
   display: flex;
   justify-content: center;
   gap: 9px;
+
   margin-top: 30px;
 }
 
 .event-pagination button {
   width: 38px;
   height: 38px;
+
   border: 1px solid #e5e5e5;
-  background: white;
   border-radius: 50%;
+  background: white;
+
   cursor: pointer;
 }
 
@@ -6417,9 +6654,13 @@ body {
   border-color: #f7941d;
 }
 
-/* RESPONSIVE TABLET */
+
+/* =================================
+   RESPONSIVE TABLET
+================================= */
 
 @media (max-width: 1024px) {
+
   .daftar-event-page {
     padding-left: 20px;
     padding-right: 20px;
@@ -6428,17 +6669,22 @@ body {
   .daftar-event-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
 }
 
-/* RESPONSIVE HP */
+
+/* =================================
+   RESPONSIVE HP
+================================= */
 
 @media (max-width: 640px) {
+
   .daftar-event-page {
     padding: 20px 15px 35px;
   }
 
   .daftar-event-header h1 {
-    font-size: 24px;
+    font-size: 26px;
   }
 
   .daftar-event-filter {
@@ -6458,6 +6704,27 @@ body {
   .daftar-event-image {
     height: 200px;
   }
+
+}
+
+
+/* =================================
+   REDUCED MOTION
+================================= */
+
+@media (prefers-reduced-motion: reduce) {
+
+  .event-progress-fill::after,
+  .event-skeleton-image,
+  .event-skeleton-line {
+    animation: none;
+  }
+
+  .daftar-event-card,
+  .daftar-event-image img {
+    transition: none;
+  }
+
 }
 
 /* =========================================
@@ -7487,6 +7754,77 @@ body {
   }
 }
 
+/* =========================================
+   ANIMASI CENTANG PEMBAYARAN BERHASIL
+========================================= */
+
+/* Animasi ikon muncul */
+.payment-success-heading svg {
+  width: 42px;
+  height: 42px;
+  color: #20a464;
+  animation: centangMuncul 0.6s ease-out both;
+}
+
+/* Animasi lingkaran */
+.payment-success-heading svg circle {
+  stroke-dasharray: 63;
+  stroke-dashoffset: 63;
+  animation: gambarLingkaran 0.8s ease forwards;
+  animation-delay: 0.3s;
+}
+
+/* Animasi tanda centang */
+.payment-success-heading svg path {
+  stroke-dasharray: 20;
+  stroke-dashoffset: 20;
+  animation: gambarCentang 0.4s ease forwards;
+  animation-delay: 0.9s;
+}
+
+/* Efek membesar saat muncul */
+@keyframes centangMuncul {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+
+  70% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Garis lingkaran tergambar */
+@keyframes gambarLingkaran {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Tanda centang tergambar */
+@keyframes gambarCentang {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Menghormati pengaturan pengurangan animasi */
+@media (prefers-reduced-motion: reduce) {
+
+  .payment-success-heading svg,
+  .payment-success-heading svg circle,
+  .payment-success-heading svg path {
+    animation: none;
+    stroke-dasharray: none;
+    stroke-dashoffset: 0;
+  }
+}
 
 /* =================================
    RIWAYAT DONASI PEMBERI
@@ -8052,6 +8390,73 @@ body {
   line-height: 1.6;
 }
 
+
+/* SUBJUDUL JENIS ZAKAT */
+.subjudul-zakat {
+  margin: 30px 0 18px;
+  font-size: 20px;
+  font-weight: 700;
+  color: #222;
+}
+
+/* DAFTAR MACAM ZAKAT */
+.macam-zakat-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.macam-zakat-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 18px;
+  background: #f8f8f8;
+  border-radius: 12px;
+}
+
+.macam-zakat-item>span {
+  min-width: 38px;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fff0df;
+  color: #e68100;
+  font-weight: 700;
+  border-radius: 9px;
+}
+
+.macam-zakat-item h4 {
+  margin: 0 0 7px;
+  font-size: 16px;
+  color: #222;
+}
+
+.macam-zakat-item p {
+  margin: 0;
+  color: #666;
+  line-height: 1.7;
+  font-size: 14px;
+}
+
+/* SYARAT ZAKAT */
+.syarat-zakat-content h3 {
+  margin: 24px 0 12px;
+  font-size: 18px;
+  color: #222;
+}
+
+.syarat-zakat-content>p {
+  color: #666;
+  line-height: 1.8;
+}
+
+.syarat-zakat-content .syarat-zakat-list {
+  margin-top: 16px;
+}
+
+
 /* KALKULATOR ZAKAT */
 
 .kalkulator-zakat-section {
@@ -8499,6 +8904,232 @@ body {
 
   .hasil-kalkulator-zakat h2 {
     font-size: 23px;
+  }
+}
+
+
+/* =================================
+   PERAPIAN LAYOUT INFORMASI ZAKAT
+   ================================= */
+
+/* Area utama dibuat konsisten dan tidak menempel ke sisi kanan */
+.informasi-zakat-page {
+  width: 100%;
+  max-width: 100%;
+  padding: 25px 18px 45px 14px;
+  box-sizing: border-box;
+  overflow-x: hidden;
+}
+
+/* Jarak antarbagian */
+.informasi-zakat-section {
+  width: 100%;
+  margin-bottom: 38px;
+}
+
+.informasi-zakat-section-title {
+  margin-bottom: 20px;
+}
+
+.informasi-zakat-section-title h2 {
+  line-height: 1.35;
+}
+
+.informasi-zakat-section-title p {
+  line-height: 1.6;
+}
+
+/* Paragraf penjelasan tidak dibatasi terlalu sempit */
+.informasi-zakat-section>p,
+.syarat-zakat-content>p {
+  max-width: 100%;
+  margin: 0 0 18px;
+  line-height: 1.8;
+  color: #666;
+}
+
+/* Kartu zakat fitrah dan mal */
+.jenis-zakat-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  align-items: stretch;
+}
+
+.jenis-zakat-card {
+  min-width: 0;
+  height: 100%;
+  padding: 24px 26px;
+  border: 1px solid #ececec;
+  border-radius: 14px;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.025);
+}
+
+.jenis-zakat-card h3 {
+  margin-bottom: 12px;
+  line-height: 1.4;
+}
+
+.jenis-zakat-card p {
+  line-height: 1.85;
+  overflow-wrap: break-word;
+}
+
+/* Daftar macam-macam zakat mal */
+.subjudul-zakat {
+  margin: 34px 0 18px;
+  line-height: 1.4;
+}
+
+.macam-zakat-list {
+  gap: 12px;
+}
+
+.macam-zakat-item {
+  padding: 19px 22px;
+  background: #fff;
+  border: 1px solid #eeeeee;
+  border-radius: 12px;
+  gap: 17px;
+}
+
+.macam-zakat-item>span {
+  flex: 0 0 42px;
+  min-width: 42px;
+  height: 42px;
+}
+
+.macam-zakat-item>div {
+  min-width: 0;
+}
+
+.macam-zakat-item h4 {
+  line-height: 1.45;
+}
+
+.macam-zakat-item p {
+  line-height: 1.75;
+}
+
+/* Syarat zakat */
+.syarat-zakat-content h3 {
+  margin: 25px 0 12px;
+  line-height: 1.4;
+}
+
+.syarat-zakat-content>p {
+  margin-bottom: 16px;
+}
+
+.syarat-zakat-content .syarat-zakat-list {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 28px;
+  row-gap: 15px;
+  padding: 23px 26px;
+  margin-top: 0;
+}
+
+.syarat-zakat-list>div {
+  align-items: flex-start;
+  min-width: 0;
+  line-height: 1.65;
+}
+
+.syarat-zakat-list svg {
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+}
+
+.syarat-zakat-content>p+h3 {
+  margin-top: 34px;
+}
+
+/* Jarak sebelum kalkulator */
+.kalkulator-zakat-section {
+  margin: 42px 0;
+}
+
+/* Tablet */
+@media (max-width: 900px) {
+  .informasi-zakat-page {
+    padding: 22px 16px 35px;
+  }
+
+  .jenis-zakat-grid {
+    gap: 15px;
+  }
+
+  .jenis-zakat-card {
+    padding: 20px;
+  }
+
+  .syarat-zakat-content .syarat-zakat-list {
+    column-gap: 18px;
+    padding: 20px;
+  }
+}
+
+/* HP */
+@media (max-width: 600px) {
+  .informasi-zakat-page {
+    padding: 18px 12px 30px;
+  }
+
+  .informasi-zakat-section {
+    margin-bottom: 30px;
+  }
+
+  .informasi-zakat-section-title {
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .informasi-zakat-section-title h2 {
+    font-size: 17px;
+  }
+
+  .jenis-zakat-grid,
+  .syarat-zakat-content .syarat-zakat-list {
+    grid-template-columns: 1fr;
+  }
+
+  .jenis-zakat-card {
+    padding: 19px;
+  }
+
+  .subjudul-zakat {
+    margin-top: 28px;
+    font-size: 18px;
+  }
+
+  .macam-zakat-item {
+    padding: 16px;
+    gap: 12px;
+  }
+
+  .macam-zakat-item>span {
+    flex-basis: 38px;
+    min-width: 38px;
+    height: 38px;
+  }
+
+  .macam-zakat-item h4 {
+    font-size: 14px;
+  }
+
+  .macam-zakat-item p,
+  .jenis-zakat-card p,
+  .syarat-zakat-list>div {
+    font-size: 13px;
+  }
+
+  .syarat-zakat-content .syarat-zakat-list {
+    padding: 18px;
+    row-gap: 13px;
+  }
+
+  .kalkulator-zakat-section {
+    margin: 32px 0;
   }
 }
 
@@ -13432,7 +14063,7 @@ body,
 
 html,
 body {
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 body {
@@ -13899,7 +14530,7 @@ body,
 }
 
 body {
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 .admin-layout {
@@ -14764,3 +15395,5 @@ body {
     min-width: 250px;
   }
 }
+
+
