@@ -424,59 +424,127 @@ function InformasiZakat() {
                     </span>
                     <div>
                         <h2>Jenis-Jenis Zakat</h2>
-                        <p>Kenali dua jenis zakat yang perlu diketahui.</p>
+                        <p>Secara umum, zakat terbagi menjadi dua jenis, yaitu zakat fitrah dan zakat mal.</p>
                     </div>
                 </div>
+
+                <p className="detail-description">
+                    Sebagai instrumen yang termasuk dalam salah satu Rukun Islam,
+                    zakat memiliki aturan yang mengikat dari segi ilmu fikih,
+                    salah satunya mengenai pihak yang berhak menerima zakat.
+                    Secara umum, zakat terbagi menjadi dua jenis, yakni zakat
+                    fitrah dan zakat mal.
+                </p>
 
                 <div className="jenis-zakat-grid">
                     <div className="jenis-zakat-card">
                         <h3>Zakat Fitrah</h3>
                         <p>
-                            Zakat yang wajib dikeluarkan oleh setiap muslim
-                            pada bulan Ramadan hingga sebelum pelaksanaan
-                            salat Idulfitri.
+                            Zakat fitrah (zakat al-fitr) adalah zakat yang
+                            diwajibkan atas setiap jiwa, baik laki-laki maupun
+                            perempuan muslim, yang dilaksanakan pada bulan Ramadan.
                         </p>
                     </div>
 
                     <div className="jenis-zakat-card">
                         <h3>Zakat Mal</h3>
                         <p>
-                            Zakat atas harta yang dimiliki apabila telah
-                            memenuhi syarat tertentu, seperti nisab dan
-                            haul sesuai jenis hartanya.
+                            Zakat mal adalah zakat yang dikenakan atas segala
+                            jenis harta, baik dari segi zat maupun substansi
+                            perolehannya, selama tidak bertentangan dengan
+                            ketentuan agama. Contohnya meliputi uang, emas,
+                            surat berharga, dan penghasilan profesi.
                         </p>
                     </div>
                 </div>
+
+                <h3 className="subjudul-zakat">Macam-Macam Zakat Mal</h3>
+
+                <div className="macam-zakat-list">
+                    {[
+                        ["01", "Zakat Emas, Perak, dan Logam Mulia Lainnya", "Zakat yang dikenakan atas emas, perak, dan logam mulia lainnya yang telah mencapai nisab dan haul."],
+                        ["02", "Zakat Uang dan Surat Berharga Lainnya", "Zakat yang dikenakan atas uang, harta yang disetarakan dengan uang, dan surat berharga lainnya yang telah mencapai nisab dan haul."],
+                        ["03", "Zakat Perniagaan", "Zakat yang dikenakan atas usaha perniagaan yang telah mencapai nisab dan haul."],
+                        ["04", "Zakat Pertanian, Perkebunan, dan Kehutanan", "Zakat yang dikenakan atas hasil pertanian, perkebunan, dan hasil hutan pada saat panen."],
+                        ["05", "Zakat Peternakan dan Perikanan", "Zakat yang dikenakan atas binatang ternak dan hasil perikanan yang telah mencapai nisab dan haul."],
+                        ["06", "Zakat Pertambangan", "Zakat yang dikenakan atas hasil usaha pertambangan yang telah mencapai nisab dan haul."],
+                        ["07", "Zakat Perindustrian", "Zakat atas usaha yang bergerak dalam bidang produksi barang dan jasa."],
+                        ["08", "Zakat Pendapatan dan Jasa", "Zakat yang dikeluarkan dari penghasilan yang diperoleh dari hasil profesi pada saat menerima pembayaran. Zakat ini dikenal juga sebagai zakat profesi atau zakat penghasilan."],
+                        ["09", "Zakat Rikaz", "Zakat yang dikenakan atas harta temuan, dengan kadar zakat sebesar 20%."]
+                    ].map((item) => (
+                        <div className="macam-zakat-item" key={item[0]}>
+                            <span>{item[0]}</span>
+                            <div>
+                                <h4>{item[1]}</h4>
+                                <p>{item[2]}</p>
+                            </div>
+                        </div>
+                    ))}
+                </div>
             </section>
 
-            {/* SYARAT WAJIB */}
+            {/* SYARAT ZAKAT MAL DAN ZAKAT FITRAH */}
             <section className="informasi-zakat-section">
                 <div className="informasi-zakat-section-title">
                     <span className="informasi-zakat-icon">
                         <CheckCircle2 size={21} />
                     </span>
                     <div>
-                        <h2>Syarat Wajib Zakat</h2>
-                        <p>Beberapa ketentuan umum dalam kewajiban zakat.</p>
+                        <h2>Syarat Zakat Mal dan Zakat Fitrah</h2>
+                        <p>Ketentuan yang harus diperhatikan dalam mengeluarkan zakat.</p>
                     </div>
                 </div>
 
-                <div className="syarat-zakat-list">
-                    <div>
-                        <CheckCircle2 size={18} />
-                        <span>Beragama Islam.</span>
+                <div className="syarat-zakat-content">
+                    <h3>Syarat Zakat Mal</h3>
+                    <p>
+                        Zakat mal wajib dikeluarkan atas harta yang dimiliki
+                        seseorang jika memenuhi syarat tertentu sesuai syariat Islam.
+                    </p>
+
+                    <div className="syarat-zakat-list">
+                        <div>
+                            <CheckCircle2 size={18} />
+                            <span>Harta yang dikenai zakat harus memenuhi syarat sesuai dengan ketentuan syariat Islam.</span>
+                        </div>
+                        <div>
+                            <CheckCircle2 size={18} />
+                            <span>Harta merupakan milik penuh.</span>
+                        </div>
+                        <div>
+                            <CheckCircle2 size={18} />
+                            <span>Harta diperoleh dengan cara yang halal.</span>
+                        </div>
+                        <div>
+                            <CheckCircle2 size={18} />
+                            <span>Harta telah mencapai nisab.</span>
+                        </div>
+                        <div>
+                            <CheckCircle2 size={18} />
+                            <span>Harta telah mencapai haul apabila disyaratkan.</span>
+                        </div>
                     </div>
-                    <div>
-                        <CheckCircle2 size={18} />
-                        <span>Memiliki harta secara penuh sesuai ketentuan.</span>
-                    </div>
-                    <div>
-                        <CheckCircle2 size={18} />
-                        <span>Harta mencapai nisab untuk zakat mal.</span>
-                    </div>
-                    <div>
-                        <CheckCircle2 size={18} />
-                        <span>Memenuhi haul apabila disyaratkan.</span>
+
+                    <p className="detail-description">
+                        Syarat haul tidak berlaku untuk zakat pertanian,
+                        perkebunan dan kehutanan, perikanan, pendapatan dan jasa,
+                        serta zakat rikaz.
+                    </p>
+
+                    <h3>Syarat Zakat Fitrah</h3>
+                    <div className="syarat-zakat-list">
+                        <div>
+                            <CheckCircle2 size={18} />
+                            <span>Beragama Islam.</span>
+                        </div>
+                        <div>
+                            <CheckCircle2 size={18} />
+                            <span>Hidup pada saat bulan Ramadan.</span>
+                        </div>
+                        <div>
+                            <CheckCircle2 size={18} />
+                            <span>Memiliki kelebihan kebutuhan pokok untuk malam dan hari raya Idulfitri.</span>
+                        </div>
                     </div>
                 </div>
             </section>
