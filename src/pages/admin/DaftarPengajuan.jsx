@@ -1,4 +1,3 @@
-
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import CustomSelect from "../../components/CustomSelect";
@@ -37,14 +36,8 @@ function DaftarPengajuan() {
             : []
         );
       } catch (err) {
-        console.error(
-          "Gagal mengambil daftar pengajuan:",
-          err
-        );
-
-        setError(
-          err.message || "Terjadi kesalahan."
-        );
+        console.error("Gagal mengambil daftar pengajuan:", err);
+        setError(err.message || "Terjadi kesalahan.");
       } finally {
         setLoading(false);
       }
@@ -73,9 +66,7 @@ function DaftarPengajuan() {
         item.nama_lengkap,
         item.nik,
       ].some((nilai) =>
-        String(nilai || "")
-          .toLowerCase()
-          .includes(kata)
+        String(nilai || "").toLowerCase().includes(kata)
       );
 
       const cocokStatus =
@@ -93,13 +84,8 @@ function DaftarPengajuan() {
         );
       }
 
-      const tanggalA = new Date(
-        a.created_at || 0
-      ).getTime();
-
-      const tanggalB = new Date(
-        b.created_at || 0
-      ).getTime();
+      const tanggalA = new Date(a.created_at || 0).getTime();
+      const tanggalB = new Date(b.created_at || 0).getTime();
 
       return urutan === "terlama"
         ? tanggalA - tanggalB
@@ -130,9 +116,15 @@ function DaftarPengajuan() {
 
     return String(nilai)
       .replaceAll("_", " ")
-      .replace(/\b\w/g, (huruf) =>
-        huruf.toUpperCase()
-      );
+      .replace(/\b\w/g, (huruf) => huruf.toUpperCase());
+  }
+
+  function classStatus(nilai) {
+    const statusFormat = String(nilai || "")
+      .toLowerCase()
+      .replaceAll("_", "-");
+
+    return `pengajuan-status-badge status-${statusFormat}`;
   }
 
   const opsiStatus = [
@@ -147,37 +139,24 @@ function DaftarPengajuan() {
   ];
 
   const opsiUrutan = [
-    {
-      value: "terbaru",
-      label: "Terbaru",
-    },
-    {
-      value: "terlama",
-      label: "Terlama",
-    },
-    {
-      value: "nama",
-      label: "Nama A–Z",
-    },
+    { value: "terbaru", label: "Terbaru" },
+    { value: "terlama", label: "Terlama" },
+    { value: "nama", label: "Nama A–Z" },
   ];
 
   return (
     <main className="daftar-pengajuan-page">
       <header className="daftar-pengajuan-header">
         <h1>Daftar Calon Mustahik</h1>
-        <p>
-          Kelola dan periksa pengajuan calon mustahik.
-        </p>
+        <p>Kelola dan periksa pengajuan calon mustahik.</p>
       </header>
 
       <div className="pengajuan-toolbar">
         <input
           type="search"
-          placeholder="Cari nomor pengajuan atau nama..."
+          placeholder="Cari nomor pengajuan, nama, atau NIK..."
           value={pencarian}
-          onChange={(event) =>
-            setPencarian(event.target.value)
-          }
+          onChange={(event) => setPencarian(event.target.value)}
           aria-label="Cari calon mustahik"
         />
 
@@ -197,13 +176,105 @@ function DaftarPengajuan() {
       </div>
 
       {!loading && !error && (
-        <p className="pengajuan-total">
-          Menampilkan {daftarTampil.length} pengajuan
-        </p>
+        <div className="pengajuan-table-card">
+          <div className="pengajuan-table-heading">
+            <div>
+              <h2>Data Pengajuan Mustahik</h2>
+              <p>Daftar calon mustahik yang telah mengajukan permohonan.</p>
+            </div>
+
+            <span className="pengajuan-count">
+              {daftarTampil.length} Pengajuan
+            </span>
+          </div>
+
+          {daftarTampil.length === 0 ? (
+            <div className="pengajuan-empty">
+              <h3>Tidak ada pengajuan ditemukan</h3>
+              <p>
+                {dataPengajuan.length === 0
+                  ? "Belum ada data pengajuan."
+                  : "Coba ubah pencarian atau filter status."}
+              </p>
+            </div>
+          ) : (
+            <div className="pengajuan-table-wrapper">
+              <table className="pengajuan-table">
+                <thead>
+                  <tr>
+                    <th>No.</th>
+                    <th>Nomor Pengajuan</th>
+                    <th>Nama Calon Mustahik</th>
+                    <th>NIK</th>
+                    <th>Tanggal Pengajuan</th>
+                    <th>Status</th>
+                    <th>Aksi</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+                  {daftarTampil.map((item, index) => (
+                    <tr
+                      key={
+                        item.nik ||
+                        item.nomor_pengajuan ||
+                        index
+                      }
+                    >
+                      <td>{index + 1}</td>
+
+                      <td className="pengajuan-nomor-cell">
+                        {item.nomor_pengajuan || "-"}
+                      </td>
+
+                      <td className="pengajuan-nama-cell">
+                        {item.nama_lengkap || "Nama belum tersedia"}
+                      </td>
+
+                      <td>{item.nik || "-"}</td>
+
+                      <td>{formatTanggal(item.created_at)}</td>
+
+                      <td>
+                        <span className={classStatus(item.status_pengajuan)}>
+                          {formatStatus(item.status_pengajuan)}
+                        </span>
+                      </td>
+
+                      <td>
+                        <button
+                          type="button"
+                          className="pengajuan-detail-button"
+                          onClick={() => {
+                            if (!item.nik) {
+                              console.error(
+                                "NIK pengajuan tidak tersedia:",
+                                item
+                              );
+                              return;
+                            }
+
+                            navigate(
+                              `/admin/pengajuan/${encodeURIComponent(item.nik)}`
+                            );
+                          }}
+                        >
+                          Lihat Rincian
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
       )}
 
       {loading && (
-        <p>Memuat daftar calon mustahik...</p>
+        <p className="pengajuan-info">
+          Memuat daftar calon mustahik...
+        </p>
       )}
 
       {!loading && error && (
@@ -211,81 +282,6 @@ function DaftarPengajuan() {
           {error}
         </p>
       )}
-
-      {!loading &&
-        !error &&
-        daftarTampil.length === 0 && (
-          <div className="pengajuan-empty">
-            <h3>Tidak ada pengajuan ditemukan</h3>
-
-            <p>
-              {dataPengajuan.length === 0
-                ? "Belum ada data pengajuan."
-                : "Coba ubah pencarian atau filter status."}
-            </p>
-          </div>
-        )}
-
-      {!loading &&
-        !error &&
-        daftarTampil.length > 0 && (
-          <div className="pengajuan-card-grid">
-            {daftarTampil.map((item, index) => (
-              <article
-                className="pengajuan-card"
-                key={
-                  item.nik ||
-                  item.nomor_pengajuan ||
-                  index
-                }
-              >
-                <span className="pengajuan-label">
-                  Nomor Pengajuan
-                </span>
-
-                <strong className="pengajuan-nomor">
-                  {item.nomor_pengajuan || "-"}
-                </strong>
-
-                <h2>
-                  {item.nama_lengkap ||
-                    "Nama belum tersedia"}
-                </h2>
-
-                <p className="pengajuan-tanggal">
-                  Tanggal:{" "}
-                  {formatTanggal(item.created_at)}
-                </p>
-
-                <span className="pengajuan-status">
-                  {formatStatus(item.status_pengajuan)}
-                </span>
-
-                <button
-                  type="button"
-                  className="pengajuan-detail-button"
-                  onClick={() => {
-                    const nik = item.nik;
-
-                    if (!nik) {
-                      console.error(
-                        "NIK pengajuan tidak tersedia:",
-                        item
-                      );
-                      return;
-                    }
-
-                    navigate(
-                      `/admin/pengajuan/${encodeURIComponent(nik)}`
-                    );
-                  }}
-                >
-                  Lihat Rincian →
-                </button>
-              </article>
-            ))}
-          </div>
-        )}
     </main>
   );
 }
