@@ -252,6 +252,9 @@ function DetailEvent() {
                         namaEvent: event.nama_event,
                         nominal: nominal,
                         tanggal: new Date().toISOString(),
+                        // Metode pembayaran yang dikembalikan oleh Midtrans
+                        metodePembayaran: result.payment_type || "-",
+                        paymentType: result.payment_type || "-",
                     },
                 });
             },
