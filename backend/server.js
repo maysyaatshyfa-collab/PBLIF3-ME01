@@ -3748,7 +3748,7 @@ app.post("/api/donasi/create", async (req, res) => {
 
         // Membuat order ID unik
         const orderId =
-            "ZKT-" +
+            "DON-EVENT-" +
             Date.now() +
             "-" +
             crypto.randomBytes(4).toString("hex").toUpperCase();
@@ -3875,7 +3875,7 @@ app.post("/api/zakat/create", async (req, res) => {
 
         // Buat order ID unik
         const orderId =
-            "ZKT-ZAKAT-" +
+            "ZKT-" +
             Date.now() +
             "-" +
             crypto.randomBytes(4).toString("hex").toUpperCase();
