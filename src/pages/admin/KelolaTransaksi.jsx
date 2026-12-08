@@ -1,33 +1,84 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Search, ReceiptText, CalendarDays, Eye } from "lucide-react";
 import "../../index.css";
 
 function KelolaTransaksi() {
-  const [transaksi] = useState([]);
+  const [transaksi, setTransaksi] = useState([]);
+  const [statistik, setStatistik] = useState({});
   const [pencarian, setPencarian] = useState("");
   const [filterStatus, setFilterStatus] = useState("Semua Status");
   const [transaksiDipilih, setTransaksiDipilih] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  const bulanIni = new Date();
-  const bulan = bulanIni.getMonth();
-  const tahun = bulanIni.getFullYear();
+  // Mengambil data transaksi dari backend
+  useEffect(() => {
+    const ambilTransaksi = async () => {
+      try {
+        setLoading(true);
+        setError("");
 
-  const jumlahBulanIni = transaksi.filter((item) => {
-    const tanggal = new Date(item.tanggal);
+        const response = await fetch(
+          "http://localhost:5000/api/admin/transaksi"
+        );
 
-    return (
-      tanggal.getMonth() === bulan &&
-      tanggal.getFullYear() === tahun
-    );
-  }).length;
+        const hasil = await response.json();
 
+        if (!response.ok) {
+          throw new Error(
+            hasil.message || "Gagal mengambil data transaksi."
+          );
+        }
+
+        const dataTransaksi = (hasil.transaksi || []).map((item) => {
+          let status = "Gagal";
+
+          if (item.status_pembayaran === "Success") {
+            status = "Berhasil";
+          } else if (item.status_pembayaran === "Pending") {
+            status = "Menunggu";
+          }
+
+          return {
+            id: String(item.id_transaksi),
+            nama: item.nama_pemberi || "Nama tidak tersedia",
+            jenis: item.jenis_dana || "-",
+            tanggal: item.tanggal_bayar,
+            nominal: item.nominal,
+            status,
+            metode: item.metode_pembayaran || "-",
+            idPemberi: item.id_pemberi,
+            idEvent: item.id_event,
+          };
+        });
+
+        setTransaksi(dataTransaksi);
+        setStatistik(hasil.statistik || {});
+      } catch (error) {
+        console.error("Gagal mengambil transaksi:", error);
+        setError(error.message);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    ambilTransaksi();
+  }, []);
+
+  // Menghitung jumlah transaksi bulan ini dari backend
+  const jumlahBulanIni = Number(
+    statistik.transaksi_bulan_ini || 0
+  );
+
+  // Memfilter transaksi berdasarkan pencarian dan status
   const daftarTransaksi = useMemo(() => {
     return transaksi.filter((item) => {
       const kataKunci = pencarian.toLowerCase();
 
       const cocokPencarian =
         item.id.toLowerCase().includes(kataKunci) ||
-        item.nama.toLowerCase().includes(kataKunci);
+        item.nama.toLowerCase().includes(kataKunci) ||
+        item.jenis.toLowerCase().includes(kataKunci);
 
       const cocokStatus =
         filterStatus === "Semua Status" ||
@@ -36,6 +87,32 @@ function KelolaTransaksi() {
       return cocokPencarian && cocokStatus;
     });
   }, [transaksi, pencarian, filterStatus]);
+
+  // Format tanggal transaksi
+  const formatTanggal = (tanggal) => {
+    if (!tanggal) return "-";
+
+    const tanggalObj = new Date(tanggal);
+
+    if (Number.isNaN(tanggalObj.getTime())) {
+      return "-";
+    }
+
+    return tanggalObj.toLocaleDateString("id-ID", {
+      day: "2-digit",
+      month: "long",
+      year: "numeric",
+    });
+  };
+
+  // Format nominal rupiah
+  const formatRupiah = (nominal) => {
+    return Number(nominal || 0).toLocaleString("id-ID", {
+      style: "currency",
+      currency: "IDR",
+      maximumFractionDigits: 0,
+    });
+  };
 
   return (
     <div className="admin-transaksi">
@@ -102,11 +179,20 @@ function KelolaTransaksi() {
             <option>Semua Status</option>
             <option>Menunggu</option>
             <option>Berhasil</option>
-            <option>Dibatalkan</option>
+            <option>Gagal</option>
           </select>
         </div>
 
-        {daftarTransaksi.length > 0 ? (
+        {loading ? (
+          <div className="transaksi-empty">
+            <p>Memuat data transaksi...</p>
+          </div>
+        ) : error ? (
+          <div className="transaksi-empty">
+            <h3>Gagal Memuat Transaksi</h3>
+            <p>{error}</p>
+          </div>
+        ) : daftarTransaksi.length > 0 ? (
           <div className="transaksi-table-wrapper">
             <table className="transaksi-table">
               <thead>
@@ -127,14 +213,8 @@ function KelolaTransaksi() {
                     <td>{item.id}</td>
                     <td>{item.nama}</td>
                     <td>{item.jenis}</td>
-                    <td>{item.tanggal}</td>
-                    <td>
-                      {Number(item.nominal).toLocaleString("id-ID", {
-                        style: "currency",
-                        currency: "IDR",
-                        maximumFractionDigits: 0,
-                      })}
-                    </td>
+                    <td>{formatTanggal(item.tanggal)}</td>
+                    <td>{formatRupiah(item.nominal)}</td>
                     <td>
                       <span
                         className={`transaksi-status status-${item.status
@@ -217,22 +297,22 @@ function KelolaTransaksi() {
               </div>
 
               <div>
-                <span>Tanggal</span>
-                <strong>{transaksiDipilih.tanggal}</strong>
+                <span>Tanggal Pembayaran</span>
+                <strong>
+                  {formatTanggal(transaksiDipilih.tanggal)}
+                </strong>
               </div>
 
               <div>
                 <span>Nominal</span>
                 <strong>
-                  {Number(transaksiDipilih.nominal).toLocaleString(
-                    "id-ID",
-                    {
-                      style: "currency",
-                      currency: "IDR",
-                      maximumFractionDigits: 0,
-                    }
-                  )}
+                  {formatRupiah(transaksiDipilih.nominal)}
                 </strong>
+              </div>
+
+              <div>
+                <span>Metode Pembayaran</span>
+                <strong>{transaksiDipilih.metode}</strong>
               </div>
 
               <div>
