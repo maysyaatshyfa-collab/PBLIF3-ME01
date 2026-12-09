@@ -617,4 +617,3 @@ function DetailEvent() {
 }
 
 export default DetailEvent;
-
