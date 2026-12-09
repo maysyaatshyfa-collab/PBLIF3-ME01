@@ -1,6 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
-import { Search, ReceiptText, CalendarDays, Eye } from "lucide-react";
+import {
+  Search,
+  ReceiptText,
+  CalendarDays,
+  Eye,
+} from "lucide-react";
 import "../../index.css";
+
+// Konfigurasi URL API Backend
+const API_URL = import.meta.env.VITE_API_URL;
 
 function KelolaTransaksi() {
   const [transaksi, setTransaksi] = useState([]);
@@ -18,9 +26,15 @@ function KelolaTransaksi() {
         setLoading(true);
         setError("");
 
+        if (!API_URL) {
+          throw new Error(
+            "VITE_API_URL belum dikonfigurasi. Periksa Environment Variables Vercel."
+          );
+        }
+
         const response = await fetch(
-    `${API_URL}/admin/transaksi`
-);
+          `${API_URL}/admin/transaksi`
+        );
 
         const hasil = await response.json();
 
