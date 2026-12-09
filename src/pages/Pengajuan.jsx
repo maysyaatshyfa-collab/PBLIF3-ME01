@@ -28,9 +28,8 @@ function Pengajuan() {
                 setPengajuan(null);
 
                 const response = await fetch(
-                    `http://localhost:5000/api/cek-status/${encodeURIComponent(token)}`
-                );
-
+    `${API_URL}/cek-status/${encodeURIComponent(token)}`
+);
                 const result = await response.json();
 
                 if (!response.ok) {
