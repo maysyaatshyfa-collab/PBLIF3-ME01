@@ -1,5 +1,9 @@
 /* global process, require, __dirname */
 
+
+const dns = require("node:dns");
+dns.setDefaultResultOrder("ipv4first");
+
 require("dotenv").config(); 
 
 const express = require("express");
@@ -11,6 +15,32 @@ const multer = require("multer");
 const path = require("node:path");
 const fs = require("node:fs");
 const snap = require("./midtrans");
+const nodemailer = require("nodemailer");
+
+// ==================================================
+// KONFIGURASI EMAIL ZAKATARA
+// ==================================================
+
+const transporter = nodemailer.createTransport({
+    host: "172.253.118.108",
+    port: 587,
+    secure: false,
+    auth: {
+        user: process.env.EMAIL_USER,
+        pass: process.env.EMAIL_PASS,
+    },
+    tls: {
+        servername: "smtp.gmail.com",
+    },
+});
+
+transporter.verify((error, success) => {
+    if (error) {
+        console.error("Email gagal terhubung:", error);
+    } else {
+        console.log("Email ZAKATARA berhasil terhubung!");
+    }
+});
 
 // ==================================================
 // KONFIGURASI APLIKASI
@@ -34,14 +64,20 @@ app.use(
 app.use(express.json({ limit: "2mb" }));
 
 // ======================================
-// KONFIGURASI UPLOAD FOTO EVENT
+// KONFIGURASI FOLDER UPLOAD
 // ======================================
 
-const folderEvent = path.join(__dirname, "uploads", "event");
+const uploadBase = process.env.UPLOAD_DIR || "/tmp/zakatara-uploads";
 
-if (!fs.existsSync(folderEvent)) {
-    fs.mkdirSync(folderEvent, { recursive: true });
-}
+const folderEvent = path.join(uploadBase, "event");
+const uploadRoot = path.join(uploadBase, "bukti-pendukung");
+
+fs.mkdirSync(folderEvent, { recursive: true });
+fs.mkdirSync(uploadRoot, { recursive: true });
+
+// ======================================
+// KONFIGURASI UPLOAD FOTO EVENT
+// ======================================
 
 const storageEvent = multer.diskStorage({
     destination: (req, file, cb) => {
@@ -103,27 +139,35 @@ if (missingEnv.length > 0) {
 // KONEKSI DATABASE
 // ==================================================
 
+
 const db = mysql.createPool({
     host: process.env.DB_HOST,
     port: Number(process.env.DB_PORT),
     user: process.env.DB_USER,
     password: process.env.DB_PASSWORD,
     database: process.env.DB_NAME,
+    ssl: {
+        ca: fs.readFileSync(
+            path.join(__dirname, "certs", "ca.pem")
+        ),
+        rejectUnauthorized: true,
+    },
     waitForConnections: true,
     connectionLimit: 10,
 });
 
-// ==================================================
+db.getConnection()
+    .then((connection) => {
+        console.log("Database TiDB berhasil terhubung!");
+        connection.release();
+    })
+    .catch((error) => {
+        console.error("Koneksi database gagal:", error.message);
+    });
+    
+// ======================================
 // KONFIGURASI UPLOAD DOKUMEN
-// ==================================================
-
-const uploadRoot = path.join(
-    __dirname,
-    "uploads",
-    "bukti-pendukung"
-);
-
-fs.mkdirSync(uploadRoot, { recursive: true });
+// ======================================
 
 const allowedExtensions = [
     ".jpg",
@@ -180,9 +224,13 @@ const upload = multer({
     },
 });
 
+// ======================================
+// AKSES FILE UPLOAD
+// ======================================
+
 app.use(
     "/uploads",
-    express.static(path.join(__dirname, "uploads"))
+    express.static(uploadBase)
 );
 
 // ==================================================
@@ -258,6 +306,8 @@ app.get("/api/db-test", async (req, res) => {
         });
     }
 });
+
+
 
 /* ==================================================
    REGISTRASI CALON PENERIMA
@@ -1780,6 +1830,281 @@ app.post("/api/login", async (req, res) => {
 });
 
 
+// ==================================================
+// LUPA KATA SANDI
+// ==================================================
+
+app.post("/api/forgot-password", async (req, res) => {
+    try {
+        const { email } = req.body;
+
+        if (!email?.trim()) {
+            return res.status(400).json({
+                message: "Email wajib diisi.",
+            });
+        }
+
+        const emailUser = email.trim().toLowerCase();
+
+        // Cari akun berdasarkan email
+        let akun = null;
+        let tabel = "";
+        let kolomId = "";
+
+        // 1. Cari admin
+        const [admins] = await db.execute(
+            `SELECT id_admin AS id, nama_lengkap, email
+             FROM admin WHERE LOWER(email) = ? LIMIT 1`,
+            [emailUser]
+        );
+
+        if (admins.length > 0) {
+            akun = admins[0];
+            tabel = "admin";
+            kolomId = "id_admin";
+        }
+
+        // 2. Cari penerima
+        if (!akun) {
+            const [penerima] = await db.execute(
+                `SELECT nik AS id, nama_lengkap, email
+                 FROM penerima WHERE LOWER(email) = ? LIMIT 1`,
+                [emailUser]
+            );
+
+            if (penerima.length > 0) {
+                akun = penerima[0];
+                tabel = "penerima";
+                kolomId = "nik";
+            }
+        }
+
+        // 3. Cari pemberi
+        if (!akun) {
+            const [pemberi] = await db.execute(
+                `SELECT id_pemberi AS id, nama_lengkap, email
+                 FROM pemberi WHERE LOWER(email) = ? LIMIT 1`,
+                [emailUser]
+            );
+
+            if (pemberi.length > 0) {
+                akun = pemberi[0];
+                tabel = "pemberi";
+                kolomId = "id_pemberi";
+            }
+        }
+
+        // Pesan dibuat sama agar email terdaftar tidak mudah ditebak
+        const pesanUmum = {
+            message:
+                "Jika email terdaftar, tautan reset kata sandi akan dikirim ke email tersebut.",
+        };
+
+        if (!akun) {
+            return res.json(pesanUmum);
+        }
+
+        // Buat token acak
+        const token = crypto.randomBytes(32).toString("hex");
+
+        // Simpan hash token, bukan token aslinya
+        const tokenHash = crypto
+            .createHash("sha256")
+            .update(token)
+            .digest("hex");
+
+        // Token berlaku 15 menit
+        const expiry = new Date(Date.now() + 15 * 60 * 1000);
+
+        await db.execute(
+            `UPDATE ${tabel}
+             SET reset_token = ?, reset_token_expiry = ?
+             WHERE ${kolomId} = ?`,
+            [tokenHash, expiry, akun.id]
+        );
+
+        // Alamat halaman reset di frontend
+        const frontendURL =
+            process.env.FRONTEND_URL || "http://localhost:5174";
+
+        const resetLink =
+            `${frontendURL}/reset-password?token=${token}`;
+
+        
+// Kirim email
+await transporter.sendMail({
+    from: `"ZAKATARA" <${process.env.EMAIL_USER}>`,
+    to: akun.email,
+    subject: "Reset Kata Sandi ZAKATARA",
+
+    // Lampiran logo ZAKATARA
+    attachments: [
+        {
+            filename: "zakatara-logo.png",
+            path: path.join(
+                __dirname,
+                "../src/assets/zakatara-logo.png"
+            ),
+            cid: "logoZakatara",
+            contentDisposition: "inline",
+        },
+    ],
+
+    html: `
+        <div style="font-family: Arial, sans-serif; max-width: 550px; margin: auto; padding: 25px; border: 1px solid #eee; border-radius: 12px;">
+
+            <img
+                src="cid:logoZakatara"
+                alt="Logo ZAKATARA"
+                width="190"
+                style="width: 190px; height: auto; display: block; margin-bottom: 20px;"
+            />
+
+            <p>Halo, ${akun.nama_lengkap}.</p>
+
+            <p>
+                Kami menerima permintaan untuk mengatur ulang
+                kata sandi akun ZAKATARA kamu.
+            </p>
+
+            <p>
+                Klik tombol berikut untuk membuat kata sandi baru:
+            </p>
+
+            <a href="${resetLink}"
+                style="display: inline-block; background: #F7941D; color: white; padding: 12px 22px; text-decoration: none; border-radius: 8px;">
+                Reset Kata Sandi
+            </a>
+
+            <p style="margin-top: 20px;">
+                Tautan ini hanya berlaku selama 15 menit.
+            </p>
+
+            <p>
+                Jika kamu tidak meminta reset kata sandi,
+                abaikan email ini.
+            </p>
+
+            <hr />
+
+            <small style="color: #888;">
+                Email otomatis dari Sistem ZAKATARA.
+            </small>
+        </div>
+    `,
+});
+
+
+        return res.json(pesanUmum);
+
+    } catch (error) {
+        console.error("Gagal mengirim email reset:", error);
+
+        return res.status(500).json({
+            message: "Gagal mengirim email reset kata sandi.",
+        });
+    }
+});
+
+
+// ==================================================
+// RESET KATA SANDI BARU
+// ==================================================
+
+app.post("/api/reset-password", async (req, res) => {
+    try {
+        const { token, password } = req.body;
+
+        if (!token || !password) {
+            return res.status(400).json({
+                message: "Token dan kata sandi baru wajib diisi.",
+            });
+        }
+
+        if (password.length < 8) {
+            return res.status(400).json({
+                message: "Kata sandi minimal 8 karakter.",
+            });
+        }
+
+        // Hash token dari tautan email
+        const tokenHash = crypto
+            .createHash("sha256")
+            .update(token)
+            .digest("hex");
+
+        // Periksa token di masing-masing tabel
+        const daftarTabel = [
+            {
+                tabel: "admin",
+                kolomId: "id_admin",
+                kolomPassword: "password",
+            },
+            {
+                tabel: "penerima",
+                kolomId: "nik",
+                kolomPassword: "password_hash",
+            },
+            {
+                tabel: "pemberi",
+                kolomId: "id_pemberi",
+                kolomPassword: "password",
+            },
+        ];
+
+        let akun = null;
+        let tabelAkun = null;
+
+        for (const item of daftarTabel) {
+            const [hasil] = await db.execute(
+                `SELECT ${item.kolomId} AS id
+                 FROM ${item.tabel}
+                 WHERE reset_token = ?
+                 AND reset_token_expiry > NOW()
+                 LIMIT 1`,
+                [tokenHash]
+            );
+
+            if (hasil.length > 0) {
+                akun = hasil[0];
+                tabelAkun = item;
+                break;
+            }
+        }
+
+        if (!akun) {
+            return res.status(400).json({
+                message:
+                    "Tautan reset tidak valid atau sudah kedaluwarsa.",
+            });
+        }
+
+        // Enkripsi kata sandi baru
+        const passwordHash = await bcrypt.hash(password, 10);
+
+        // Simpan kata sandi baru dan hapus token
+        await db.execute(
+            `UPDATE ${tabelAkun.tabel}
+             SET ${tabelAkun.kolomPassword} = ?,
+                 reset_token = NULL,
+                 reset_token_expiry = NULL
+             WHERE ${tabelAkun.kolomId} = ?`,
+            [passwordHash, akun.id]
+        );
+
+        return res.json({
+            message: "Kata sandi berhasil diperbarui. Silakan login kembali.",
+        });
+
+    } catch (error) {
+        console.error("Gagal reset kata sandi:", error);
+
+        return res.status(500).json({
+            message: "Terjadi kesalahan pada server.",
+        });
+    }
+});
+
 /* ==================================================
    UPDATE PROFIL PENERIMA
 ================================================== */
@@ -3219,6 +3544,290 @@ app.get("/api/penerima", async (req, res) => {
     }
 });
 
+// ================================================
+// PENYALURAN DANA
+// ================================================
+
+// GET: Mengambil seluruh riwayat penyaluran dana
+app.get("/api/admin/penyaluran", async (req, res) => {
+    try {
+        const [rows] = await db.execute(`
+            SELECT
+                d.id_distribusi,
+                d.nik_penerima,
+                p.nama_lengkap,
+                p.golongan_mustahik,
+                d.nominal_bantuan,
+                d.keterangan_bantuan,
+                d.tanggal_penyaluran,
+                d.id_admin,
+                a.nama_lengkap AS nama_admin
+            FROM distribusi_dana d
+            JOIN penerima p
+                ON d.nik_penerima = p.nik
+            JOIN admin a
+                ON d.id_admin = a.id_admin
+            ORDER BY
+                d.tanggal_penyaluran DESC,
+                d.id_distribusi DESC
+        `);
+
+        return res.status(200).json({
+            message: "Riwayat penyaluran berhasil diambil.",
+            total: rows.length,
+            penyaluran: rows,
+        });
+    } catch (error) {
+        console.error(
+            "Gagal mengambil riwayat penyaluran:",
+            error.message
+        );
+
+        return res.status(500).json({
+            message: "Gagal mengambil riwayat penyaluran dana.",
+        });
+    }
+});
+
+
+// POST: Menyimpan penyaluran dana
+app.post("/api/admin/penyaluran", async (req, res) => {
+    try {
+        const {
+            nik_penerima,
+            nominal_bantuan,
+            keterangan_bantuan,
+            id_admin,
+        } = req.body;
+
+        const nominal = Number(nominal_bantuan);
+        const adminId = Number(id_admin);
+
+        if (
+            !nik_penerima?.trim() ||
+            !Number.isFinite(nominal) ||
+            nominal <= 0 ||
+            !Number.isInteger(adminId) ||
+            adminId <= 0
+        ) {
+            return res.status(400).json({
+                message: "Data penyaluran belum lengkap atau tidak valid.",
+            });
+        }
+
+        // Pastikan penerima sudah diverifikasi
+        const [penerima] = await db.execute(
+            `SELECT nik
+             FROM penerima
+             WHERE nik = ?
+               AND status_pengajuan = 'Diterima'
+             LIMIT 1`,
+            [nik_penerima.trim()]
+        );
+
+        if (penerima.length === 0) {
+            return res.status(404).json({
+                message: "Penerima tidak ditemukan atau belum diverifikasi.",
+            });
+        }
+
+        // Pastikan admin terdaftar
+        const [admin] = await db.execute(
+            `SELECT id_admin
+             FROM admin
+             WHERE id_admin = ?
+             LIMIT 1`,
+            [adminId]
+        );
+
+        if (admin.length === 0) {
+            return res.status(404).json({
+                message: "Admin tidak ditemukan.",
+            });
+        }
+
+        // Simpan data penyaluran
+        const [hasil] = await db.execute(
+            `INSERT INTO distribusi_dana (
+                nik_penerima,
+                nominal_bantuan,
+                keterangan_bantuan,
+                id_admin
+            ) VALUES (?, ?, ?, ?)`,
+            [
+                nik_penerima.trim(),
+                nominal,
+                keterangan_bantuan?.trim() || null,
+                adminId,
+            ]
+        );
+
+        return res.status(201).json({
+            message: "Penyaluran dana berhasil disimpan.",
+            id_distribusi: hasil.insertId,
+        });
+
+    } catch (error) {
+        console.error(
+            "Gagal menyimpan penyaluran dana:",
+            error.message
+        );
+
+        return res.status(500).json({
+            message: "Gagal menyimpan penyaluran dana.",
+        });
+    }
+});
+
+// ================================================
+// PENYALURAN DANA SECARA MASSAL
+// ================================================
+
+app.post("/api/admin/penyaluran/massal", async (req, res) => {
+    let connection;
+
+    try {
+        const {
+            penerima,
+            keterangan_bantuan,
+            id_admin,
+        } = req.body;
+
+        const adminId = Number(id_admin);
+
+        // Validasi data utama
+        if (
+            !Array.isArray(penerima) ||
+            penerima.length === 0 ||
+            penerima.length > 2000 ||
+            !Number.isInteger(adminId) ||
+            adminId <= 0
+        ) {
+            return res.status(400).json({
+                message: "Data penyaluran massal tidak valid.",
+            });
+        }
+
+        // Validasi setiap penerima dan nominal
+        const dataPenyaluran = penerima.map((item) => ({
+            nik: String(item.nik_penerima || "").trim(),
+            nominal: Number(item.nominal_bantuan),
+        }));
+
+        const nikUnik = new Set(dataPenyaluran.map((item) => item.nik));
+
+        const dataTidakValid = dataPenyaluran.some(
+            (item) =>
+                !item.nik ||
+                item.nik.length !== 16 ||
+                !Number.isFinite(item.nominal) ||
+                item.nominal <= 0
+        );
+
+        if (dataTidakValid || nikUnik.size !== dataPenyaluran.length) {
+            return res.status(400).json({
+                message: "NIK atau nominal bantuan tidak valid. Pastikan tidak ada penerima yang dipilih dua kali.",
+            });
+        }
+
+        connection = await db.getConnection();
+
+        await connection.beginTransaction();
+
+        // Pastikan admin terdaftar
+        const [admin] = await connection.execute(
+            `SELECT id_admin
+             FROM admin
+             WHERE id_admin = ?
+             LIMIT 1`,
+            [adminId]
+        );
+
+        if (admin.length === 0) {
+            await connection.rollback();
+
+            return res.status(404).json({
+                message: "Admin tidak ditemukan.",
+            });
+        }
+
+        // Pastikan seluruh penerima sudah diverifikasi
+        const daftarNik = dataPenyaluran.map((item) => item.nik);
+        const tandaTanya = daftarNik.map(() => "?").join(", ");
+
+        const [penerimaTerverifikasi] = await connection.execute(
+            `SELECT nik
+             FROM penerima
+             WHERE status_pengajuan = 'Diterima'
+               AND nik IN (${tandaTanya})`,
+            daftarNik
+        );
+
+        if (penerimaTerverifikasi.length !== dataPenyaluran.length) {
+            await connection.rollback();
+
+            return res.status(400).json({
+                message: "Ada penerima yang tidak ditemukan atau belum terverifikasi. Tidak ada data yang disimpan.",
+            });
+        }
+
+        // Siapkan data untuk disimpan sekaligus
+        const values = [];
+        const placeholders = dataPenyaluran.map(() => "(?, ?, ?, ?)");
+
+        dataPenyaluran.forEach((item) => {
+            values.push(
+                item.nik,
+                item.nominal,
+                keterangan_bantuan?.trim() || null,
+                adminId
+            );
+        });
+
+        // Simpan seluruh penyaluran
+        await connection.execute(
+            `INSERT INTO distribusi_dana (
+                nik_penerima,
+                nominal_bantuan,
+                keterangan_bantuan,
+                id_admin
+            ) VALUES ${placeholders.join(", ")}`,
+            values
+        );
+
+        await connection.commit();
+
+        const totalDana = dataPenyaluran.reduce(
+            (total, item) => total + item.nominal,
+            0
+        );
+
+        return res.status(201).json({
+            message: "Penyaluran dana massal berhasil disimpan.",
+            jumlah_penerima: dataPenyaluran.length,
+            total_dana: totalDana,
+        });
+
+    } catch (error) {
+        if (connection) {
+            await connection.rollback();
+        }
+
+        console.error(
+            "Gagal menyimpan penyaluran massal:",
+            error.message
+        );
+
+        return res.status(500).json({
+            message: "Gagal menyimpan penyaluran dana massal.",
+        });
+
+    } finally {
+        if (connection) {
+            connection.release();
+        }
+    }
+});
 
 // ================================================
 // DAFTAR PEMBERI ZAKAT
@@ -3687,6 +4296,204 @@ app.post(
         }
     }
 );
+
+// ==================================================
+// ADMIN - AMBIL SEMUA EVENT (AKTIF DAN NONAKTIF)
+// ==================================================
+app.get("/api/admin/event", async (req, res) => {
+    console.log("REQUEST MASUK KE GET ADMIN EVENT");
+
+    try {
+        const [rows] = await db.execute(`
+            SELECT
+                id_event,
+                nama_event,
+                deskripsi,
+                kategori,
+                DATE_FORMAT(tanggal_event, '%Y-%m-%d') AS tanggal_event,
+                lokasi,
+                gambar,
+                target_dana,
+                dana_terkumpul,
+                status_event
+            FROM event_donasi
+            ORDER BY created_at DESC
+        `);
+
+        return res.status(200).json({
+            message: "Data kegiatan berhasil diambil.",
+            total: rows.length,
+            data: rows,
+        });
+
+    } catch (error) {
+        console.error("Gagal mengambil data kegiatan:", error);
+
+        return res.status(500).json({
+            message: "Gagal mengambil data kegiatan.",
+        });
+    }
+});
+
+
+// ==================================================
+// ADMIN - EDIT DATA EVENT
+// Foto bersifat opsional saat mengedit
+// ==================================================
+
+app.put(
+    "/api/admin/event/:id",
+    uploadEvent.single("gambar"),
+    async (req, res) => {
+        try {
+            const idEvent = Number(req.params.id);
+
+            if (!Number.isInteger(idEvent) || idEvent <= 0) {
+                return res.status(400).json({
+                    message: "ID event tidak valid.",
+                });
+            }
+
+            const {
+                nama_event,
+                deskripsi,
+                kategori,
+                tanggal_event,
+                lokasi,
+                target_dana,
+            } = req.body;
+
+            if (
+                !nama_event?.trim() ||
+                !kategori?.trim() ||
+                target_dana === undefined ||
+                target_dana === ""
+            ) {
+                return res.status(400).json({
+                    message: "Nama, kategori, dan target dana wajib diisi.",
+                });
+            }
+
+            const target = Number(target_dana);
+
+            if (!Number.isFinite(target) || target <= 0) {
+                return res.status(400).json({
+                    message: "Target dana harus lebih dari 0.",
+                });
+            }
+
+            // Pastikan event tersedia
+            const [eventRows] = await db.execute(
+                `SELECT id_event, gambar, dana_terkumpul
+                 FROM event_donasi
+                 WHERE id_event = ?
+                 LIMIT 1`,
+                [idEvent]
+            );
+
+            if (eventRows.length === 0) {
+                return res.status(404).json({
+                    message: "Kegiatan tidak ditemukan.",
+                });
+            }
+
+            // Target tidak boleh lebih kecil dari dana terkumpul
+            if (target < Number(eventRows[0].dana_terkumpul || 0)) {
+                return res.status(400).json({
+                    message: "Target dana tidak boleh lebih kecil dari dana yang sudah terkumpul.",
+                });
+            }
+
+            // Jika tidak upload foto baru, gunakan foto lama
+            const gambar = req.file
+                ? `/uploads/event/${req.file.filename}`
+                : eventRows[0].gambar;
+
+            await db.execute(
+                `UPDATE event_donasi
+                 SET nama_event = ?,
+                     deskripsi = ?,
+                     kategori = ?,
+                     tanggal_event = ?,
+                     lokasi = ?,
+                     gambar = ?,
+                     target_dana = ?
+                 WHERE id_event = ?`,
+                [
+                    nama_event.trim(),
+                    deskripsi?.trim() || null,
+                    kategori.trim(),
+                    tanggal_event || null,
+                    lokasi?.trim() || null,
+                    gambar,
+                    target,
+                    idEvent,
+                ]
+            );
+
+            return res.status(200).json({
+                message: "Kegiatan berhasil diperbarui.",
+                gambar,
+            });
+
+        } catch (error) {
+            console.error("Gagal mengedit kegiatan:", error);
+
+            return res.status(500).json({
+                message: "Gagal memperbarui kegiatan.",
+            });
+        }
+    }
+);
+
+
+// ==================================================
+// ADMIN - UBAH STATUS EVENT
+// ==================================================
+
+app.patch("/api/admin/event/:id/status", async (req, res) => {
+    try {
+        const idEvent = Number(req.params.id);
+        const { status_event } = req.body;
+
+        if (!Number.isInteger(idEvent) || idEvent <= 0) {
+            return res.status(400).json({
+                message: "ID event tidak valid.",
+            });
+        }
+
+        if (!["Aktif", "Nonaktif"].includes(status_event)) {
+            return res.status(400).json({
+                message: "Status event harus Aktif atau Nonaktif.",
+            });
+        }
+
+        const [hasil] = await db.execute(
+            `UPDATE event_donasi
+             SET status_event = ?
+             WHERE id_event = ?`,
+            [status_event, idEvent]
+        );
+
+        if (hasil.affectedRows === 0) {
+            return res.status(404).json({
+                message: "Kegiatan tidak ditemukan.",
+            });
+        }
+
+        return res.status(200).json({
+            message: `Kegiatan berhasil ${status_event === "Aktif" ? "diaktifkan" : "dinonaktifkan"}.`,
+            status_event,
+        });
+
+    } catch (error) {
+        console.error("Gagal mengubah status kegiatan:", error);
+
+        return res.status(500).json({
+            message: "Gagal mengubah status kegiatan.",
+        });
+    }
+});
 
 
 
@@ -4523,6 +5330,101 @@ app.put("/api/pemberi/profil/:id_pemberi", async (req, res) => {
 
         return res.status(500).json({
             message: "Gagal memperbarui profil pemberi."
+        });
+    }
+});
+
+// ==================================================
+// REKAP DANA ADMIN
+// ==================================================
+
+app.get("/api/admin/rekap-dana", async (req, res) => {
+    try {
+        // 1. Ambil total pemasukan zakat berdasarkan jenisnya
+        const [pemasukanRows] = await db.execute(`
+            SELECT
+                jenis_dana,
+                COALESCE(SUM(nominal), 0) AS total
+            FROM transaksi_donasi
+            WHERE status_pembayaran = 'Success'
+              AND id_event IS NULL
+              AND jenis_dana IN (
+                  'Zakat Penghasilan',
+                  'Zakat Maal',
+                  'Zakat Fitrah'
+              )
+            GROUP BY jenis_dana
+            ORDER BY jenis_dana ASC
+        `);
+
+        // 2. Hitung total seluruh pemasukan zakat
+        const [totalPemasukanRows] = await db.execute(`
+            SELECT
+                COALESCE(SUM(nominal), 0) AS total_pemasukan,
+                COUNT(*) AS jumlah_transaksi
+            FROM transaksi_donasi
+            WHERE status_pembayaran = 'Success'
+              AND id_event IS NULL
+              AND jenis_dana IN (
+                  'Zakat Penghasilan',
+                  'Zakat Maal',
+                  'Zakat Fitrah'
+              )
+        `);
+
+        // 3. Hitung total dana yang sudah disalurkan
+        const [penyaluranRows] = await db.execute(`
+            SELECT
+                COALESCE(SUM(nominal_bantuan), 0) AS total_penyaluran,
+                COUNT(*) AS jumlah_penyaluran,
+                COUNT(DISTINCT nik_penerima) AS jumlah_penerima
+            FROM distribusi_dana
+        `);
+
+        // 4. Hitung sisa dana
+        const totalPemasukan = Number(
+            totalPemasukanRows[0].total_pemasukan
+        );
+
+        const totalPenyaluran = Number(
+            penyaluranRows[0].total_penyaluran
+        );
+
+        const sisaDana = totalPemasukan - totalPenyaluran;
+
+        // 5. Kirim hasil rekap ke frontend
+        return res.status(200).json({
+            message: "Rekap dana berhasil diambil.",
+
+            ringkasan: {
+                total_pemasukan: totalPemasukan,
+                total_penyaluran: totalPenyaluran,
+                sisa_dana: sisaDana,
+                jumlah_transaksi: Number(
+                    totalPemasukanRows[0].jumlah_transaksi
+                ),
+                jumlah_penyaluran: Number(
+                    penyaluranRows[0].jumlah_penyaluran
+                ),
+                jumlah_penerima: Number(
+                    penyaluranRows[0].jumlah_penerima
+                ),
+            },
+
+            pemasukan_per_jenis: pemasukanRows.map((item) => ({
+                jenis_dana: item.jenis_dana,
+                total: Number(item.total),
+            })),
+        });
+
+    } catch (error) {
+        console.error(
+            "Gagal mengambil rekap dana:",
+            error.message
+        );
+
+        return res.status(500).json({
+            message: "Gagal mengambil rekap dana.",
         });
     }
 });
