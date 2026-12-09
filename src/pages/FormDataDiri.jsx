@@ -24,15 +24,15 @@ function FormDataDiri() {
     }
         try {
             const response = await fetch(
-                "http://localhost:5000/api/penerima",
-                {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json"
-                    },
-                    body: JSON.stringify(data)
-                }
-            );
+    `${API_URL}/penerima`,
+    {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify(data)
+    }
+);
 
             const result = await response.json();
 
