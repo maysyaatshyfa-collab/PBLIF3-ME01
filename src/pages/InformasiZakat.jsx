@@ -277,19 +277,19 @@ function InformasiZakat() {
             }
 
             const response = await fetch(
-                "http://localhost:5000/api/zakat/create",
-                {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json",
-                    },
-                    body: JSON.stringify({
-                        id_pemberi: idPemberi,
-                        jenis_zakat: getJenisZakat(),
-                        nominal: hasilZakat.nominal,
-                    }),
-                }
-            );
+    `${API_URL}/zakat/create`,
+    {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+            id_pemberi: idPemberi,
+            jenis_zakat: getJenisZakat(),
+            nominal: hasilZakat.nominal,
+        }),
+    }
+);
 
             const result = await response.json();
 
