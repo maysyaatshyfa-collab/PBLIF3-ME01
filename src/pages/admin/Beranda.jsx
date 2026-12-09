@@ -17,6 +17,9 @@ import {
   TrendingUp,
 } from "lucide-react";
 
+// Konfigurasi URL API Backend
+const API_URL = import.meta.env.VITE_API_URL;
+
 function Beranda() {
   const [statistik, setStatistik] = useState({
     pengajuanMenunggu: 0,
@@ -31,9 +34,15 @@ function Beranda() {
   useEffect(() => {
     const ambilStatistik = async () => {
       try {
+        if (!API_URL) {
+          throw new Error(
+            "VITE_API_URL belum dikonfigurasi. Periksa Environment Variables Vercel."
+          );
+        }
+
         const response = await fetch(
-    `${API_URL}/admin/dashboard`
-);
+          `${API_URL}/admin/dashboard`
+        );
 
         const result = await response.json();
 
