@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 
 const API_URL = import.meta.env.VITE_API_URL;
+const SERVER_URL =
+    import.meta.env.VITE_SERVER_URL ||
+    (API_URL ? API_URL.replace(/\/api\/?$/, "") : "");
 
 // Mengatur alamat gambar kegiatan
 const getGambarEvent = (gambar) => {
@@ -11,7 +14,7 @@ const getGambarEvent = (gambar) => {
     }
 
     if (gambar.startsWith("/uploads/")) {
-        return `${API_URL}${gambar}`;
+        return `${SERVER_URL}${gambar}`;
     }
 
     return gambar.startsWith("/")
@@ -62,8 +65,14 @@ function KelolaKegiatan() {
             setLoading(true);
             setError("");
 
+            if (!API_URL) {
+                throw new Error(
+                    "VITE_API_URL belum dikonfigurasi."
+                );
+            }
+
             const response = await fetch(
-                `${API_URL}/api/admin/event`
+                `${API_URL}/admin/event`
             );
 
             const hasil = await response.json();
@@ -205,6 +214,12 @@ function KelolaKegiatan() {
         try {
             setMenyimpan(true);
 
+            if (!API_URL) {
+                throw new Error(
+                    "VITE_API_URL belum dikonfigurasi."
+                );
+            }
+
             let response;
 
             if (modeEdit) {
@@ -223,7 +238,7 @@ function KelolaKegiatan() {
                 }
 
                 response = await fetch(
-                    `${API_URL}/api/admin/event/${idEdit}`,
+                    `${API_URL}/admin/event/${idEdit}`,
                     {
                         method: "PUT",
                         body: dataForm,
@@ -244,7 +259,7 @@ function KelolaKegiatan() {
                 dataForm.append("gambar", form.gambar);
 
                 response = await fetch(
-                    `${API_URL}/api/admin/event/upload`,
+                    `${API_URL}/admin/event/upload`,
                     {
                         method: "POST",
                         body: dataForm,
@@ -254,7 +269,7 @@ function KelolaKegiatan() {
             } else {
                 // TAMBAH KEGIATAN TANPA FOTO
                 response = await fetch(
-                    `${API_URL}/api/admin/event`,
+                    `${API_URL}/admin/event`,
                     {
                         method: "POST",
                         headers: {
@@ -316,7 +331,7 @@ function KelolaKegiatan() {
 
         try {
             const response = await fetch(
-                `${API_URL}/api/admin/event/${item.id_event}/status`,
+                `${API_URL}/admin/event/${item.id_event}/status`,
                 {
                     method: "PATCH",
                     headers: {
