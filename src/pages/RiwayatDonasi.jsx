@@ -12,6 +12,14 @@ import {
 import "../index.css";
 
 // ========================================
+// KONFIGURASI API
+// ========================================
+
+const API_URL = import.meta.env.VITE_API_URL;
+const SERVER_URL =
+    import.meta.env.VITE_SERVER_URL || API_URL.replace("/api", "");
+
+// ========================================
 // FORMAT RUPIAH
 // ========================================
 
@@ -31,7 +39,6 @@ function formatTanggal(tanggal) {
     if (!tanggal) return "-";
 
     const nilaiTanggal = String(tanggal).substring(0, 10);
-
     const [tahun, bulan, hari] = nilaiTanggal.split("-");
 
     if (!tahun || !bulan || !hari) return "-";
@@ -111,6 +118,12 @@ function RiwayatDonasi() {
                 setLoading(true);
                 setError("");
 
+                if (!API_URL) {
+                    throw new Error(
+                        "Konfigurasi API belum ditemukan. Periksa VITE_API_URL di Vercel."
+                    );
+                }
+
                 const akun = JSON.parse(
                     sessionStorage.getItem("akun") || "null"
                 );
@@ -128,8 +141,8 @@ function RiwayatDonasi() {
                 }
 
                 const response = await fetch(
-    `${API_URL}/pemberi/${akun.id_pemberi}/riwayat-donasi`
-);
+                    `${API_URL}/pemberi/${akun.id_pemberi}/riwayat-donasi`
+                );
 
                 const hasil = await response.json();
 
