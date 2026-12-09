@@ -3,8 +3,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { LockKeyhole, ArrowLeft, Eye, EyeOff } from "lucide-react";
 import zakataraLogo from "../assets/zakatara-logo.png";
 import "../index.css";
-
-const API_URL = "http://localhost:5000/api";
+const API_URL = import.meta.env.VITE_API_URL;
 
 function ResetPassword() {
     const [searchParams] = useSearchParams();
