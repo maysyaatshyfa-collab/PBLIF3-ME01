@@ -13,8 +13,8 @@ import {
 import zakataraLogo from "../assets/zakatara-logo.png";
 import "../index.css";
 
-const API_URL = "http://localhost:5000/api";
-const SERVER_URL = "http://localhost:5000";
+const API_URL = import.meta.env.VITE_API_URL;
+const SERVER_URL = import.meta.env.VITE_SERVER_URL || API_URL.replace("/api", "");
 
 const PILIHAN_NOMINAL = [10000, 25000, 50000, 100000];
 
@@ -617,3 +617,4 @@ function DetailEvent() {
 }
 
 export default DetailEvent;
+
