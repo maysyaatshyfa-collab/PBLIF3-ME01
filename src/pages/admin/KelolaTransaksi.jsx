@@ -19,8 +19,8 @@ function KelolaTransaksi() {
         setError("");
 
         const response = await fetch(
-          "http://localhost:5000/api/admin/transaksi"
-        );
+    `${API_URL}/admin/transaksi`
+);
 
         const hasil = await response.json();
 
