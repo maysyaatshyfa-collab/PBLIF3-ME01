@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
 
-const API_URL = "http://localhost:5000/api";
+const API_URL = import.meta.env.VITE_API_URL;
 const QUESTIONS_PER_PAGE = 5;
 
 async function readResponse(response, actionName) {
