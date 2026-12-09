@@ -2,6 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import CustomSelect from "../../components/CustomSelect";
 
+// Konfigurasi URL API Backend
+const API_URL = import.meta.env.VITE_API_URL;
+
 function DaftarPengajuan() {
   const navigate = useNavigate();
 
@@ -18,9 +21,15 @@ function DaftarPengajuan() {
         setLoading(true);
         setError("");
 
-       const response = await fetch(
-    `${API_URL}/admin/pengajuan`
-);
+        if (!API_URL) {
+          throw new Error(
+            "VITE_API_URL belum dikonfigurasi. Periksa Environment Variables Vercel."
+          );
+        }
+
+        const response = await fetch(
+          `${API_URL}/admin/pengajuan`
+        );
 
         const result = await response.json();
 
@@ -95,6 +104,7 @@ function DaftarPengajuan() {
     return hasil;
   }, [dataPengajuan, pencarian, status, urutan]);
 
+  // Format tanggal
   function formatTanggal(tanggal) {
     if (!tanggal) return "-";
 
@@ -111,6 +121,7 @@ function DaftarPengajuan() {
     });
   }
 
+  // Format status
   function formatStatus(nilai) {
     if (!nilai) return "Belum ditentukan";
 
@@ -119,6 +130,7 @@ function DaftarPengajuan() {
       .replace(/\b\w/g, (huruf) => huruf.toUpperCase());
   }
 
+  // Class status
   function classStatus(nilai) {
     const statusFormat = String(nilai || "")
       .toLowerCase()
@@ -180,7 +192,9 @@ function DaftarPengajuan() {
           <div className="pengajuan-table-heading">
             <div>
               <h2>Data Pengajuan Mustahik</h2>
-              <p>Daftar calon mustahik yang telah mengajukan permohonan.</p>
+              <p>
+                Daftar calon mustahik yang telah mengajukan permohonan.
+              </p>
             </div>
 
             <span className="pengajuan-count">
@@ -279,7 +293,7 @@ function DaftarPengajuan() {
 
       {!loading && error && (
         <p className="pengajuan-error" role="alert">
-          {error}
+          Gagal mengambil data pengajuan: {error}
         </p>
       )}
     </main>
