@@ -353,12 +353,12 @@ function LandingPage() {
                             kriteria yang telah ditentukan.
                         </p>
 
-                        <a
-                            href="/register/mustahiq"
+                        <Link
+                            to="/register/mustahiq"
                             className="hero-button"
-                        >
-                            Cek Kelayakan
-                        </a>
+                            >
+                             Cek Kelayakan
+                       </Link>
                     </div>
                 </section>
 
