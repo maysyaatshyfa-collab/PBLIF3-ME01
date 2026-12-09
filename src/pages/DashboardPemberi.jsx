@@ -16,6 +16,14 @@ import {
 import "../index.css";
 
 // ========================================
+// KONFIGURASI API
+// ========================================
+
+const API_URL = import.meta.env.VITE_API_URL;
+const SERVER_URL =
+    import.meta.env.VITE_SERVER_URL || API_URL.replace("/api", "");
+
+// ========================================
 // DATA SLIDER (GAMBAR LOKAL)
 // ========================================
 
@@ -148,7 +156,7 @@ function DashboardPemberi() {
                 }
 
                 const response = await fetch(
-                    `http://localhost:5000/api/pemberi/${akun.id_pemberi}/riwayat-donasi`
+                    `${API_URL}/pemberi/${akun.id_pemberi}/riwayat-donasi`
                 );
 
                 const hasil = await response.json();
@@ -208,9 +216,7 @@ function DashboardPemberi() {
                 setLoadingEvent(true);
                 setErrorEvent("");
 
-                const response = await fetch(
-                    "http://localhost:5000/api/event"
-                );
+                const response = await fetch(`${API_URL}/event`);
 
                 const hasil = await response.json();
 
@@ -301,7 +307,7 @@ function DashboardPemberi() {
     };
 
     // ========================================
-    // GAMBAR KEGIATAN DARI PUBLIC/IMAGES
+    // GAMBAR KEGIATAN
     // ========================================
 
     const getGambarEvent = (event) => {
@@ -344,18 +350,18 @@ function DashboardPemberi() {
         }
 
         if (nilaiGambar.startsWith("/uploads/")) {
-            return `http://localhost:5000${nilaiGambar}`;
+            return `${SERVER_URL}${nilaiGambar}`;
         }
 
         if (nilaiGambar.startsWith("uploads/")) {
-            return `http://localhost:5000/${nilaiGambar}`;
+            return `${SERVER_URL}/${nilaiGambar}`;
         }
 
         if (nilaiGambar.startsWith("/")) {
             return nilaiGambar;
         }
 
-        return `http://localhost:5000/uploads/event/${nilaiGambar}`;
+        return `${SERVER_URL}/uploads/event/${nilaiGambar}`;
     };
 
     // ========================================
