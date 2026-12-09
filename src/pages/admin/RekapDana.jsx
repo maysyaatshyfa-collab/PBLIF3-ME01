@@ -11,10 +11,9 @@ function RekapDana() {
                 setLoading(true);
                 setError("");
 
-                const response = await fetch(
-                    "http://localhost:5000/api/admin/rekap-dana"
-                );
-
+               const response = await fetch(
+    `${API_URL}/admin/rekap-dana`
+);
                 const result = await response.json();
 
                 if (!response.ok) {
