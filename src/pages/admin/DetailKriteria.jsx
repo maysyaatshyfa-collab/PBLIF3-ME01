@@ -1,10 +1,9 @@
-
 import "../../index.css";
 import { useState, useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
-const API_URL = "http://localhost:5000/api";
+const API_URL = import.meta.env.VITE_API_URL;
 
 const namaAsnaf = {
   fakir: "Fakir",
