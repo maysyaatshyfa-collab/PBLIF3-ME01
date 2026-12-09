@@ -128,8 +128,8 @@ function RiwayatDonasi() {
                 }
 
                 const response = await fetch(
-                    `http://localhost:5000/api/pemberi/${akun.id_pemberi}/riwayat-donasi`
-                );
+    `${API_URL}/pemberi/${akun.id_pemberi}/riwayat-donasi`
+);
 
                 const hasil = await response.json();
 
