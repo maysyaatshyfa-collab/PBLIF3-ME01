@@ -166,7 +166,7 @@ function App() {
 
                 {/* KELOLA PENGAJUAN */}
                 <Route
-                    path="/admin/pengajuan"
+                    path="/admin/daftar-pengajuan"
                     element={
                         <AdminLayout>
                             <DaftarPengajuan />
