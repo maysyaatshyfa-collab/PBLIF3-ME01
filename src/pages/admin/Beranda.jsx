@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 
 import {
@@ -33,8 +32,8 @@ function Beranda() {
     const ambilStatistik = async () => {
       try {
         const response = await fetch(
-          "http://localhost:5000/api/admin/dashboard"
-        );
+    `${API_URL}/admin/dashboard`
+);
 
         const result = await response.json();
 
