@@ -13,13 +13,13 @@ function RegisterMuzakkiPage() {
         const data = Object.fromEntries(formData.entries());
 
         try {
-            const response = await fetch("http://localhost:5000/api/pemberi", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                },
-                body: JSON.stringify(data),
-            });
+            const response = await fetch(`${API_URL}/pemberi`, {
+    method: "POST",
+    headers: {
+        "Content-Type": "application/json",
+    },
+    body: JSON.stringify(data),
+});
 
             const hasil = await response.json();
 
