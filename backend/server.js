@@ -311,12 +311,24 @@ app.get("/api/db-test", async (req, res) => {
 
 
 
+
 /* ==================================================
-   REGISTRASI CALON PENERIMA
+   REGISTRASI CALON PENERIMA ZAKAT
+   Fungsi:
+   1. Memvalidasi data pendaftaran penerima.
+   2. Memvalidasi alamat wilayah Indonesia.
+   3. Menghitung usia calon penerima.
+   4. Mengenkripsi password menggunakan bcrypt.
+   5. Menyimpan data ke tabel penerima.
 ================================================== */
 
 app.post("/api/penerima", async (req, res) => {
     try {
+
+        // ==================================================
+        // 1. MENGAMBIL DATA DARI REQUEST FRONTEND
+        // ==================================================
+
         const {
             nik,
             nama_lengkap,
@@ -325,6 +337,8 @@ app.post("/api/penerima", async (req, res) => {
             jenis_kelamin,
             email,
             no_hp,
+            provinsi,
+            kota,
             kecamatan,
             kelurahan,
             alamat_lengkap,
@@ -335,7 +349,10 @@ app.post("/api/penerima", async (req, res) => {
             konfirmasi_password,
         } = req.body;
 
-        // 1. Validasi data wajib
+        // ==================================================
+        // 2. VALIDASI DATA WAJIB
+        // ==================================================
+
         if (
             !nik ||
             !nama_lengkap ||
@@ -344,37 +361,73 @@ app.post("/api/penerima", async (req, res) => {
             !jenis_kelamin ||
             !no_hp ||
             !password ||
-            !konfirmasi_password
+            !konfirmasi_password ||
+            !provinsi ||
+            !kota ||
+            !kecamatan ||
+            !kelurahan ||
+            !alamat_lengkap ||
+            !pekerjaan
         ) {
             return res.status(400).json({
                 message: "Data wajib belum lengkap.",
             });
         }
 
-        // 2. Normalisasi data
+        // ==================================================
+        // 3. NORMALISASI DATA
+        // Membersihkan spasi dan menyeragamkan email.
+        // ==================================================
+
         const nikValue = String(nik).trim();
         const namaValue = String(nama_lengkap).trim();
         const tempatValue = String(tempat_lahir).trim();
         const noHpValue = String(no_hp).trim();
+
         const emailValue = email
             ? String(email).trim().toLowerCase() || null
             : null;
 
-        // 3. Validasi NIK
+        const provinsiValue = String(provinsi).trim();
+        const kotaValue = String(kota).trim();
+        const kecamatanValue = String(kecamatan).trim();
+        const kelurahanValue = String(kelurahan).trim();
+        const alamatValue = String(alamat_lengkap).trim();
+
+        // ==================================================
+        // 4. VALIDASI NIK
+        // NIK harus terdiri dari tepat 16 angka.
+        // ==================================================
+
         if (!/^\d{16}$/.test(nikValue)) {
             return res.status(400).json({
                 message: "NIK harus terdiri dari 16 digit.",
             });
         }
 
-        // 4. Validasi nama
-        if (!namaValue || !tempatValue || !noHpValue) {
+        // ==================================================
+        // 5. VALIDASI IDENTITAS DAN KONTAK
+        // ==================================================
+
+        if (
+            !namaValue ||
+            !tempatValue ||
+            !noHpValue ||
+            !provinsiValue ||
+            !kotaValue ||
+            !kecamatanValue ||
+            !kelurahanValue ||
+            !alamatValue
+        ) {
             return res.status(400).json({
-                message: "Nama, tempat lahir, dan nomor HP wajib diisi.",
+                message: "Data identitas dan alamat wajib diisi.",
             });
         }
 
-        // 5. Validasi jenis kelamin
+        // ==================================================
+        // 6. VALIDASI JENIS KELAMIN
+        // ==================================================
+
         if (
             !["Laki-laki", "Perempuan"].includes(jenis_kelamin)
         ) {
@@ -383,8 +436,15 @@ app.post("/api/penerima", async (req, res) => {
             });
         }
 
-        // 6. Validasi password
-        if (typeof password !== "string" || password.length < 8) {
+        // ==================================================
+        // 7. VALIDASI PASSWORD
+        // Password minimal 8 karakter.
+        // ==================================================
+
+        if (
+            typeof password !== "string" ||
+            password.length < 8
+        ) {
             return res.status(400).json({
                 message: "Password minimal 8 karakter.",
             });
@@ -396,7 +456,24 @@ app.post("/api/penerima", async (req, res) => {
             });
         }
 
-        // 7. Validasi tanggal lahir
+        // ==================================================
+        // 8. VALIDASI FORMAT EMAIL
+        // Email bersifat opsional.
+        // ==================================================
+
+        if (
+            emailValue &&
+            !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailValue)
+        ) {
+            return res.status(400).json({
+                message: "Format email tidak valid.",
+            });
+        }
+
+        // ==================================================
+        // 9. VALIDASI TANGGAL LAHIR DAN PERHITUNGAN USIA
+        // ==================================================
+
         const tanggalLahir = new Date(
             `${tanggal_lahir}T00:00:00`
         );
@@ -427,8 +504,11 @@ app.post("/api/penerima", async (req, res) => {
             usia--;
         }
 
-        // 8. Validasi jumlah tanggungan
-        const tanggungan = Number(jumlah_tanggungan ?? 0);
+        // ==================================================
+        // 10. VALIDASI JUMLAH TANGGUNGAN
+        // ==================================================
+
+        const tanggungan = Number(jumlah_tanggungan);
 
         if (
             !Number.isInteger(tanggungan) ||
@@ -439,10 +519,18 @@ app.post("/api/penerima", async (req, res) => {
             });
         }
 
-        // 9. Hash password sebelum disimpan
+        // ==================================================
+        // 11. HASH PASSWORD
+        // Password diubah menjadi hash sebelum masuk database.
+        // ==================================================
+
         const passwordHash = await bcrypt.hash(password, 10);
 
-        // 10. Simpan data termasuk password_hash
+        // ==================================================
+        // 12. QUERY INSERT DATA PENERIMA
+        // Menyimpan identitas, alamat, dan data keluarga.
+        // ==================================================
+
         const sql = `
             INSERT INTO penerima (
                 nik,
@@ -454,6 +542,8 @@ app.post("/api/penerima", async (req, res) => {
                 email,
                 no_hp,
                 password_hash,
+                provinsi,
+                kota,
                 kecamatan,
                 kelurahan,
                 alamat_lengkap,
@@ -461,8 +551,13 @@ app.post("/api/penerima", async (req, res) => {
                 jumlah_tanggungan,
                 pekerjaan
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `;
+
+        // ==================================================
+        // 13. MENYIAPKAN DATA UNTUK DATABASE
+        // Urutan values harus sesuai dengan tanda ? pada SQL.
+        // ==================================================
 
         const values = [
             nikValue,
@@ -474,25 +569,42 @@ app.post("/api/penerima", async (req, res) => {
             emailValue,
             noHpValue,
             passwordHash,
-            kecamatan || null,
-            kelurahan || null,
-            alamat_lengkap || null,
+            provinsiValue,
+            kotaValue,
+            kecamatanValue,
+            kelurahanValue,
+            alamatValue,
             status_pernikahan || null,
             tanggungan,
-            pekerjaan || null,
+            String(pekerjaan).trim(),
         ];
 
+        // ==================================================
+        // 14. MENJALANKAN QUERY DATABASE
+        // ==================================================
+
         await db.execute(sql, values);
+
+        // ==================================================
+        // 15. MENGIRIM RESPONS BERHASIL KE FRONTEND
+        // ==================================================
 
         return res.status(201).json({
             message: "Data calon penerima berhasil disimpan.",
         });
+
     } catch (error) {
+
+        // ==================================================
+        // 16. MENANGANI ERROR
+        // ==================================================
+
         console.error(
             "Gagal menyimpan data penerima:",
             error.message
         );
 
+        // Menangani data yang sudah terdaftar.
         if (error.code === "ER_DUP_ENTRY") {
             return res.status(409).json({
                 message:
