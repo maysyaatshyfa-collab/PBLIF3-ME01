@@ -2593,7 +2593,10 @@ body {
 }
 
 
-/* VALIDASI FORM DATA DIRI */
+/* =========================================
+   VALIDASI KOLOM FORM
+========================================= */
+
 .form-group .input-error {
     border: 1px solid #dc2626 !important;
     outline: none;
@@ -2611,7 +2614,6 @@ body {
     margin-top: 5px;
     font-weight: 500;
 }
-
 
 /* =========================
    KUESIONER PAGE
