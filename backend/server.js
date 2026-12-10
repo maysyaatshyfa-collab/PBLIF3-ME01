@@ -470,6 +470,35 @@ app.post("/api/penerima", async (req, res) => {
             });
         }
 
+        
+// ==================================================
+// 8A. CEK EMAIL GANDA
+// Email tidak boleh digunakan oleh akun penerima
+// maupun pemberi yang sudah terdaftar.
+// ==================================================
+
+if (emailValue) {
+    const [emailTerdaftar] = await db.execute(
+        `SELECT email FROM penerima
+         WHERE LOWER(email) = LOWER(?)
+
+         UNION ALL
+
+         SELECT email FROM pemberi
+         WHERE LOWER(email) = LOWER(?)
+
+         LIMIT 1`,
+        [emailValue, emailValue]
+    );
+
+    if (emailTerdaftar.length > 0) {
+        return res.status(409).json({
+            message: "Email sudah digunakan. Silakan gunakan email lain."
+        });
+    }
+}
+
+
         // ==================================================
         // 9. VALIDASI TANGGAL LAHIR DAN PERHITUNGAN USIA
         // ==================================================
@@ -665,6 +694,31 @@ app.post("/api/pemberi", async (req, res) => {
                 message: "Format email tidak valid.",
             });
         }
+
+// ==================================================
+// 3A. CEK EMAIL GANDA
+// Memastikan email belum digunakan oleh penerima
+// maupun pemberi.
+// ==================================================
+
+const [emailTerdaftar] = await db.execute(
+    `SELECT email FROM penerima
+     WHERE LOWER(email) = LOWER(?)
+
+     UNION ALL
+
+     SELECT email FROM pemberi
+     WHERE LOWER(email) = LOWER(?)
+
+     LIMIT 1`,
+    [emailValue, emailValue]
+);
+
+if (emailTerdaftar.length > 0) {
+    return res.status(409).json({
+        message: "Email sudah digunakan. Silakan gunakan email lain."
+    });
+}
 
         // 4. Validasi nomor HP
         if (!/^\d{10,15}$/.test(noHpValue)) {
