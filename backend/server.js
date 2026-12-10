@@ -5544,6 +5544,110 @@ app.get("/api/admin/rekap-dana", async (req, res) => {
 });
 
 
+/* ==================================================
+   API WILAYAH INDONESIA
+   Mengambil data wilayah melalui backend agar tidak
+   terkena pembatasan CORS dari browser.
+================================================== */
+
+// Mengambil daftar provinsi
+app.get("/api/wilayah/provinces", async (req, res) => {
+    try {
+        const response = await fetch(
+            "https://wilayah.id/api/provinces.json"
+        );
+
+        if (!response.ok) {
+            throw new Error("Gagal mengambil data provinsi");
+        }
+
+        const result = await response.json();
+        res.json(result);
+    } catch (error) {
+        console.error("Gagal mengambil provinsi:", error);
+        res.status(500).json({
+            message: "Gagal mengambil data provinsi"
+        });
+    }
+});
+
+// Mengambil daftar kabupaten/kota berdasarkan provinsi
+app.get("/api/wilayah/regencies/:code", async (req, res) => {
+    try {
+        const { code } = req.params;
+
+        if (!/^\d+$/.test(code)) {
+            return res.status(400).json({ message: "Kode wilayah tidak valid" });
+        }
+
+        const response = await fetch(
+            `https://wilayah.id/api/regencies/${encodeURIComponent(code)}.json`
+        );
+
+        if (!response.ok) {
+            throw new Error("Gagal mengambil data kabupaten/kota");
+        }
+
+        res.json(await response.json());
+    } catch (error) {
+        console.error("Gagal mengambil kabupaten/kota:", error);
+        res.status(500).json({
+            message: "Gagal mengambil data kabupaten/kota"
+        });
+    }
+});
+
+// Mengambil daftar kecamatan berdasarkan kabupaten/kota
+app.get("/api/wilayah/districts/:code", async (req, res) => {
+    try {
+        const { code } = req.params;
+
+        if (!/^\d+$/.test(code)) {
+            return res.status(400).json({ message: "Kode wilayah tidak valid" });
+        }
+
+        const response = await fetch(
+            `https://wilayah.id/api/districts/${encodeURIComponent(code)}.json`
+        );
+
+        if (!response.ok) {
+            throw new Error("Gagal mengambil data kecamatan");
+        }
+
+        res.json(await response.json());
+    } catch (error) {
+        console.error("Gagal mengambil kecamatan:", error);
+        res.status(500).json({
+            message: "Gagal mengambil data kecamatan"
+        });
+    }
+});
+
+// Mengambil daftar kelurahan/desa berdasarkan kecamatan
+app.get("/api/wilayah/villages/:code", async (req, res) => {
+    try {
+        const { code } = req.params;
+
+        if (!/^\d+$/.test(code)) {
+            return res.status(400).json({ message: "Kode wilayah tidak valid" });
+        }
+
+        const response = await fetch(
+            `https://wilayah.id/api/villages/${encodeURIComponent(code)}.json`
+        );
+
+        if (!response.ok) {
+            throw new Error("Gagal mengambil data kelurahan/desa");
+        }
+
+        res.json(await response.json());
+    } catch (error) {
+        console.error("Gagal mengambil kelurahan/desa:", error);
+        res.status(500).json({
+            message: "Gagal mengambil data kelurahan/desa"
+        });
+    }
+});
 // ==================================================
 // ENDPOINT TIDAK DITEMUKAN
 // ==================================================
