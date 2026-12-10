@@ -5576,9 +5576,12 @@ app.get("/api/wilayah/regencies/:code", async (req, res) => {
     try {
         const { code } = req.params;
 
-        if (!/^\d+$/.test(code)) {
-            return res.status(400).json({ message: "Kode wilayah tidak valid" });
-        }
+        // Memvalidasi kode wilayah yang dapat mengandung angka dan titik.
+if (!/^\d+(?:\.\d+)*$/.test(code)) {
+    return res.status(400).json({
+        message: "Kode wilayah tidak valid"
+    });
+}
 
         const response = await fetch(
             `https://wilayah.id/api/regencies/${encodeURIComponent(code)}.json`
