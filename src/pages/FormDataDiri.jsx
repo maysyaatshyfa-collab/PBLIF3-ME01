@@ -7,13 +7,11 @@ import Footer from "../components/Footer";
 // 1. KONFIGURASI API
 // ==================================================
 
-// API backend ZAKATARA untuk menyimpan data penerima.
+// API backend ZAKATARA untuk menyimpan data penerima
+// sekaligus mengambil data wilayah Indonesia.
 const API_URL =
     import.meta.env.VITE_API_URL ||
     "https://pblif3-me01.enzonic.dev/api";
-
-// API wilayah Indonesia untuk dropdown alamat.
-const WILAYAH_URL = "https://wilayah.id/api";
 
 // ==================================================
 // 2. KOMPONEN FORM DATA DIRI
@@ -22,10 +20,10 @@ const WILAYAH_URL = "https://wilayah.id/api";
 function FormDataDiri() {
     const navigate = useNavigate();
 
-    // State untuk menyimpan pesan validasi.
+    // Menyimpan pesan validasi setiap kolom.
     const [errors, setErrors] = useState({});
 
-    // State untuk mengatur proses penyimpanan.
+    // Mengatur status proses penyimpanan data.
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     // ==================================================
@@ -49,6 +47,9 @@ function FormDataDiri() {
     const [regencyCode, setRegencyCode] = useState("");
     const [districtCode, setDistrictCode] = useState("");
 
+    // Menyimpan nama kelurahan/desa yang dipilih.
+    const [villageName, setVillageName] = useState("");
+
     // Mengatur status loading setiap dropdown.
     const [loadingProvince, setLoadingProvince] = useState(false);
     const [loadingRegency, setLoadingRegency] = useState(false);
@@ -59,6 +60,7 @@ function FormDataDiri() {
     // 4. FUNGSI MENGAMBIL DATA WILAYAH
     // ==================================================
 
+    // Mengambil data wilayah melalui backend Enzonic.
     const fetchWilayah = async (url) => {
         const response = await fetch(url);
 
@@ -76,23 +78,38 @@ function FormDataDiri() {
     // ==================================================
 
     useEffect(() => {
+        let isMounted = true;
+
         const getProvinces = async () => {
             setLoadingProvince(true);
 
             try {
+                // Mengambil daftar provinsi dari backend ZAKATARA.
                 const data = await fetchWilayah(
-                    `${WILAYAH_URL}/provinces.json`
+                    `${API_URL}/wilayah/provinces`
                 );
 
-                setProvinces(data);
+                if (isMounted) {
+                    setProvinces(data);
+                }
             } catch (error) {
                 console.error("Gagal mengambil provinsi:", error);
+
+                if (isMounted) {
+                    setProvinces([]);
+                }
             } finally {
-                setLoadingProvince(false);
+                if (isMounted) {
+                    setLoadingProvince(false);
+                }
             }
         };
 
         getProvinces();
+
+        return () => {
+            isMounted = false;
+        };
     }, []);
 
     // ==================================================
@@ -100,6 +117,8 @@ function FormDataDiri() {
     // ==================================================
 
     useEffect(() => {
+        let isMounted = true;
+
         if (!provinceCode) {
             setRegencies([]);
             return;
@@ -109,20 +128,35 @@ function FormDataDiri() {
             setLoadingRegency(true);
 
             try {
+                // Mengambil kabupaten/kota berdasarkan kode provinsi.
                 const data = await fetchWilayah(
-                    `${WILAYAH_URL}/regencies/${provinceCode}.json`
+                    `${API_URL}/wilayah/regencies/${provinceCode}`
                 );
 
-                setRegencies(data);
+                if (isMounted) {
+                    setRegencies(data);
+                }
             } catch (error) {
-                console.error("Gagal mengambil kabupaten/kota:", error);
-                setRegencies([]);
+                console.error(
+                    "Gagal mengambil kabupaten/kota:",
+                    error
+                );
+
+                if (isMounted) {
+                    setRegencies([]);
+                }
             } finally {
-                setLoadingRegency(false);
+                if (isMounted) {
+                    setLoadingRegency(false);
+                }
             }
         };
 
         getRegencies();
+
+        return () => {
+            isMounted = false;
+        };
     }, [provinceCode]);
 
     // ==================================================
@@ -130,6 +164,8 @@ function FormDataDiri() {
     // ==================================================
 
     useEffect(() => {
+        let isMounted = true;
+
         if (!regencyCode) {
             setDistricts([]);
             return;
@@ -139,20 +175,32 @@ function FormDataDiri() {
             setLoadingDistrict(true);
 
             try {
+                // Mengambil kecamatan berdasarkan kode kabupaten/kota.
                 const data = await fetchWilayah(
-                    `${WILAYAH_URL}/districts/${regencyCode}.json`
+                    `${API_URL}/wilayah/districts/${regencyCode}`
                 );
 
-                setDistricts(data);
+                if (isMounted) {
+                    setDistricts(data);
+                }
             } catch (error) {
                 console.error("Gagal mengambil kecamatan:", error);
-                setDistricts([]);
+
+                if (isMounted) {
+                    setDistricts([]);
+                }
             } finally {
-                setLoadingDistrict(false);
+                if (isMounted) {
+                    setLoadingDistrict(false);
+                }
             }
         };
 
         getDistricts();
+
+        return () => {
+            isMounted = false;
+        };
     }, [regencyCode]);
 
     // ==================================================
@@ -160,6 +208,8 @@ function FormDataDiri() {
     // ==================================================
 
     useEffect(() => {
+        let isMounted = true;
+
         if (!districtCode) {
             setVillages([]);
             return;
@@ -169,20 +219,35 @@ function FormDataDiri() {
             setLoadingVillage(true);
 
             try {
+                // Mengambil kelurahan/desa berdasarkan kode kecamatan.
                 const data = await fetchWilayah(
-                    `${WILAYAH_URL}/villages/${districtCode}.json`
+                    `${API_URL}/wilayah/villages/${districtCode}`
                 );
 
-                setVillages(data);
+                if (isMounted) {
+                    setVillages(data);
+                }
             } catch (error) {
-                console.error("Gagal mengambil kelurahan/desa:", error);
-                setVillages([]);
+                console.error(
+                    "Gagal mengambil kelurahan/desa:",
+                    error
+                );
+
+                if (isMounted) {
+                    setVillages([]);
+                }
             } finally {
-                setLoadingVillage(false);
+                if (isMounted) {
+                    setLoadingVillage(false);
+                }
             }
         };
 
         getVillages();
+
+        return () => {
+            isMounted = false;
+        };
     }, [districtCode]);
 
     // ==================================================
@@ -194,14 +259,16 @@ function FormDataDiri() {
 
         setProvinceCode(code);
 
-        // Reset pilihan wilayah di bawahnya.
+        // Mengosongkan pilihan wilayah di bawah provinsi.
         setRegencyCode("");
         setDistrictCode("");
+        setVillageName("");
 
+        setRegencies([]);
         setDistricts([]);
         setVillages([]);
 
-        // Hapus pesan validasi.
+        // Menghapus pesan validasi wilayah.
         setErrors((prev) => ({
             ...prev,
             provinsi: "",
@@ -220,8 +287,10 @@ function FormDataDiri() {
 
         setRegencyCode(code);
 
-        // Reset kecamatan dan kelurahan sebelumnya.
+        // Mengosongkan pilihan kecamatan dan kelurahan sebelumnya.
         setDistrictCode("");
+        setVillageName("");
+
         setDistricts([]);
         setVillages([]);
 
@@ -242,7 +311,8 @@ function FormDataDiri() {
 
         setDistrictCode(code);
 
-        // Reset kelurahan sebelumnya.
+        // Mengosongkan pilihan kelurahan sebelumnya.
+        setVillageName("");
         setVillages([]);
 
         setErrors((prev) => ({
@@ -253,7 +323,20 @@ function FormDataDiri() {
     };
 
     // ==================================================
-    // 12. MENGATUR PERUBAHAN INPUT
+    // 12. MENGATUR PERUBAHAN KELURAHAN/DESA
+    // ==================================================
+
+    const handleVillageChange = (e) => {
+        setVillageName(e.target.value);
+
+        setErrors((prev) => ({
+            ...prev,
+            kelurahan: ""
+        }));
+    };
+
+    // ==================================================
+    // 13. MENGATUR PERUBAHAN INPUT
     // ==================================================
 
     const handleChange = (e) => {
@@ -268,7 +351,7 @@ function FormDataDiri() {
     };
 
     // ==================================================
-    // 13. VALIDASI FORM DATA DIRI
+    // 14. VALIDASI FORM DATA DIRI
     // ==================================================
 
     const validateForm = (form) => {
@@ -276,6 +359,25 @@ function FormDataDiri() {
 
         const formData = new FormData(form);
         const data = Object.fromEntries(formData.entries());
+
+        // Mengubah kode wilayah menjadi nama wilayah.
+        // Nama wilayah yang dikirim akan disimpan ke database.
+        data.provinsi =
+            provinces.find(
+                (item) => item.code === provinceCode
+            )?.name || "";
+
+        data.kota =
+            regencies.find(
+                (item) => item.code === regencyCode
+            )?.name || "";
+
+        data.kecamatan =
+            districts.find(
+                (item) => item.code === districtCode
+            )?.name || "";
+
+        data.kelurahan = villageName;
 
         // Daftar kolom yang wajib diisi.
         const requiredFields = {
@@ -296,14 +398,14 @@ function FormDataDiri() {
             pekerjaan: "Pekerjaan"
         };
 
-        // Memeriksa kolom wajib.
+        // Memeriksa setiap kolom wajib.
         Object.entries(requiredFields).forEach(([field, label]) => {
             if (!String(data[field] || "").trim()) {
                 newErrors[field] = `${label} wajib diisi`;
             }
         });
 
-        // Memeriksa format email apabila diisi.
+        // Memeriksa format email apabila email diisi.
         if (
             data.email &&
             !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)
@@ -311,12 +413,12 @@ function FormDataDiri() {
             newErrors.email = "Format email tidak valid";
         }
 
-        // Memeriksa panjang password.
+        // Memeriksa panjang password minimal 8 karakter.
         if (data.password && data.password.length < 8) {
             newErrors.password = "Password minimal 8 karakter";
         }
 
-        // Memeriksa kesesuaian password.
+        // Memeriksa kesesuaian password dan konfirmasi password.
         if (
             data.konfirmasi_password &&
             data.password !== data.konfirmasi_password
@@ -325,7 +427,7 @@ function FormDataDiri() {
                 "Password dan konfirmasi password tidak cocok";
         }
 
-        // Memeriksa jumlah tanggungan.
+        // Memeriksa jumlah tanggungan tidak boleh negatif.
         if (
             data.jumlah_tanggungan &&
             Number(data.jumlah_tanggungan) < 0
@@ -338,7 +440,7 @@ function FormDataDiri() {
     };
 
     // ==================================================
-    // 14. PROSES SIMPAN DATA PENERIMA
+    // 15. PROSES SIMPAN DATA PENERIMA
     // ==================================================
 
     const handleSubmit = async (e) => {
@@ -346,12 +448,12 @@ function FormDataDiri() {
 
         const form = e.currentTarget;
 
-        // Jalankan validasi sebelum mengirim data.
+        // Menjalankan validasi sebelum data dikirim.
         const { newErrors, data } = validateForm(form);
 
         setErrors(newErrors);
 
-        // Jika ada kesalahan, hentikan proses.
+        // Menghentikan proses apabila masih ada kesalahan.
         if (Object.keys(newErrors).length > 0) {
             const firstError = form.querySelector(
                 `[name="${Object.keys(newErrors)[0]}"]`
@@ -370,7 +472,7 @@ function FormDataDiri() {
         setIsSubmitting(true);
 
         try {
-            // Kirim data penerima ke backend ZAKATARA.
+            // Mengirim data penerima ke backend ZAKATARA.
             const response = await fetch(`${API_URL}/penerima`, {
                 method: "POST",
                 headers: {
@@ -386,10 +488,10 @@ function FormDataDiri() {
                 return;
             }
 
-            // Tampilkan pesan jika data berhasil disimpan.
+            // Menampilkan pesan apabila data berhasil disimpan.
             alert(result.message || "Data berhasil disimpan.");
 
-            // Arahkan pengguna ke halaman kuesioner.
+            // Mengarahkan pengguna ke halaman kuesioner.
             navigate("/kuisioner", {
                 state: {
                     nik: data.nik
@@ -407,9 +509,10 @@ function FormDataDiri() {
     };
 
     // ==================================================
-    // 15. KOMPONEN PESAN VALIDASI
+    // 16. KOMPONEN PESAN VALIDASI
     // ==================================================
 
+    // Menampilkan pesan kesalahan di bawah kolom.
     const renderError = (field) => {
         return errors[field] ? (
             <small className="form-error">
@@ -423,7 +526,7 @@ function FormDataDiri() {
         errors[field] ? "input-error" : "";
 
     // ==================================================
-    // 16. TAMPILAN FORM DATA DIRI
+    // 17. TAMPILAN FORM DATA DIRI
     // ==================================================
 
     return (
@@ -771,10 +874,10 @@ function FormDataDiri() {
                                     <select
                                         id="kelurahan"
                                         name="kelurahan"
-                                        defaultValue=""
+                                        value={villageName}
+                                        onChange={handleVillageChange}
                                         className={errorClass("kelurahan")}
                                         disabled={!districtCode || loadingVillage}
-                                        onChange={handleChange}
                                         required
                                     >
                                         <option value="">
@@ -931,7 +1034,7 @@ function FormDataDiri() {
 }
 
 // ==================================================
-// 17. EXPORT KOMPONEN
+// 18. EXPORT KOMPONEN
 // ==================================================
 
 export default FormDataDiri;
