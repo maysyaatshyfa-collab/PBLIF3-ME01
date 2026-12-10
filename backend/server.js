@@ -5545,23 +5545,71 @@ app.get("/api/admin/rekap-dana", async (req, res) => {
 
 
 /* ==================================================
+   CACHE DATA WILAYAH INDONESIA
+   Menyimpan data wilayah agar tidak mengambil ulang
+   dari Wilayah.id setiap kali pengguna memilih lokasi.
+================================================== */
+
+const wilayahCache = new Map();
+const wilayahRequests = new Map();
+
+// Mengambil data wilayah dengan cache selama 24 jam.
+async function getWilayahData(url) {
+    const sekarang = Date.now();
+    const cacheData = wilayahCache.get(url);
+
+    // Menggunakan cache jika data masih berlaku.
+    if (cacheData && sekarang < cacheData.expiry) {
+        return cacheData.data;
+    }
+
+    // Menggunakan permintaan yang sedang berjalan jika URL sama.
+    if (wilayahRequests.has(url)) {
+        return wilayahRequests.get(url);
+    }
+
+    // Mengambil data dari Wilayah.id jika belum tersedia di cache.
+    const request = (async () => {
+        const response = await fetch(url);
+
+        if (!response.ok) {
+            throw new Error(`Gagal mengambil data wilayah: ${response.status}`);
+        }
+
+        const data = await response.json();
+
+        // Menyimpan hasil selama 24 jam.
+        wilayahCache.set(url, {
+            data,
+            expiry: Date.now() + 24 * 60 * 60 * 1000
+        });
+
+        return data;
+    })();
+
+    wilayahRequests.set(url, request);
+
+    try {
+        return await request;
+    } finally {
+        wilayahRequests.delete(url);
+    }
+}
+
+/* ==================================================
    API WILAYAH INDONESIA
    Mengambil data wilayah melalui backend agar tidak
    terkena pembatasan CORS dari browser.
 ================================================== */
 
 // Mengambil daftar provinsi
+
 app.get("/api/wilayah/provinces", async (req, res) => {
     try {
-        const response = await fetch(
+        const result = await getWilayahData(
             "https://wilayah.id/api/provinces.json"
         );
 
-        if (!response.ok) {
-            throw new Error("Gagal mengambil data provinsi");
-        }
-
-        const result = await response.json();
         res.json(result);
     } catch (error) {
         console.error("Gagal mengambil provinsi:", error);
