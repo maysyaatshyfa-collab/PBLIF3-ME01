@@ -160,14 +160,26 @@ const db = mysql.createPool({
     connectionLimit: 10,
 });
 
-db.getConnection()
-    .then((connection) => {
+async function startServer() {
+    try {
+        await db.query("SELECT 1");
+
         console.log("Database TiDB berhasil terhubung!");
-        connection.release();
-    })
-    .catch((error) => {
-        console.error("Koneksi database gagal:", error.message);
-    });
+
+        app.listen(PORT, "0.0.0.0", () => {
+            console.log(
+                `Backend ZAKATARA berjalan di port ${PORT}`
+            );
+        });
+    } catch (error) {
+        console.error(
+            "Gagal menghubungkan database:",
+            error.message
+        );
+    }
+}
+
+startServer();
     
 // ======================================
 // KONFIGURASI UPLOAD DOKUMEN
@@ -5772,12 +5784,4 @@ app.use("/api", (req, res) => {
     });
 });
 
-// ==================================================
-// JALANKAN SERVER
-// ==================================================
 
-app.listen(PORT, () => {
-    console.log(
-        `Backend ZAKATARA berjalan di http://localhost:${PORT}`
-    );
-});
