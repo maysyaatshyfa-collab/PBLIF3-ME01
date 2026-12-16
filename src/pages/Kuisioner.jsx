@@ -18,18 +18,24 @@ async function readResponse(response, actionName) {
     try {
         result = responseText ? JSON.parse(responseText) : {};
     } catch {
-        throw new Error(`Respons server saat ${actionName} bukan JSON.`);
+        throw new Error(
+            `Respons server saat ${actionName} bukan JSON.`
+        );
     }
 
     if (!response.ok) {
-        throw new Error(result.message || `Gagal ${actionName}.`);
+        throw new Error(
+            result.message || `Gagal ${actionName}.`
+        );
     }
 
     return result;
 }
 
 function normalisasiTipe(tipe) {
-    const tipeJawaban = String(tipe || "").trim().toLowerCase();
+    const tipeJawaban = String(tipe || "")
+        .trim()
+        .toLowerCase();
 
     const tipeMap = {
         pilihan: "radio",
@@ -115,7 +121,9 @@ function Kuisioner() {
 
         const fetchScreening = async () => {
             try {
-                const response = await fetch(`${API_URL}/screening`);
+                const response = await fetch(
+                    `${API_URL}/screening`
+                );
 
                 const result = await readResponse(
                     response,
@@ -130,7 +138,10 @@ function Kuisioner() {
                     setScreening(dataScreening[0] || null);
                 }
             } catch (error) {
-                console.error("Gagal mengambil screening:", error);
+                console.error(
+                    "Gagal mengambil screening:",
+                    error
+                );
 
                 if (isMounted) {
                     setErrorMessage(
@@ -157,10 +168,7 @@ function Kuisioner() {
     // ==================================================
 
     const handleScreeningChange = (kode) => {
-        // Hanya satu pilihan yang disimpan.
-        // Memilih kondisi baru akan menggantikan pilihan sebelumnya.
         setSelectedCodes([kode]);
-
         setErrorMessage("");
     };
 
@@ -178,7 +186,6 @@ function Kuisioner() {
             return;
         }
 
-        // Wajib memilih tepat satu kondisi.
         if (selectedCodes.length !== 1) {
             setErrorMessage(
                 "Silakan pilih satu kondisi screening terlebih dahulu."
@@ -197,7 +204,6 @@ function Kuisioner() {
         setErrorMessage("");
 
         try {
-            // Pastikan kode yang dipilih tersedia di database.
             const selectedOption = screening.opsi_kondisi.find(
                 (option) => option.kode === selectedCodes[0]
             );
@@ -208,7 +214,7 @@ function Kuisioner() {
                 );
             }
 
-            // Simpan jawaban screening.
+            // SIMPAN JAWABAN SCREENING
             const responseScreening = await fetch(
                 `${API_URL}/jawaban-screening`,
                 {
@@ -229,10 +235,7 @@ function Kuisioner() {
                 "menyimpan jawaban screening"
             );
 
-            // ==================================================
             // JIKA MEMILIH TIDAK ADA KONDISI
-            // ==================================================
-
             if (selectedCodes[0] === "S1-I") {
                 setQuestions([]);
                 setCurrentPage(1);
@@ -240,10 +243,7 @@ function Kuisioner() {
                 return;
             }
 
-            // ==================================================
-            // MENGAMBIL PERTANYAAN SESUAI SATU ASNAF
-            // ==================================================
-
+            // AMBIL PERTANYAAN SESUAI ASNAF
             const idKriteria = Number(
                 selectedOption.id_kriteria
             );
@@ -304,7 +304,10 @@ function Kuisioner() {
                 behavior: "smooth",
             });
         } catch (error) {
-            console.error("Gagal memproses screening:", error);
+            console.error(
+                "Gagal memproses screening:",
+                error
+            );
 
             setErrorMessage(
                 error.message ||
@@ -353,7 +356,7 @@ function Kuisioner() {
     };
 
     // ==================================================
-    // JAWABAN CHECKBOX PERTANYAAN LANJUTAN
+    // JAWABAN CHECKBOX
     // ==================================================
 
     const handleCheckboxAnswer = (
@@ -365,7 +368,9 @@ function Kuisioner() {
 
         const updatedValue = checked
             ? [...previousValue, option]
-            : previousValue.filter((item) => item !== option);
+            : previousValue.filter(
+                (item) => item !== option
+            );
 
         handleAnswer(questionId, updatedValue);
     };
@@ -498,7 +503,7 @@ function Kuisioner() {
     };
 
     // ==================================================
-    // MENGIRIM JAWABAN KUESIONER
+    // MENGIRIM JAWABAN DAN MENJALANKAN EVALUASI
     // ==================================================
 
     const handleSubmit = async () => {
@@ -524,10 +529,7 @@ function Kuisioner() {
                 nilai_jawaban: answers[question.id],
             }));
 
-        if (
-            jawabanKuesioner.length === 0 &&
-            Object.keys(evidence).length === 0
-        ) {
+        if (jawabanKuesioner.length === 0) {
             setErrorMessage(
                 "Belum ada jawaban yang dapat disimpan."
             );
@@ -538,6 +540,7 @@ function Kuisioner() {
         setIsSubmitting(true);
 
         try {
+            // 1. SIMPAN JAWABAN KUESIONER
             const response = await fetch(
                 `${API_URL}/jawaban-kuesioner`,
                 {
@@ -566,7 +569,7 @@ function Kuisioner() {
                 );
             }
 
-            // Upload bukti pendukung.
+            // 2. UPLOAD BUKTI PENDUKUNG
             for (const question of questions) {
                 const file = evidence[question.id];
 
@@ -575,7 +578,10 @@ function Kuisioner() {
                 const formData = new FormData();
 
                 formData.append("file", file);
-                formData.append("nik_penerima", nikPenerima);
+                formData.append(
+                    "nik_penerima",
+                    nikPenerima
+                );
                 formData.append(
                     "id_pertanyaan",
                     String(question.id)
@@ -599,18 +605,41 @@ function Kuisioner() {
                 );
             }
 
+            // 3. JALANKAN EVALUASI SISTEM PAKAR
+            const evaluasiResponse = await fetch(
+                `${API_URL}/evaluasi-pakar/${encodeURIComponent(nikPenerima)}`,
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                    },
+                }
+            );
+
+            const evaluasiData = await readResponse(
+                evaluasiResponse,
+                "menjalankan evaluasi sistem pakar"
+            );
+
+            console.log(
+                "HASIL EVALUASI SISTEM PAKAR:",
+                evaluasiData
+            );
+
+            // 4. ARAHKAN KE HALAMAN PENGAJUAN
             navigate(
                 `/pengajuan/${encodeURIComponent(tokenPengajuan)}`
             );
+
         } catch (error) {
             console.error(
-                "Gagal menyimpan kuesioner:",
+                "Gagal menyimpan dan mengevaluasi pengajuan:",
                 error
             );
 
             setErrorMessage(
                 error.message ||
-                "Terjadi kesalahan saat menyimpan kuesioner."
+                "Terjadi kesalahan saat memproses pengajuan."
             );
         } finally {
             setIsSubmitting(false);
@@ -662,6 +691,7 @@ function Kuisioner() {
                                             )
                                         }
                                     />
+
                                     <span>{option}</span>
                                 </label>
                             ))
@@ -686,10 +716,15 @@ function Kuisioner() {
                                 )
                             }
                         >
-                            <option value="">Pilih jawaban</option>
+                            <option value="">
+                                Pilih jawaban
+                            </option>
 
                             {question.options.map((option) => (
-                                <option key={option} value={option}>
+                                <option
+                                    key={option}
+                                    value={option}
+                                >
                                     {option}
                                 </option>
                             ))}
@@ -720,6 +755,7 @@ function Kuisioner() {
                                             )
                                         }
                                     />
+
                                     <span>{option}</span>
                                 </label>
                             ))
@@ -827,7 +863,8 @@ function Kuisioner() {
 
                         {evidence[question.id] && (
                             <small>
-                                File dipilih: {evidence[question.id].name}
+                                File dipilih:{" "}
+                                {evidence[question.id].name}
                             </small>
                         )}
                     </div>
@@ -842,7 +879,9 @@ function Kuisioner() {
                         </p>
 
                         {question.uploadWajib && (
-                            <small>Bukti wajib diunggah.</small>
+                            <small>
+                                Bukti wajib diunggah.
+                            </small>
                         )}
 
                         <input
@@ -858,7 +897,8 @@ function Kuisioner() {
 
                         {evidence[question.id] && (
                             <small>
-                                File dipilih: {evidence[question.id].name}
+                                File dipilih:{" "}
+                                {evidence[question.id].name}
                             </small>
                         )}
                     </div>
@@ -914,9 +954,13 @@ function Kuisioner() {
                             aria-modal="true"
                             aria-labelledby="popup-title"
                         >
-                            <div className="popup-alert-icon">!</div>
+                            <div className="popup-alert-icon">
+                                !
+                            </div>
 
-                            <h3 id="popup-title">Perhatian!</h3>
+                            <h3 id="popup-title">
+                                Perhatian!
+                            </h3>
 
                             <p>{errorMessage}</p>
 
@@ -930,9 +974,7 @@ function Kuisioner() {
                     </div>
                 )}
 
-                {/* ==========================================
-                    TAHAP 1: SCREENING
-                ========================================== */}
+                {/* TAHAP 1: SCREENING */}
 
                 {step === "screening" && (
                     <section className="question-container">
@@ -945,6 +987,7 @@ function Kuisioner() {
 
                                     <h3>
                                         {screening.pertanyaan}
+
                                         <span
                                             style={{
                                                 color: "red",
@@ -964,7 +1007,6 @@ function Kuisioner() {
                                         </span>
                                     </p>
 
-                                    {/* RADIO BUTTON SCREENING */}
                                     <div className="screening-options">
                                         {screening.opsi_kondisi.map(
                                             (option) => (
@@ -1026,14 +1068,14 @@ function Kuisioner() {
                     </section>
                 )}
 
-                {/* ==========================================
-                    TAHAP KHUSUS: TIDAK ADA KONDISI
-                ========================================== */}
+                {/* TAHAP KHUSUS: TIDAK ADA KONDISI */}
 
                 {step === "none" && (
                     <section className="question-container">
                         <div className="question-card">
-                            <h3>Tidak Ada Kondisi yang Dipilih</h3>
+                            <h3>
+                                Tidak Ada Kondisi yang Dipilih
+                            </h3>
 
                             <p>
                                 Anda memilih "Tidak ada kondisi di atas".
@@ -1059,9 +1101,7 @@ function Kuisioner() {
                     </section>
                 )}
 
-                {/* ==========================================
-                    TAHAP 2: PERTANYAAN LANJUTAN
-                ========================================== */}
+                {/* TAHAP 2: PERTANYAAN LANJUTAN */}
 
                 {step === "questions" && (
                     <>
@@ -1164,7 +1204,7 @@ function Kuisioner() {
                                             disabled={isSubmitting}
                                         >
                                             {isSubmitting
-                                                ? "Menyimpan..."
+                                                ? "Memproses Pengajuan..."
                                                 : "Selesai"}
                                         </button>
                                     )}
