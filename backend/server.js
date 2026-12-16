@@ -2666,10 +2666,11 @@ app.get("/api/admin", async (req, res) => {
 
 
 
-// ==================================================
-// SIMPAN JAWABAN SCREENING
-// Calon penerima hanya boleh memilih SATU kondisi.
-// ==================================================
+
+/* ==================================================
+   SIMPAN JAWABAN SCREENING
+   Calon penerima hanya boleh memilih SATU kondisi.
+================================================== */
 
 app.post("/api/jawaban-screening", async (req, res) => {
     let connection;
@@ -2735,10 +2736,11 @@ app.post("/api/jawaban-screening", async (req, res) => {
 
         // ==================================================
         // 5. PASTIKAN PENERIMA TERDAFTAR
+        // Tidak menggunakan kolom jenis_data.
         // ==================================================
 
         const [penerima] = await connection.execute(
-            `SELECT nik, jenis_data
+            `SELECT nik
              FROM penerima
              WHERE nik = ?
              LIMIT 1`,
@@ -2819,8 +2821,7 @@ app.post("/api/jawaban-screening", async (req, res) => {
         await connection.beginTransaction();
         transactionStarted = true;
 
-        // Hapus jawaban screening sebelumnya
-        // hanya untuk NIK dan ID screening yang sama.
+        // Hapus jawaban lama untuk NIK dan screening yang sama.
         await connection.execute(
             `DELETE FROM jawaban_screening
              WHERE nik_penerima = ?
@@ -2851,7 +2852,6 @@ app.post("/api/jawaban-screening", async (req, res) => {
         return res.status(201).json({
             message: "Jawaban screening berhasil disimpan.",
             jumlah_jawaban: 1,
-            jenis_data: penerima[0].jenis_data,
             data: {
                 nik_penerima: nik,
                 id_screening: idScreening,
@@ -2871,7 +2871,7 @@ app.post("/api/jawaban-screening", async (req, res) => {
 
         console.error(
             "Gagal menyimpan jawaban screening:",
-            error.message
+            error
         );
 
         return res.status(500).json({
