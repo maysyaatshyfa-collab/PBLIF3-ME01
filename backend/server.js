@@ -327,6 +327,7 @@ app.get("/api/db-test", async (req, res) => {
 
 
 
+
 /* ==================================================
    REGISTRASI CALON PENERIMA ZAKAT
    Fungsi:
@@ -335,7 +336,6 @@ app.get("/api/db-test", async (req, res) => {
    3. Menghitung usia calon penerima.
    4. Mengenkripsi password menggunakan bcrypt.
    5. Menyimpan data ke tabel penerima.
-   6. Menandai pendaftaran baru sebagai data Asli.
 ================================================== */
 
 app.post("/api/penerima", async (req, res) => {
@@ -392,7 +392,6 @@ app.post("/api/penerima", async (req, res) => {
 
         // ==================================================
         // 3. NORMALISASI DATA
-        // Membersihkan spasi dan menyeragamkan email.
         // ==================================================
 
         const nikValue = String(nik).trim();
@@ -412,7 +411,6 @@ app.post("/api/penerima", async (req, res) => {
 
         // ==================================================
         // 4. VALIDASI NIK
-        // NIK harus terdiri dari tepat 16 angka.
         // ==================================================
 
         if (!/^\d{16}$/.test(nikValue)) {
@@ -454,7 +452,6 @@ app.post("/api/penerima", async (req, res) => {
 
         // ==================================================
         // 7. VALIDASI PASSWORD
-        // Password minimal 8 karakter.
         // ==================================================
 
         if (
@@ -474,7 +471,6 @@ app.post("/api/penerima", async (req, res) => {
 
         // ==================================================
         // 8. VALIDASI FORMAT EMAIL
-        // Email bersifat opsional.
         // ==================================================
 
         if (
@@ -487,9 +483,7 @@ app.post("/api/penerima", async (req, res) => {
         }
 
         // ==================================================
-        // 8A. CEK EMAIL GANDA
-        // Email tidak boleh digunakan oleh akun penerima
-        // maupun pemberi yang sudah terdaftar.
+        // 9. CEK EMAIL GANDA
         // ==================================================
 
         if (emailValue) {
@@ -514,7 +508,7 @@ app.post("/api/penerima", async (req, res) => {
         }
 
         // ==================================================
-        // 9. VALIDASI TANGGAL LAHIR DAN PERHITUNGAN USIA
+        // 10. VALIDASI TANGGAL LAHIR DAN PERHITUNGAN USIA
         // ==================================================
 
         const tanggalLahir = new Date(
@@ -548,7 +542,7 @@ app.post("/api/penerima", async (req, res) => {
         }
 
         // ==================================================
-        // 10. VALIDASI JUMLAH TANGGUNGAN
+        // 11. VALIDASI JUMLAH TANGGUNGAN
         // ==================================================
 
         const tanggungan = Number(jumlah_tanggungan);
@@ -563,41 +557,40 @@ app.post("/api/penerima", async (req, res) => {
         }
 
         // ==================================================
-        // 11. HASH PASSWORD
-        // Password diubah menjadi hash sebelum masuk database.
+        // 12. HASH PASSWORD
         // ==================================================
 
         const passwordHash = await bcrypt.hash(password, 10);
 
         // ==================================================
-        // 12. QUERY INSERT DATA PENERIMA
-        // Data pendaftaran baru diberi jenis_data Asli.
+        // 13. QUERY INSERT DATA PENERIMA
         // ==================================================
 
         const sql = `
-    INSERT INTO penerima (
-        nik,
-        nama_lengkap,
-        tempat_lahir,
-        tanggal_lahir,
-        usia,
-        jenis_kelamin,
-        email,
-        no_hp,
-        password_hash,
-        kecamatan,
-        kelurahan,
-        alamat_lengkap,
-        status_pernikahan,
-        jumlah_tanggungan,
-        pekerjaan
-    )
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-`;
+            INSERT INTO penerima (
+                nik,
+                nama_lengkap,
+                tempat_lahir,
+                tanggal_lahir,
+                usia,
+                jenis_kelamin,
+                email,
+                no_hp,
+                password_hash,
+                provinsi,
+                kota,
+                kecamatan,
+                kelurahan,
+                alamat_lengkap,
+                status_pernikahan,
+                jumlah_tanggungan,
+                pekerjaan
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `;
 
         // ==================================================
-        // 13. MENYIAPKAN DATA UNTUK DATABASE
-        // Urutan values harus sesuai dengan tanda ? pada SQL.
+        // 14. MENYIAPKAN DATA UNTUK DATABASE
         // ==================================================
 
         const values = [
@@ -617,17 +610,17 @@ app.post("/api/penerima", async (req, res) => {
             alamatValue,
             status_pernikahan || null,
             tanggungan,
-           pekerjaan || null,
+            pekerjaan || null,
         ];
 
         // ==================================================
-        // 14. MENJALANKAN QUERY DATABASE
+        // 15. MENJALANKAN QUERY DATABASE
         // ==================================================
 
         await db.execute(sql, values);
 
         // ==================================================
-        // 15. MENGIRIM RESPONS BERHASIL KE FRONTEND
+        // 16. MENGIRIM RESPONS BERHASIL
         // ==================================================
 
         return res.status(201).json({
@@ -637,15 +630,14 @@ app.post("/api/penerima", async (req, res) => {
     } catch (error) {
 
         // ==================================================
-        // 16. MENANGANI ERROR
+        // 17. MENANGANI ERROR
         // ==================================================
 
         console.error(
             "Gagal menyimpan data penerima:",
-            error.message
+            error
         );
 
-        // Menangani data yang sudah terdaftar.
         if (error.code === "ER_DUP_ENTRY") {
             return res.status(409).json({
                 message: "NIK, email, atau nomor HP sudah terdaftar.",
@@ -657,7 +649,6 @@ app.post("/api/penerima", async (req, res) => {
         });
     }
 });
-
 
 /* ==================================================
    REGISTRASI AKUN MUZAKKI
