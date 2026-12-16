@@ -1549,8 +1549,9 @@ app.get("/api/pengajuan/:nik", async (req, res) => {
 });
 
 
+
 // ==================================================
-// CEK STATUS PENGAJUAN MENGGUNAKAN TOKEN
+// CEK STATUS PENGAJUAN DAN HASIL EVALUASI SISTEM PAKAR
 // ==================================================
 
 app.get("/api/cek-status/:token", async (req, res) => {
@@ -1565,8 +1566,10 @@ app.get("/api/cek-status/:token", async (req, res) => {
             });
         }
 
+        // 1. Ambil data pengajuan penerima
         const [rows] = await db.execute(
             `SELECT
+                nik,
                 nama_lengkap,
                 nomor_pengajuan,
                 DATE_FORMAT(
@@ -1592,10 +1595,55 @@ app.get("/api/cek-status/:token", async (req, res) => {
             });
         }
 
+        const penerima = rows[0];
+
+        // 2. Ambil evaluasi sistem pakar terbaru
+        const [evaluasiRows] = await db.execute(
+            `SELECT
+                id_evaluasi,
+                DATE_FORMAT(
+                    tanggal_evaluasi,
+                    '%Y-%m-%d %H:%i:%s'
+                ) AS tanggal_evaluasi,
+                status_evaluasi,
+                catatan
+             FROM evaluasi_pakar
+             WHERE nik_penerima = ?
+             ORDER BY id_evaluasi DESC
+             LIMIT 1`,
+            [penerima.nik]
+        );
+
+        let evaluasiPakar = null;
+        let detailHasilPakar = [];
+
+        if (evaluasiRows.length > 0) {
+            evaluasiPakar = evaluasiRows[0];
+
+            // 3. Ambil detail hasil evaluasi
+            const [detailRows] = await db.execute(
+                `SELECT
+                    id_hasil,
+                    id_asnaf,
+                    id_aturan,
+                    skor,
+                    alasan
+                 FROM detail_hasil_pakar
+                 WHERE id_evaluasi = ?
+                 ORDER BY id_hasil ASC`,
+                [evaluasiPakar.id_evaluasi]
+            );
+
+            detailHasilPakar = detailRows;
+        }
+
         return res.status(200).json({
             message: "Status pengajuan berhasil ditemukan.",
-            pengajuan: rows[0],
+            pengajuan: penerima,
+            evaluasi_pakar: evaluasiPakar,
+            detail_hasil_pakar: detailHasilPakar,
         });
+
     } catch (error) {
         console.error(
             "Gagal mengecek status pengajuan:",
@@ -1608,7 +1656,6 @@ app.get("/api/cek-status/:token", async (req, res) => {
         });
     }
 });
-
 
 // ================================================
 // DAFTAR PENGAJUAN ADMIN
