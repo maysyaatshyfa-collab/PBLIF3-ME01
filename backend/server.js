@@ -2678,8 +2678,10 @@ app.get("/api/admin", async (req, res) => {
  });
 
 
+
 // ==================================================
 // SIMPAN JAWABAN SCREENING
+// Calon penerima hanya boleh memilih SATU kondisi.
 // ==================================================
 
 app.post("/api/jawaban-screening", async (req, res) => {
@@ -2696,14 +2698,20 @@ app.post("/api/jawaban-screening", async (req, res) => {
         const nik = String(nik_penerima || "").trim();
         const idScreening = Number(id_screening);
 
-        // 1. Validasi NIK
+        // ==================================================
+        // 1. VALIDASI NIK
+        // ==================================================
+
         if (!/^\d{16}$/.test(nik)) {
             return res.status(400).json({
                 message: "NIK penerima harus terdiri dari 16 digit.",
             });
         }
 
-        // 2. Validasi ID screening
+        // ==================================================
+        // 2. VALIDASI ID SCREENING
+        // ==================================================
+
         if (
             !Number.isInteger(idScreening) ||
             idScreening <= 0
@@ -2713,49 +2721,35 @@ app.post("/api/jawaban-screening", async (req, res) => {
             });
         }
 
-        // 3. Validasi pilihan kondisi
+        // ==================================================
+        // 3. VALIDASI PILIHAN SCREENING
+        // Hanya boleh memilih satu kondisi.
+        // ==================================================
+
         if (
             !Array.isArray(kode_kondisi) ||
-            kode_kondisi.length === 0 ||
-            kode_kondisi.some(
-                (kode) =>
-                    typeof kode !== "string" ||
-                    !kode.trim()
-            )
-        ) {
-            return res.status(400).json({
-                message: "Pilihan kondisi screening wajib diisi.",
-            });
-        }
-
-        // Bersihkan spasi sebelum memeriksa duplikasi
-        const kodeKondisi = kode_kondisi.map(
-            (kode) => kode.trim()
-        );
-
-        if (new Set(kodeKondisi).size !== kodeKondisi.length) {
-            return res.status(400).json({
-                message: "Pilihan kondisi tidak boleh duplikat.",
-            });
-        }
-
-        // 4. S1-I berarti tidak ada kondisi di atas.
-        // Pilihan ini tidak boleh digabung dengan kondisi lain.
-        if (
-            kodeKondisi.includes("S1-I") &&
-            kodeKondisi.length > 1
+            kode_kondisi.length !== 1 ||
+            typeof kode_kondisi[0] !== "string" ||
+            !kode_kondisi[0].trim()
         ) {
             return res.status(400).json({
                 message:
-                    "Pilihan 'Tidak ada kondisi di atas' tidak boleh digabung dengan pilihan lain.",
+                    "Calon penerima hanya boleh memilih satu kondisi screening.",
             });
         }
 
+        const kodeKondisi = kode_kondisi[0].trim();
+
+        // ==================================================
+        // 4. KONEKSI DATABASE
+        // ==================================================
+
         connection = await db.getConnection();
 
-        // 5. Pastikan penerima terdaftar
-        // Sekaligus mengambil jenis_data untuk membedakan
-        // akun Testing dan Asli.
+        // ==================================================
+        // 5. PASTIKAN PENERIMA TERDAFTAR
+        // ==================================================
+
         const [penerima] = await connection.execute(
             `SELECT nik, jenis_data
              FROM penerima
@@ -2770,7 +2764,10 @@ app.post("/api/jawaban-screening", async (req, res) => {
             });
         }
 
-        // 6. Ambil data screening
+        // ==================================================
+        // 6. AMBIL DATA SCREENING
+        // ==================================================
+
         const [screeningRows] = await connection.execute(
             `SELECT
                 id_screening,
@@ -2788,7 +2785,10 @@ app.post("/api/jawaban-screening", async (req, res) => {
             });
         }
 
-        // 7. Parse opsi kondisi
+        // ==================================================
+        // 7. PARSE PILIHAN KONDISI
+        // ==================================================
+
         let opsiKondisi = screeningRows[0].opsi_kondisi;
 
         if (typeof opsiKondisi === "string") {
@@ -2804,31 +2804,36 @@ app.post("/api/jawaban-screening", async (req, res) => {
 
         if (!Array.isArray(opsiKondisi)) {
             return res.status(500).json({
-                message: "Data pilihan kondisi screening tidak valid.",
+                message:
+                    "Data pilihan kondisi screening tidak valid.",
             });
         }
 
-        // 8. Pastikan semua kode kondisi tersedia
-        const kodeTersedia = opsiKondisi.map(
-            (item) => String(item.kode || "").trim()
+        // ==================================================
+        // 8. VALIDASI KODE KONDISI
+        // ==================================================
+
+        const pilihanValid = opsiKondisi.some(
+            (item) =>
+                String(item.kode || "").trim() === kodeKondisi
         );
 
-        const kodeValid = kodeKondisi.every(
-            (kode) => kodeTersedia.includes(kode)
-        );
-
-        if (!kodeValid) {
+        if (!pilihanValid) {
             return res.status(400).json({
                 message:
-                    "Ada kode kondisi yang tidak tersedia pada screening.",
+                    "Pilihan kondisi tidak tersedia pada screening.",
             });
         }
 
-        // 9. Mulai transaksi database
+        // ==================================================
+        // 9. MULAI TRANSAKSI DATABASE
+        // ==================================================
+
         await connection.beginTransaction();
         transactionStarted = true;
 
-        // Hapus jawaban lama milik NIK dan screening yang sama
+        // Hapus jawaban screening sebelumnya
+        // hanya untuk NIK dan ID screening yang sama.
         await connection.execute(
             `DELETE FROM jawaban_screening
              WHERE nik_penerima = ?
@@ -2836,25 +2841,29 @@ app.post("/api/jawaban-screening", async (req, res) => {
             [nik, idScreening]
         );
 
-        // 10. Simpan jawaban terbaru
-        for (const kode of kodeKondisi) {
-            await connection.execute(
-                `INSERT INTO jawaban_screening (
-                    nik_penerima,
-                    id_screening,
-                    kode_kondisi
-                ) VALUES (?, ?, ?)`,
-                [nik, idScreening, kode]
-            );
-        }
+        // ==================================================
+        // 10. SIMPAN SATU JAWABAN SCREENING
+        // ==================================================
 
-        // 11. Simpan transaksi
+        await connection.execute(
+            `INSERT INTO jawaban_screening (
+                nik_penerima,
+                id_screening,
+                kode_kondisi
+            ) VALUES (?, ?, ?)`,
+            [nik, idScreening, kodeKondisi]
+        );
+
+        // ==================================================
+        // 11. COMMIT TRANSAKSI
+        // ==================================================
+
         await connection.commit();
         transactionStarted = false;
 
         return res.status(201).json({
             message: "Jawaban screening berhasil disimpan.",
-            jumlah_jawaban: kodeKondisi.length,
+            jumlah_jawaban: 1,
             jenis_data: penerima[0].jenis_data,
             data: {
                 nik_penerima: nik,
@@ -2864,6 +2873,11 @@ app.post("/api/jawaban-screening", async (req, res) => {
         });
 
     } catch (error) {
+
+        // ==================================================
+        // 12. ROLLBACK JIKA TERJADI ERROR
+        // ==================================================
+
         if (connection && transactionStarted) {
             await connection.rollback().catch(() => {});
         }
@@ -2878,12 +2892,12 @@ app.post("/api/jawaban-screening", async (req, res) => {
         });
 
     } finally {
+
         if (connection) {
             connection.release();
         }
     }
 });
-
 
 // ==================================================
 // AMBIL JAWABAN SCREENING BERDASARKAN NIK
