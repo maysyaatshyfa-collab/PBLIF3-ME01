@@ -2114,33 +2114,18 @@ app.post("/api/forgot-password", async (req, res) => {
 
         
 // Kirim email
+
 await transporter.sendMail({
     from: `"ZAKATARA" <${process.env.EMAIL_USER}>`,
     to: akun.email,
     subject: "Reset Kata Sandi ZAKATARA",
 
-    // Lampiran logo ZAKATARA
-    attachments: [
-        {
-            filename: "zakatara-logo.png",
-            path: path.join(
-                __dirname,
-                "../src/assets/zakatara-logo.png"
-            ),
-            cid: "logoZakatara",
-            contentDisposition: "inline",
-        },
-    ],
-
     html: `
         <div style="font-family: Arial, sans-serif; max-width: 550px; margin: auto; padding: 25px; border: 1px solid #eee; border-radius: 12px;">
 
-            <img
-                src="cid:logoZakatara"
-                alt="Logo ZAKATARA"
-                width="190"
-                style="width: 190px; height: auto; display: block; margin-bottom: 20px;"
-            />
+            <h2 style="color: #F7941D;">
+                ZAKATARA
+            </h2>
 
             <p>Halo, ${akun.nama_lengkap}.</p>
 
