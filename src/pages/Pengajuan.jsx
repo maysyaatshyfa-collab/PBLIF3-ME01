@@ -7,11 +7,15 @@ import Footer from "../components/Footer";
 function Pengajuan() {
     const { token } = useParams();
 
+    const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
+
     const [pengajuan, setPengajuan] = useState(null);
+    const [evaluasiPakar, setEvaluasiPakar] = useState(null);
+    const [detailHasilPakar, setDetailHasilPakar] = useState([]);
     const [loading, setLoading] = useState(true);
     const [errorMessage, setErrorMessage] = useState("");
 
-    // Mengambil informasi pengajuan berdasarkan token di URL.
+    // Mengambil informasi pengajuan dan hasil evaluasi.
     useEffect(() => {
         let aktif = true;
 
@@ -26,10 +30,13 @@ function Pengajuan() {
                 setLoading(true);
                 setErrorMessage("");
                 setPengajuan(null);
+                setEvaluasiPakar(null);
+                setDetailHasilPakar([]);
 
                 const response = await fetch(
-    `${API_URL}/cek-status/${encodeURIComponent(token)}`
-);
+                    `${API_URL}/cek-status/${encodeURIComponent(token)}`
+                );
+
                 const result = await response.json();
 
                 if (!response.ok) {
@@ -41,6 +48,10 @@ function Pengajuan() {
 
                 if (aktif) {
                     setPengajuan(result.pengajuan || null);
+                    setEvaluasiPakar(result.evaluasi_pakar || null);
+                    setDetailHasilPakar(
+                        result.detail_hasil_pakar || []
+                    );
                 }
             } catch (error) {
                 if (aktif) {
@@ -72,18 +83,19 @@ function Pengajuan() {
             month: "long",
             year: "numeric",
         })
-        : pengajuan?.created_at
-            ? new Date(pengajuan.created_at).toLocaleDateString(
-                "id-ID",
-                {
-                    day: "2-digit",
-                    month: "long",
-                    year: "numeric",
-                }
-            )
-            : "-";
+        : "-";
 
-    // Tampilan berdasarkan status pengajuan.
+    const tanggalEvaluasi = evaluasiPakar?.tanggal_evaluasi
+        ? new Date(
+            evaluasiPakar.tanggal_evaluasi.replace(" ", "T")
+        ).toLocaleDateString("id-ID", {
+            day: "2-digit",
+            month: "long",
+            year: "numeric",
+        })
+        : "-";
+
+    // Informasi status pengajuan.
     const informasiStatus = {
         "Menunggu Verifikasi": {
             judul: "PENGAJUAN MENUNGGU VERIFIKASI",
@@ -91,19 +103,39 @@ function Pengajuan() {
             keterangan: "Data Anda sedang menunggu pemeriksaan admin.",
             ikon: "◷",
         },
-
         "Diterima": {
             judul: "PENGAJUAN DITERIMA",
             pesan: "Selamat, pengajuan Anda telah diterima.",
             keterangan: "Admin telah menyetujui pengajuan Anda.",
             ikon: "✓",
         },
-
         "Ditolak": {
             judul: "PENGAJUAN DITOLAK",
             pesan: "Mohon maaf, pengajuan Anda belum dapat diterima.",
             keterangan: "Silakan baca catatan admin untuk informasi lebih lanjut.",
             ikon: "×",
+        },
+    };
+
+    // Informasi status evaluasi sistem pakar.
+    const informasiEvaluasi = {
+        "Direkomendasikan": {
+            judul: "Direkomendasikan",
+            keterangan:
+                "Hasil evaluasi awal menunjukkan adanya kecocokan dengan kriteria asnaf. Keputusan akhir tetap melalui verifikasi admin.",
+            ikon: "✓",
+        },
+        "Perlu Verifikasi": {
+            judul: "Perlu Verifikasi",
+            keterangan:
+                "Hasil evaluasi masih memerlukan pemeriksaan lebih lanjut oleh admin.",
+            ikon: "◷",
+        },
+        "Tidak Ada Rekomendasi": {
+            judul: "Tidak Ada Rekomendasi",
+            keterangan:
+                "Berdasarkan hasil evaluasi, belum ditemukan kecocokan dengan kriteria asnaf yang tersedia.",
+            ikon: "!",
         },
     };
 
@@ -117,11 +149,16 @@ function Pengajuan() {
                 ? "ditolak"
                 : "menunggu";
 
+    const tampilanEvaluasi = evaluasiPakar
+        ? informasiEvaluasi[evaluasiPakar.status_evaluasi]
+        : null;
+
     return (
         <div className="pengajuan-page">
             <Navbar />
 
             <main className="pengajuan-container">
+
                 {/* STATUS PENGAJUAN */}
                 <section className={`pengajuan-success status-${statusClass}`}>
                     <div className="success-icon">
@@ -155,9 +192,10 @@ function Pengajuan() {
                     )}
                 </section>
 
-                {/* INFORMASI PENGAJUAN */}
                 {!loading && !errorMessage && pengajuan && (
                     <>
+
+                        {/* INFORMASI PENGAJUAN */}
                         <section className="pengajuan-card">
                             <h2>INFORMASI PENGAJUAN</h2>
 
@@ -190,6 +228,77 @@ function Pengajuan() {
                                     </strong>
                                 </div>
                             </div>
+                        </section>
+
+                        {/* HASIL EVALUASI SISTEM PAKAR */}
+                        <section className="pengajuan-card">
+                            <h2>HASIL EVALUASI SISTEM PAKAR</h2>
+
+                            {!evaluasiPakar ? (
+                                <div className="catatan-admin">
+                                    <h3>Evaluasi Belum Tersedia</h3>
+                                    <p>
+                                        Data pengajuan Anda belum memiliki
+                                        hasil evaluasi sistem pakar.
+                                    </p>
+                                </div>
+                            ) : (
+                                <>
+                                    <div className="info-list">
+                                        <div className="info-item">
+                                            <span>Status Evaluasi</span>
+                                            <strong>
+                                                {tampilanEvaluasi?.judul ||
+                                                    evaluasiPakar.status_evaluasi}
+                                            </strong>
+                                        </div>
+
+                                        <div className="info-item">
+                                            <span>Tanggal Evaluasi</span>
+                                            <strong>{tanggalEvaluasi}</strong>
+                                        </div>
+                                    </div>
+
+                                    <p>
+                                        {tampilanEvaluasi?.keterangan ||
+                                            "Hasil evaluasi memerlukan pemeriksaan lebih lanjut."}
+                                    </p>
+
+                                    {evaluasiPakar.catatan && (
+                                        <div className="catatan-admin">
+                                            <h3>Catatan Evaluasi</h3>
+                                            <p>{evaluasiPakar.catatan}</p>
+                                        </div>
+                                    )}
+
+                                    {detailHasilPakar.length > 0 && (
+                                        <div className="catatan-admin">
+                                            <h3>Detail Hasil Evaluasi</h3>
+
+                                            {detailHasilPakar.map((item) => (
+                                                <div
+                                                    key={item.id_hasil}
+                                                    className="info-item"
+                                                >
+                                                    <span>
+                                                        Asnaf ID: {item.id_asnaf}
+                                                    </span>
+                                                    <strong>
+                                                        {item.alasan || "Belum ada keterangan."}
+                                                    </strong>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
+                                </>
+                            )}
+
+                            <p>
+                                <strong>Perhatian:</strong> Hasil sistem pakar
+                                merupakan evaluasi awal dan bukan keputusan
+                                akhir penerimaan zakat. Keputusan akhir
+                                ditentukan oleh admin setelah verifikasi.
+                            </p>
                         </section>
 
                         {/* PROSES VERIFIKASI DAN CATATAN ADMIN */}
