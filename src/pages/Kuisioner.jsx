@@ -106,7 +106,10 @@ function Kuisioner() {
     const [isLoadingQuestions, setIsLoadingQuestions] = useState(true);
     const [isSubmitting, setIsSubmitting] = useState(false);
 
-    // Mengambil pertanyaan screening
+    // ==================================================
+    // MENGAMBIL PERTANYAAN SCREENING
+    // ==================================================
+
     useEffect(() => {
         let isMounted = true;
 
@@ -149,32 +152,22 @@ function Kuisioner() {
         };
     }, []);
 
-    // Memilih kondisi screening
-    const handleScreeningChange = (kode, checked) => {
-        setSelectedCodes((previous) => {
-            // S1-I harus dipilih sendiri
-            if (kode === "S1-I") {
-                return checked ? ["S1-I"] : [];
-            }
+    // ==================================================
+    // MEMILIH SATU KONDISI SCREENING
+    // ==================================================
 
-            // Pilihan kondisi lain menghapus S1-I
-            const withoutNone = previous.filter(
-                (item) => item !== "S1-I"
-            );
-
-            if (checked) {
-                return [...withoutNone, kode];
-            }
-
-            return withoutNone.filter(
-                (item) => item !== kode
-            );
-        });
+    const handleScreeningChange = (kode) => {
+        // Hanya satu pilihan yang disimpan.
+        // Memilih kondisi baru akan menggantikan pilihan sebelumnya.
+        setSelectedCodes([kode]);
 
         setErrorMessage("");
     };
 
-    // Memproses pilihan screening
+    // ==================================================
+    // MEMPROSES PILIHAN SCREENING
+    // ==================================================
+
     const handleContinueScreening = async () => {
         if (isSubmitting) return;
 
@@ -185,9 +178,17 @@ function Kuisioner() {
             return;
         }
 
-        if (!selectedCodes.length) {
+        // Wajib memilih tepat satu kondisi.
+        if (selectedCodes.length !== 1) {
             setErrorMessage(
-                "Silakan pilih minimal satu kondisi screening."
+                "Silakan pilih satu kondisi screening terlebih dahulu."
+            );
+            return;
+        }
+
+        if (!screening) {
+            setErrorMessage(
+                "Data pertanyaan screening tidak tersedia."
             );
             return;
         }
@@ -196,7 +197,18 @@ function Kuisioner() {
         setErrorMessage("");
 
         try {
-            // Menyimpan jawaban screening
+            // Pastikan kode yang dipilih tersedia di database.
+            const selectedOption = screening.opsi_kondisi.find(
+                (option) => option.kode === selectedCodes[0]
+            );
+
+            if (!selectedOption) {
+                throw new Error(
+                    "Pilihan screening tidak ditemukan."
+                );
+            }
+
+            // Simpan jawaban screening.
             const responseScreening = await fetch(
                 `${API_URL}/jawaban-screening`,
                 {
@@ -217,82 +229,80 @@ function Kuisioner() {
                 "menyimpan jawaban screening"
             );
 
-            // Jika memilih S1-I
-            if (
-                selectedCodes.length === 1 &&
-                selectedCodes[0] === "S1-I"
-            ) {
+            // ==================================================
+            // JIKA MEMILIH TIDAK ADA KONDISI
+            // ==================================================
+
+            if (selectedCodes[0] === "S1-I") {
+                setQuestions([]);
+                setCurrentPage(1);
                 setStep("none");
                 return;
             }
 
-            const selectedOptions = screening.opsi_kondisi.filter(
-                (option) => selectedCodes.includes(option.kode)
+            // ==================================================
+            // MENGAMBIL PERTANYAAN SESUAI SATU ASNAF
+            // ==================================================
+
+            const idKriteria = Number(
+                selectedOption.id_kriteria
             );
 
-            // Mengambil ID kriteria yang berbeda
-            const criteriaList = [
-                ...new Set(
-                    selectedOptions
-                        .map((option) => Number(option.id_kriteria))
-                        .filter(
-                            (id) => Number.isInteger(id) && id > 0
-                        )
+            if (
+                !Number.isInteger(idKriteria) ||
+                idKriteria <= 0
+            ) {
+                throw new Error(
+                    "Kriteria asnaf dari pilihan screening tidak valid."
+                );
+            }
+
+            const response = await fetch(
+                `${API_URL}/admin/pertanyaan?id_kriteria=${idKriteria}`
+            );
+
+            const result = await readResponse(
+                response,
+                `mengambil pertanyaan kriteria ${idKriteria}`
+            );
+
+            const data = Array.isArray(result.data)
+                ? result.data
+                : [];
+
+            const combinedQuestions = data.map((item) => ({
+                id: Number(item.id_pertanyaan),
+                id_kriteria: Number(item.id_kriteria),
+                asnaf: selectedOption.asnaf || "Asnaf",
+                question: item.pertanyaan,
+                type: normalisasiTipe(item.tipe_jawaban),
+                options: parseOptions(item.opsi_jawaban),
+                required: nilaiAktif(item.wajib_diisi),
+                showEvidence: nilaiAktif(
+                    item.tampilkan_upload_jika_ya
                 ),
-            ];
-
-            // Mengambil pertanyaan setiap asnaf
-            const questionResults = await Promise.all(
-                criteriaList.map(async (idKriteria) => {
-                    const response = await fetch(
-                        `${API_URL}/admin/pertanyaan?id_kriteria=${idKriteria}`
-                    );
-
-                    const result = await readResponse(
-                        response,
-                        `mengambil pertanyaan kriteria ${idKriteria}`
-                    );
-
-                    const optionAsnaf = selectedOptions.find(
-                        (option) =>
-                            Number(option.id_kriteria) === idKriteria
-                    );
-
-                    const data = Array.isArray(result.data)
-                        ? result.data
-                        : [];
-
-                    return data.map((item) => ({
-                        id: Number(item.id_pertanyaan),
-                        id_kriteria: Number(item.id_kriteria),
-                        asnaf: optionAsnaf?.asnaf || "Asnaf",
-                        question: item.pertanyaan,
-                        type: normalisasiTipe(item.tipe_jawaban),
-                        options: parseOptions(item.opsi_jawaban),
-                        required: nilaiAktif(item.wajib_diisi),
-                        showEvidence: nilaiAktif(
-                            item.tampilkan_upload_jika_ya
-                        ),
-                        uploadWajib: nilaiAktif(item.upload_wajib),
-                        labelUpload:
-                            item.label_upload || "Bukti Pendukung",
-                        urutan: Number(item.urutan) || 1,
-                    }));
-                })
-            );
-
-            const combinedQuestions = questionResults.flat();
+                uploadWajib: nilaiAktif(item.upload_wajib),
+                labelUpload:
+                    item.label_upload || "Bukti Pendukung",
+                urutan: Number(item.urutan) || 1,
+            }));
 
             combinedQuestions.sort(
                 (a, b) =>
-                    a.id_kriteria - b.id_kriteria ||
                     a.urutan - b.urutan ||
                     a.id - b.id
             );
 
             setQuestions(combinedQuestions);
+            setAnswers({});
+            setEvidence({});
             setCurrentPage(1);
             setStep("questions");
+
+            window.scrollTo({
+                top: 0,
+                behavior: "smooth",
+            });
         } catch (error) {
             console.error("Gagal memproses screening:", error);
 
@@ -304,6 +314,10 @@ function Kuisioner() {
             setIsSubmitting(false);
         }
     };
+
+    // ==================================================
+    // PAGINATION
+    // ==================================================
 
     const totalPages = Math.ceil(
         questions.length / QUESTIONS_PER_PAGE
@@ -317,15 +331,16 @@ function Kuisioner() {
         startIndex + QUESTIONS_PER_PAGE
     );
 
-    // Mengisi jawaban
+    // ==================================================
+    // MENGISI JAWABAN
+    // ==================================================
+
     const handleAnswer = (questionId, value) => {
         setAnswers((previous) => ({
             ...previous,
             [questionId]: value,
         }));
 
-        // Hapus file hanya jika jawaban dikosongkan.
-        // Jika jawaban berubah dari "Ya" ke pilihan lain, file tetap disimpan.
         if (!jawabanSudahDiisi(value)) {
             setEvidence((previous) => {
                 const updated = { ...previous };
@@ -337,7 +352,10 @@ function Kuisioner() {
         setErrorMessage("");
     };
 
-    // Jawaban checkbox pertanyaan lanjutan
+    // ==================================================
+    // JAWABAN CHECKBOX PERTANYAAN LANJUTAN
+    // ==================================================
+
     const handleCheckboxAnswer = (
         questionId,
         option,
@@ -352,7 +370,10 @@ function Kuisioner() {
         handleAnswer(questionId, updatedValue);
     };
 
-    // Upload bukti pendukung
+    // ==================================================
+    // UPLOAD BUKTI PENDUKUNG
+    // ==================================================
+
     const handleEvidence = (questionId, file) => {
         if (!file) return;
 
@@ -384,7 +405,10 @@ function Kuisioner() {
         setErrorMessage("");
     };
 
-    // Validasi pertanyaan
+    // ==================================================
+    // VALIDASI PERTANYAAN
+    // ==================================================
+
     const validateQuestions = (questionList) => {
         const unansweredQuestions = questionList.filter(
             (question) => {
@@ -425,6 +449,10 @@ function Kuisioner() {
         return true;
     };
 
+    // ==================================================
+    // HALAMAN BERIKUTNYA
+    // ==================================================
+
     const handleNext = () => {
         if (!validateQuestions(currentQuestions)) return;
 
@@ -437,6 +465,10 @@ function Kuisioner() {
             });
         }
     };
+
+    // ==================================================
+    // HALAMAN SEBELUMNYA
+    // ==================================================
 
     const handlePrevious = () => {
         setErrorMessage("");
@@ -451,7 +483,10 @@ function Kuisioner() {
         }
     };
 
-    // Kembali ke screening
+    // ==================================================
+    // KEMBALI KE SCREENING
+    // ==================================================
+
     const handleBackToScreening = () => {
         setStep("screening");
         setErrorMessage("");
@@ -462,7 +497,10 @@ function Kuisioner() {
         });
     };
 
-    // Mengirim jawaban kuesioner
+    // ==================================================
+    // MENGIRIM JAWABAN KUESIONER
+    // ==================================================
+
     const handleSubmit = async () => {
         if (isSubmitting) return;
 
@@ -528,7 +566,7 @@ function Kuisioner() {
                 );
             }
 
-            // Upload bukti pendukung
+            // Upload bukti pendukung.
             for (const question of questions) {
                 const file = evidence[question.id];
 
@@ -579,10 +617,11 @@ function Kuisioner() {
         }
     };
 
-    // Tampilan pertanyaan lanjutan
+    // ==================================================
+    // TAMPILAN PERTANYAAN LANJUTAN
+    // ==================================================
+
     const renderQuestion = (question, index) => {
-        // Bukti muncul setelah pertanyaan dijawab,
-        // baik jawabannya berupa isian maupun pilihan.
         const tampilkanBukti =
             (question.showEvidence || question.uploadWajib) &&
             jawabanSudahDiisi(answers[question.id]);
@@ -828,6 +867,10 @@ function Kuisioner() {
         );
     };
 
+    // ==================================================
+    // LOADING
+    // ==================================================
+
     if (isLoadingQuestions) {
         return (
             <>
@@ -844,6 +887,10 @@ function Kuisioner() {
             </>
         );
     }
+
+    // ==================================================
+    // TAMPILAN UTAMA
+    // ==================================================
 
     return (
         <>
@@ -883,7 +930,10 @@ function Kuisioner() {
                     </div>
                 )}
 
-                {/* TAHAP 1: SCREENING */}
+                {/* ==========================================
+                    TAHAP 1: SCREENING
+                ========================================== */}
+
                 {step === "screening" && (
                     <section className="question-container">
                         {screening ? (
@@ -895,16 +945,26 @@ function Kuisioner() {
 
                                     <h3>
                                         {screening.pertanyaan}
-                                        <span style={{ color: "red", marginLeft: "4px" }}>*</span>
+                                        <span
+                                            style={{
+                                                color: "red",
+                                                marginLeft: "4px",
+                                            }}
+                                        >
+                                            *
+                                        </span>
                                     </h3>
 
                                     <p>
-                                        Wajib diisi.
-                                        Pilih semua kondisi yang sesuai dengan keadaan Anda saat ini.
-                                        <span style={{ color: "red" }}>*</span>
+                                        Wajib diisi. Pilih satu kondisi
+                                        yang paling sesuai dengan keadaan
+                                        Anda saat ini.
+                                        <span style={{ color: "red" }}>
+                                            *
+                                        </span>
                                     </p>
 
-                                    {/* CLASS KHUSUS SCREENING */}
+                                    {/* RADIO BUTTON SCREENING */}
                                     <div className="screening-options">
                                         {screening.opsi_kondisi.map(
                                             (option) => (
@@ -913,14 +973,16 @@ function Kuisioner() {
                                                     className="screening-option"
                                                 >
                                                     <input
-                                                        type="checkbox"
-                                                        checked={selectedCodes.includes(
+                                                        type="radio"
+                                                        name="screening"
+                                                        value={option.kode}
+                                                        checked={
+                                                            selectedCodes[0] ===
                                                             option.kode
-                                                        )}
-                                                        onChange={(event) =>
+                                                        }
+                                                        onChange={() =>
                                                             handleScreeningChange(
-                                                                option.kode,
-                                                                event.target.checked
+                                                                option.kode
                                                             )
                                                         }
                                                     />
@@ -947,7 +1009,7 @@ function Kuisioner() {
                                         onClick={handleContinueScreening}
                                         disabled={
                                             isSubmitting ||
-                                            selectedCodes.length === 0
+                                            selectedCodes.length !== 1
                                         }
                                     >
                                         {isSubmitting
@@ -964,7 +1026,10 @@ function Kuisioner() {
                     </section>
                 )}
 
-                {/* TAHAP KHUSUS: TIDAK ADA KONDISI */}
+                {/* ==========================================
+                    TAHAP KHUSUS: TIDAK ADA KONDISI
+                ========================================== */}
+
                 {step === "none" && (
                     <section className="question-container">
                         <div className="question-card">
@@ -994,7 +1059,10 @@ function Kuisioner() {
                     </section>
                 )}
 
-                {/* TAHAP 2: PERTANYAAN LANJUTAN */}
+                {/* ==========================================
+                    TAHAP 2: PERTANYAAN LANJUTAN
+                ========================================== */}
+
                 {step === "questions" && (
                     <>
                         <section className="kuesioner-header">
@@ -1054,12 +1122,18 @@ function Kuisioner() {
                         ) : (
                             <>
                                 <section className="question-container">
-                                   {currentQuestions.map((question, index) => (
-                                        <div key={question.id}>
-                                            {renderQuestion(question, index)}
-                                        </div>
-                                    ))}
+                                    {currentQuestions.map(
+                                        (question, index) => (
+                                            <div key={question.id}>
+                                                {renderQuestion(
+                                                    question,
+                                                    index
+                                                )}
+                                            </div>
+                                        )
+                                    )}
                                 </section>
+
                                 <div className="question-navigation">
                                     <button
                                         type="button"
