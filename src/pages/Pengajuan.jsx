@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 
@@ -7,13 +8,26 @@ import Footer from "../components/Footer";
 function Pengajuan() {
     const { token } = useParams();
 
-    const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
+    const API_URL =
+        import.meta.env.VITE_API_URL || "http://localhost:5000/api";
 
     const [pengajuan, setPengajuan] = useState(null);
     const [evaluasiPakar, setEvaluasiPakar] = useState(null);
     const [detailHasilPakar, setDetailHasilPakar] = useState([]);
     const [loading, setLoading] = useState(true);
     const [errorMessage, setErrorMessage] = useState("");
+
+    // Daftar nama asnaf berdasarkan ID database.
+    const daftarAsnaf = {
+        1: "Fakir",
+        2: "Miskin",
+        3: "Amil",
+        4: "Mualaf",
+        5: "Gharim",
+        6: "Ibnu Sabil",
+        7: "Riqab",
+        8: "Fisabilillah",
+    };
 
     // Mengambil informasi pengajuan dan hasil evaluasi.
     useEffect(() => {
@@ -29,9 +43,6 @@ function Pengajuan() {
             try {
                 setLoading(true);
                 setErrorMessage("");
-                setPengajuan(null);
-                setEvaluasiPakar(null);
-                setDetailHasilPakar([]);
 
                 const response = await fetch(
                     `${API_URL}/cek-status/${encodeURIComponent(token)}`
@@ -74,67 +85,74 @@ function Pengajuan() {
         };
     }, [token]);
 
-    // Format tanggal pengajuan.
-    const tanggalPengajuan = pengajuan?.tanggal_pengajuan
-        ? new Date(
-            pengajuan.tanggal_pengajuan.replace(" ", "T")
-        ).toLocaleDateString("id-ID", {
+    // Format tanggal.
+    const formatTanggal = (tanggal) => {
+        if (!tanggal) return "-";
+
+        const hasil = new Date(
+            String(tanggal).replace(" ", "T")
+        );
+
+        if (Number.isNaN(hasil.getTime())) return "-";
+
+        return hasil.toLocaleDateString("id-ID", {
             day: "2-digit",
             month: "long",
             year: "numeric",
-        })
-        : "-";
+        });
+    };
 
-    const tanggalEvaluasi = evaluasiPakar?.tanggal_evaluasi
-        ? new Date(
-            evaluasiPakar.tanggal_evaluasi.replace(" ", "T")
-        ).toLocaleDateString("id-ID", {
-            day: "2-digit",
-            month: "long",
-            year: "numeric",
-        })
-        : "-";
+    const tanggalPengajuan = formatTanggal(
+        pengajuan?.tanggal_pengajuan
+    );
 
-    // Informasi status pengajuan.
+    const tanggalEvaluasi = formatTanggal(
+        evaluasiPakar?.tanggal_evaluasi
+    );
+
+    // Status pengajuan.
     const informasiStatus = {
         "Menunggu Verifikasi": {
             judul: "PENGAJUAN MENUNGGU VERIFIKASI",
             pesan: "Pengajuan Anda berhasil dikirim.",
-            keterangan: "Data Anda sedang menunggu pemeriksaan admin.",
+            keterangan:
+                "Data Anda sedang menunggu pemeriksaan dan keputusan admin.",
             ikon: "◷",
         },
         "Diterima": {
             judul: "PENGAJUAN DITERIMA",
             pesan: "Selamat, pengajuan Anda telah diterima.",
-            keterangan: "Admin telah menyetujui pengajuan Anda.",
+            keterangan:
+                "Admin telah menyetujui pengajuan Anda.",
             ikon: "✓",
         },
         "Ditolak": {
             judul: "PENGAJUAN DITOLAK",
             pesan: "Mohon maaf, pengajuan Anda belum dapat diterima.",
-            keterangan: "Silakan baca catatan admin untuk informasi lebih lanjut.",
+            keterangan:
+                "Silakan baca catatan admin untuk informasi lebih lanjut.",
             ikon: "×",
         },
     };
 
-    // Informasi status evaluasi sistem pakar.
+    // Status evaluasi sistem pakar.
     const informasiEvaluasi = {
         "Direkomendasikan": {
             judul: "Direkomendasikan",
             keterangan:
-                "Hasil evaluasi awal menunjukkan adanya kecocokan dengan kriteria asnaf. Keputusan akhir tetap melalui verifikasi admin.",
+                "Hasil evaluasi awal menunjukkan adanya indikasi kecocokan dengan kriteria asnaf. Keputusan akhir tetap melalui verifikasi admin.",
             ikon: "✓",
         },
         "Perlu Verifikasi": {
             judul: "Perlu Verifikasi",
             keterangan:
-                "Hasil evaluasi masih memerlukan pemeriksaan lebih lanjut oleh admin.",
+                "Sistem menemukan indikasi kondisi asnaf berdasarkan data awal. Hasil ini masih perlu diperiksa oleh admin.",
             ikon: "◷",
         },
         "Tidak Ada Rekomendasi": {
             judul: "Tidak Ada Rekomendasi",
             keterangan:
-                "Berdasarkan hasil evaluasi, belum ditemukan kecocokan dengan kriteria asnaf yang tersedia.",
+                "Berdasarkan screening awal, belum ditemukan indikasi golongan asnaf yang sesuai.",
             ikon: "!",
         },
     };
@@ -220,7 +238,7 @@ function Pengajuan() {
                                 </div>
 
                                 <div className="info-item">
-                                    <span>Status</span>
+                                    <span>Status Pengajuan</span>
                                     <strong
                                         className={`status-value status-${statusClass}`}
                                     >
@@ -264,30 +282,39 @@ function Pengajuan() {
                                             "Hasil evaluasi memerlukan pemeriksaan lebih lanjut."}
                                     </p>
 
-                                    {evaluasiPakar.catatan && (
-                                        <div className="catatan-admin">
-                                            <h3>Catatan Evaluasi</h3>
-                                            <p>{evaluasiPakar.catatan}</p>
-                                        </div>
-                                    )}
-
+                                    {/* HASIL ASNAF */}
                                     {detailHasilPakar.length > 0 && (
                                         <div className="catatan-admin">
-                                            <h3>Detail Hasil Evaluasi</h3>
+                                            <h3>Indikasi Golongan Asnaf</h3>
 
                                             {detailHasilPakar.map((item) => (
                                                 <div
                                                     key={item.id_hasil}
                                                     className="info-item"
+                                                    style={{
+                                                        display: "block",
+                                                        marginBottom: "16px",
+                                                    }}
                                                 >
-                                                    <span>
-                                                        Asnaf ID: {item.id_asnaf}
-                                                    </span>
                                                     <strong>
-                                                        {item.alasan || "Belum ada keterangan."}
+                                                        {daftarAsnaf[item.id_asnaf] ||
+                                                            `Asnaf ID: ${item.id_asnaf}`}
                                                     </strong>
+
+                                                    <p>
+                                                        {item.alasan ||
+                                                            "Belum ada keterangan evaluasi."}
+                                                    </p>
                                                 </div>
                                             ))}
+                                        </div>
+                                    )}
+
+                                    {/* CATATAN EVALUASI */}
+                                    {evaluasiPakar.catatan && (
+                                        <div className="catatan-admin">
+                                            <h3>Kesimpulan Evaluasi</h3>
+                                            <p>{evaluasiPakar.catatan}</p>
                                         </div>
                                     )}
                                 </>
@@ -295,13 +322,14 @@ function Pengajuan() {
 
                             <p>
                                 <strong>Perhatian:</strong> Hasil sistem pakar
-                                merupakan evaluasi awal dan bukan keputusan
-                                akhir penerimaan zakat. Keputusan akhir
-                                ditentukan oleh admin setelah verifikasi.
+                                merupakan evaluasi awal, bukan keputusan akhir
+                                penerimaan zakat. Admin tetap melakukan
+                                pemeriksaan data dan bukti pendukung sebelum
+                                menetapkan keputusan.
                             </p>
                         </section>
 
-                        {/* PROSES VERIFIKASI DAN CATATAN ADMIN */}
+                        {/* PROSES VERIFIKASI */}
                         <section className="pengajuan-card">
                             <h2 className="verification-title">
                                 <span className="clock-icon">◷</span>
@@ -311,14 +339,15 @@ function Pengajuan() {
                             {status === "Menunggu Verifikasi" ? (
                                 <>
                                     <p>
-                                        Admin akan memeriksa data, jawaban
-                                        kuesioner, dan bukti pendukung yang
-                                        Anda kirimkan.
+                                        Pengajuan Anda sedang menunggu
+                                        pemeriksaan admin. Admin akan memeriksa
+                                        data penerima, jawaban kuesioner,
+                                        dan bukti pendukung.
                                     </p>
 
                                     <p>
-                                        Perkiraan proses verifikasi maksimal
-                                        1 × 24 jam.
+                                        Silakan menunggu sampai proses
+                                        pemeriksaan selesai.
                                     </p>
                                 </>
                             ) : status === "Ditolak" ? (
