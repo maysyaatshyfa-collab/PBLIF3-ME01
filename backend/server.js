@@ -3106,6 +3106,322 @@ app.post("/api/jawaban-screening", async (req, res) => {
     }
 });
 
+
+/* ==================================================
+   PROSES EVALUASI AWAL SISTEM PAKAR
+   Metode: Forward Chaining (screening awal)
+================================================== */
+
+app.post("/api/evaluasi-pakar/:nik", async (req, res) => {
+    let connection;
+    let transactionStarted = false;
+
+    try {
+        const nik = String(req.params.nik || "").trim();
+
+        // 1. Validasi NIK
+        if (!/^\d{16}$/.test(nik)) {
+            return res.status(400).json({
+                message: "NIK penerima tidak valid."
+            });
+        }
+
+        connection = await db.getConnection();
+
+        // 2. Pastikan penerima tersedia
+        const [penerimaRows] = await connection.execute(
+            `SELECT nik, nama_lengkap
+             FROM penerima
+             WHERE nik = ?
+             LIMIT 1`,
+            [nik]
+        );
+
+        if (penerimaRows.length === 0) {
+            return res.status(404).json({
+                message: "Data penerima tidak ditemukan."
+            });
+        }
+
+        // 3. Ambil jawaban screening
+        const [screeningRows] = await connection.execute(
+            `SELECT
+                id_screening,
+                kode_kondisi
+             FROM jawaban_screening
+             WHERE nik_penerima = ?
+             ORDER BY id_jawaban_screening DESC
+             LIMIT 1`,
+            [nik]
+        );
+
+        if (screeningRows.length === 0) {
+            return res.status(400).json({
+                message: "Jawaban screening belum tersedia."
+            });
+        }
+
+        const kodeKondisi = String(
+            screeningRows[0].kode_kondisi || ""
+        ).trim();
+
+        // 4. Pemetaan kondisi screening ke asnaf
+        const daftarAsnaf = {
+            "S1-A": {
+                id_asnaf: 1,
+                nama_asnaf: "Fakir",
+                id_kriteria: 1,
+                kode_aturan: "R-SCR-01"
+            },
+            "S1-B": {
+                id_asnaf: 2,
+                nama_asnaf: "Miskin",
+                id_kriteria: 2,
+                kode_aturan: "R-SCR-02"
+            },
+            "S1-C": {
+                id_asnaf: 3,
+                nama_asnaf: "Amil",
+                id_kriteria: 3,
+                kode_aturan: "R-SCR-03"
+            },
+            "S1-D": {
+                id_asnaf: 4,
+                nama_asnaf: "Mualaf",
+                id_kriteria: 4,
+                kode_aturan: "R-SCR-04"
+            },
+            "S1-E": {
+                id_asnaf: 5,
+                nama_asnaf: "Gharim",
+                id_kriteria: 5,
+                kode_aturan: "R-SCR-05"
+            },
+            "S1-F": {
+                id_asnaf: 6,
+                nama_asnaf: "Ibnu Sabil",
+                id_kriteria: 6,
+                kode_aturan: "R-SCR-06"
+            },
+            "S1-G": {
+                id_asnaf: 7,
+                nama_asnaf: "Riqab",
+                id_kriteria: 7,
+                kode_aturan: "R-SCR-07"
+            },
+            "S1-H": {
+                id_asnaf: 8,
+                nama_asnaf: "Fisabilillah",
+                id_kriteria: 8,
+                kode_aturan: "R-SCR-08"
+            }
+        };
+
+        // 5. Periksa kondisi screening
+        const hasilAsnaf = daftarAsnaf[kodeKondisi];
+
+        if (!hasilAsnaf && kodeKondisi !== "S1-I") {
+            return res.status(400).json({
+                message: "Kode kondisi screening tidak dikenali."
+            });
+        }
+
+        await connection.beginTransaction();
+        transactionStarted = true;
+
+        let statusEvaluasi;
+        let catatan;
+        let jumlahPertanyaan = 0;
+        let jumlahTerjawab = 0;
+        let idAturan = null;
+
+        // 6. Jika memilih tidak ada kondisi asnaf
+        if (kodeKondisi === "S1-I") {
+            statusEvaluasi = "Tidak Ada Rekomendasi";
+
+            catatan =
+                "Calon penerima memilih kondisi tidak ada yang sesuai " +
+                "dengan delapan golongan asnaf pada screening awal. " +
+                "Sistem tidak memberikan indikasi asnaf berdasarkan " +
+                "screening ini. Pemeriksaan lebih lanjut dapat dilakukan admin.";
+        } else {
+
+            // 7. Hitung pertanyaan wajib sesuai kriteria asnaf
+            const [totalRows] = await connection.execute(
+                `SELECT COUNT(*) AS total
+                 FROM pertanyaan_kuesioner
+                 WHERE id_kriteria = ?
+                   AND wajib_diisi = 1`,
+                [hasilAsnaf.id_kriteria]
+            );
+
+            const [jawabanRows] = await connection.execute(
+                `SELECT COUNT(DISTINCT j.id_pertanyaan) AS terjawab
+                 FROM jawaban_kuesioner j
+                 INNER JOIN pertanyaan_kuesioner p
+                    ON p.id_pertanyaan = j.id_pertanyaan
+                 WHERE j.nik_penerima = ?
+                   AND p.id_kriteria = ?
+                   AND p.wajib_diisi = 1`,
+                [nik, hasilAsnaf.id_kriteria]
+            );
+
+            jumlahPertanyaan = Number(totalRows[0].total);
+            jumlahTerjawab = Number(jawabanRows[0].terjawab);
+
+            // 8. Ambil aturan screening yang aktif
+            const [aturanRows] = await connection.execute(
+                `SELECT id_aturan
+                 FROM aturan_pakar
+                 WHERE kode_aturan = ?
+                   AND aktif = 1
+                 LIMIT 1`,
+                [hasilAsnaf.kode_aturan]
+            );
+
+            if (aturanRows.length > 0) {
+                idAturan = aturanRows[0].id_aturan;
+            }
+
+            // 9. Hasil screening selalu perlu diverifikasi
+            statusEvaluasi = "Perlu Verifikasi";
+
+            catatan =
+                `Hasil screening awal menunjukkan indikasi golongan ` +
+                `${hasilAsnaf.nama_asnaf}. ` +
+                `Jawaban kuesioner wajib terisi ${jumlahTerjawab} ` +
+                `dari ${jumlahPertanyaan} pertanyaan. `;
+
+            if (jumlahTerjawab < jumlahPertanyaan) {
+                catatan +=
+                    "Kuesioner belum lengkap. Lengkapi jawaban sebelum " +
+                    "proses pemeriksaan lebih lanjut. ";
+            } else {
+                catatan +=
+                    "Jawaban kuesioner telah tercatat. ";
+            }
+
+            catatan +=
+                "Hasil ini merupakan indikasi screening awal, bukan " +
+                "keputusan kelayakan penerima zakat. Admin harus " +
+                "memeriksa jawaban dan bukti pendukung.";
+        }
+
+        // 10. Cari evaluasi terakhir agar tidak membuat
+        // evaluasi baru setiap kali endpoint dipanggil
+        const [evaluasiLama] = await connection.execute(
+            `SELECT id_evaluasi
+             FROM evaluasi_pakar
+             WHERE nik_penerima = ?
+             ORDER BY id_evaluasi DESC
+             LIMIT 1`,
+            [nik]
+        );
+
+        let idEvaluasi;
+
+        if (evaluasiLama.length > 0) {
+            idEvaluasi = evaluasiLama[0].id_evaluasi;
+
+            await connection.execute(
+                `UPDATE evaluasi_pakar
+                 SET
+                    tanggal_evaluasi = CURRENT_TIMESTAMP,
+                    status_evaluasi = ?,
+                    catatan = ?
+                 WHERE id_evaluasi = ?`,
+                [
+                    statusEvaluasi,
+                    catatan,
+                    idEvaluasi
+                ]
+            );
+
+            await connection.execute(
+                `DELETE FROM detail_hasil_pakar
+                 WHERE id_evaluasi = ?`,
+                [idEvaluasi]
+            );
+
+        } else {
+            const [insertEvaluasi] = await connection.execute(
+                `INSERT INTO evaluasi_pakar (
+                    nik_penerima,
+                    status_evaluasi,
+                    catatan
+                ) VALUES (?, ?, ?)`,
+                [
+                    nik,
+                    statusEvaluasi,
+                    catatan
+                ]
+            );
+
+            idEvaluasi = insertEvaluasi.insertId;
+        }
+
+        // 11. Simpan detail indikasi asnaf
+        if (hasilAsnaf) {
+            await connection.execute(
+                `INSERT INTO detail_hasil_pakar (
+                    id_evaluasi,
+                    id_asnaf,
+                    id_aturan,
+                    skor,
+                    alasan
+                ) VALUES (?, ?, ?, ?, ?)`,
+                [
+                    idEvaluasi,
+                    hasilAsnaf.id_asnaf,
+                    idAturan,
+                    0,
+                    catatan
+                ]
+            );
+        }
+
+        // 12. Selesaikan transaksi
+        await connection.commit();
+        transactionStarted = false;
+
+        return res.status(200).json({
+            message: "Evaluasi awal sistem pakar berhasil diproses.",
+            evaluasi: {
+                id_evaluasi: idEvaluasi,
+                nik_penerima: nik,
+                status_evaluasi: statusEvaluasi,
+                kode_kondisi: kodeKondisi,
+                nama_asnaf: hasilAsnaf
+                    ? hasilAsnaf.nama_asnaf
+                    : null,
+                jumlah_pertanyaan: jumlahPertanyaan,
+                jumlah_terjawab: jumlahTerjawab,
+                catatan: catatan
+            }
+        });
+
+    } catch (error) {
+        if (connection && transactionStarted) {
+            await connection.rollback().catch(() => {});
+        }
+
+        console.error(
+            "Gagal menjalankan evaluasi sistem pakar:",
+            error
+        );
+
+        return res.status(500).json({
+            message: "Gagal menjalankan evaluasi sistem pakar.",
+            error: error.message
+        });
+
+    } finally {
+        if (connection) {
+            connection.release();
+        }
+    }
+});
+
 // ==================================================
 // AMBIL JAWABAN SCREENING BERDASARKAN NIK
 // ==================================================
