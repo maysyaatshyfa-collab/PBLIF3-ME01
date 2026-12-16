@@ -326,6 +326,7 @@ app.get("/api/db-test", async (req, res) => {
 
 
 
+
 /* ==================================================
    REGISTRASI CALON PENERIMA ZAKAT
    Fungsi:
@@ -334,6 +335,7 @@ app.get("/api/db-test", async (req, res) => {
    3. Menghitung usia calon penerima.
    4. Mengenkripsi password menggunakan bcrypt.
    5. Menyimpan data ke tabel penerima.
+   6. Menandai pendaftaran baru sebagai data Asli.
 ================================================== */
 
 app.post("/api/penerima", async (req, res) => {
@@ -484,34 +486,32 @@ app.post("/api/penerima", async (req, res) => {
             });
         }
 
-        
-// ==================================================
-// 8A. CEK EMAIL GANDA
-// Email tidak boleh digunakan oleh akun penerima
-// maupun pemberi yang sudah terdaftar.
-// ==================================================
+        // ==================================================
+        // 8A. CEK EMAIL GANDA
+        // Email tidak boleh digunakan oleh akun penerima
+        // maupun pemberi yang sudah terdaftar.
+        // ==================================================
 
-if (emailValue) {
-    const [emailTerdaftar] = await db.execute(
-        `SELECT email FROM penerima
-         WHERE LOWER(email) = LOWER(?)
+        if (emailValue) {
+            const [emailTerdaftar] = await db.execute(
+                `SELECT email FROM penerima
+                 WHERE LOWER(email) = LOWER(?)
 
-         UNION ALL
+                 UNION ALL
 
-         SELECT email FROM pemberi
-         WHERE LOWER(email) = LOWER(?)
+                 SELECT email FROM pemberi
+                 WHERE LOWER(email) = LOWER(?)
 
-         LIMIT 1`,
-        [emailValue, emailValue]
-    );
+                 LIMIT 1`,
+                [emailValue, emailValue]
+            );
 
-    if (emailTerdaftar.length > 0) {
-        return res.status(409).json({
-            message: "Email sudah digunakan. Silakan gunakan email lain."
-        });
-    }
-}
-
+            if (emailTerdaftar.length > 0) {
+                return res.status(409).json({
+                    message: "Email sudah digunakan. Silakan gunakan email lain.",
+                });
+            }
+        }
 
         // ==================================================
         // 9. VALIDASI TANGGAL LAHIR DAN PERHITUNGAN USIA
@@ -571,7 +571,7 @@ if (emailValue) {
 
         // ==================================================
         // 12. QUERY INSERT DATA PENERIMA
-        // Menyimpan identitas, alamat, dan data keluarga.
+        // Data pendaftaran baru diberi jenis_data Asli.
         // ==================================================
 
         const sql = `
@@ -592,9 +592,10 @@ if (emailValue) {
                 alamat_lengkap,
                 status_pernikahan,
                 jumlah_tanggungan,
-                pekerjaan
+                pekerjaan,
+                jenis_data
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `;
 
         // ==================================================
@@ -620,6 +621,7 @@ if (emailValue) {
             status_pernikahan || null,
             tanggungan,
             String(pekerjaan).trim(),
+            "Asli",
         ];
 
         // ==================================================
@@ -650,8 +652,7 @@ if (emailValue) {
         // Menangani data yang sudah terdaftar.
         if (error.code === "ER_DUP_ENTRY") {
             return res.status(409).json({
-                message:
-                    "NIK, email, atau nomor HP sudah terdaftar.",
+                message: "NIK, email, atau nomor HP sudah terdaftar.",
             });
         }
 
