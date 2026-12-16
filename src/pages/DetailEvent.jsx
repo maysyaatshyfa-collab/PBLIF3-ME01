@@ -200,13 +200,28 @@ function DetailEvent() {
                 }),
             });
 
-            const hasil = await response.json();
+            const responseText = await response.text();
 
-            if (!response.ok) {
-                throw new Error(
-                    hasil.message || "Gagal membuat transaksi."
-                );
-            }
+console.log("Status Backend:", response.status);
+console.log("Respons Backend:", responseText);
+
+let hasil;
+
+try {
+    hasil = JSON.parse(responseText);
+} catch {
+    throw new Error(
+        `Backend tidak mengirim JSON. Status: ${response.status}`
+    );
+}
+
+if (!response.ok) {
+    throw new Error(
+        hasil.message ||
+        hasil.error ||
+        `Gagal membuat transaksi. Status: ${response.status}`
+    );
+}
 
             if (!hasil.snap_token) {
                 throw new Error("Snap Token tidak ditemukan.");
