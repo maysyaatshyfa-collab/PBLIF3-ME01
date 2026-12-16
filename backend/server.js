@@ -1154,6 +1154,7 @@ app.post("/api/jawaban-kuesioner", async (req, res) => {
 });
 
 
+
 /* ==================================================
    SIMPAN DOKUMEN PENDUKUNG
 ================================================== */
@@ -1288,6 +1289,14 @@ app.post(
                 [nik, idPertanyaan]
             );
 
+            // Ambil ID bukti terbesar
+            const [maxIdRows] = await connection.execute(
+                `SELECT COALESCE(MAX(id_bukti), 0) AS max_id
+                 FROM bukti_pendukung`
+            );
+
+            const idBukti = Number(maxIdRows[0].max_id) + 1;
+
             // Buat path publik file
             const pathPublik =
                 `/uploads/bukti-pendukung/${req.file.filename}`;
@@ -1295,6 +1304,7 @@ app.post(
             // Simpan dokumen baru
             await connection.execute(
                 `INSERT INTO bukti_pendukung (
+                    id_bukti,
                     nik_penerima,
                     id_pertanyaan,
                     id_kriteria,
@@ -1303,8 +1313,9 @@ app.post(
                     path_file,
                     tipe_file,
                     ukuran_file
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
                 [
+                    idBukti,
                     nik,
                     idPertanyaan,
                     idKriteria,
@@ -1337,6 +1348,7 @@ app.post(
                 message:
                     "Dokumen pendukung berhasil disimpan.",
                 dokumen: {
+                    id_bukti: idBukti,
                     nama_file: req.file.originalname,
                     id_pertanyaan: idPertanyaan,
                     id_kriteria: idKriteria,
@@ -1361,11 +1373,12 @@ app.post(
 
             console.error(
                 "Gagal menyimpan dokumen pendukung:",
-                error.message
+                error
             );
 
             return res.status(500).json({
                 message: "Gagal menyimpan dokumen pendukung.",
+                error: error.message,
             });
 
         } finally {
