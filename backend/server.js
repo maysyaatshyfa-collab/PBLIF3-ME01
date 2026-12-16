@@ -1130,9 +1130,10 @@ app.post("/api/jawaban-kuesioner", async (req, res) => {
     }
 });
 
-// ==================================================
-// SIMPAN DOKUMEN PENDUKUNG
-// ==================================================
+
+/* ==================================================
+   SIMPAN DOKUMEN PENDUKUNG
+================================================== */
 
 app.post(
     "/api/bukti-pendukung",
@@ -1145,17 +1146,21 @@ app.post(
             const nik = String(req.body.nik_penerima || "").trim();
             const idPertanyaan = Number(req.body.id_pertanyaan);
 
+            // Validasi NIK dan ID pertanyaan
             if (
                 !/^\d{16}$/.test(nik) ||
                 !Number.isInteger(idPertanyaan) ||
                 idPertanyaan <= 0
             ) {
                 await hapusFile(req.file?.path);
+
                 return res.status(400).json({
-                    message: "NIK penerima dan ID pertanyaan wajib diisi dengan benar.",
+                    message:
+                        "NIK penerima dan ID pertanyaan wajib diisi dengan benar.",
                 });
             }
 
+            // Validasi file
             if (!req.file) {
                 return res.status(400).json({
                     message: "File bukti pendukung wajib diunggah.",
@@ -1164,23 +1169,29 @@ app.post(
 
             connection = await db.getConnection();
 
+            // Pastikan penerima terdaftar
             const [penerima] = await connection.execute(
-                `SELECT nik FROM penerima WHERE nik = ? LIMIT 1`,
+                `SELECT nik
+                 FROM penerima
+                 WHERE nik = ?
+                 LIMIT 1`,
                 [nik]
             );
 
             if (penerima.length === 0) {
                 await hapusFile(req.file.path);
+
                 return res.status(404).json({
                     message: "Data calon penerima tidak ditemukan.",
                 });
             }
 
-            // ID kriteria dan aturan upload diambil dari pertanyaan terkait.
+            // Ambil informasi pertanyaan
             const [pertanyaanRows] = await connection.execute(
                 `SELECT
                     id_pertanyaan,
                     id_kriteria,
+                    tipe_jawaban,
                     tampilkan_upload_jika_ya,
                     upload_wajib,
                     label_upload
@@ -1192,6 +1203,7 @@ app.post(
 
             if (pertanyaanRows.length === 0) {
                 await hapusFile(req.file.path);
+
                 return res.status(404).json({
                     message: "Pertanyaan kuesioner tidak ditemukan.",
                 });
@@ -1200,61 +1212,43 @@ app.post(
             const pertanyaan = pertanyaanRows[0];
             const idKriteria = Number(pertanyaan.id_kriteria);
 
-            if (!Number(pertanyaan.tampilkan_upload_jika_ya)) {
+            // Pastikan pertanyaan menyediakan fasilitas upload
+            if (
+                !Number(pertanyaan.tampilkan_upload_jika_ya) &&
+                !Number(pertanyaan.upload_wajib)
+            ) {
                 await hapusFile(req.file.path);
+
                 return res.status(400).json({
-                    message: "Pertanyaan ini tidak menyediakan unggah bukti pendukung.",
+                    message:
+                        "Pertanyaan ini tidak menyediakan unggah bukti pendukung.",
                 });
             }
 
-            // Bukti hanya diterima jika jawaban untuk pertanyaan yang sama adalah Ya.
+            // Pastikan jawaban pertanyaan sudah tersimpan
             const [jawabanRows] = await connection.execute(
-    `SELECT nilai_jawaban
-     FROM jawaban_kuesioner
-     WHERE nik_penerima = ?
-       AND id_pertanyaan = ?`,
-    [nik, idPertanyaan]
-);
-
-const jawabanDiizinkan = jawabanRows.some((row) => {
-    let nilai = row.nilai_jawaban;
-
-    // Mendukung jawaban checkbox berbentuk JSON.
-    try {
-        const parsed = JSON.parse(nilai);
-
-        if (Array.isArray(parsed)) {
-            return parsed.some((item) =>
-                ["ya", "iya", "yes"].includes(
-                    String(item).trim().toLowerCase()
-                )
+                `SELECT nilai_jawaban
+                 FROM jawaban_kuesioner
+                 WHERE nik_penerima = ?
+                   AND id_pertanyaan = ?
+                 LIMIT 1`,
+                [nik, idPertanyaan]
             );
-        }
 
-        if (typeof parsed === "string") {
-            nilai = parsed;
-        }
-    } catch {
-        // Jawaban bukan JSON, gunakan nilai aslinya.
-    }
+            if (jawabanRows.length === 0) {
+                await hapusFile(req.file.path);
 
-    return ["ya", "iya", "yes"].includes(
-        String(nilai || "").trim().toLowerCase()
-    );
-});
+                return res.status(400).json({
+                    message:
+                        "Jawaban pertanyaan harus disimpan sebelum mengunggah bukti.",
+                });
+            }
 
-if (!jawabanDiizinkan) {
-    await hapusFile(req.file.path);
-
-    return res.status(400).json({
-        message: "Bukti hanya dapat diunggah untuk pertanyaan yang dijawab Ya.",
-    });
-}
-
+            // Mulai transaksi database
             await connection.beginTransaction();
             transactionStarted = true;
 
-            // Ambil file lama hanya untuk pertanyaan ini, bukan semua pertanyaan di kriterianya.
+            // Ambil dokumen lama untuk pertanyaan yang sama
             const [dokumenLama] = await connection.execute(
                 `SELECT path_file
                  FROM bukti_pendukung
@@ -1263,6 +1257,7 @@ if (!jawabanDiizinkan) {
                 [nik, idPertanyaan]
             );
 
+            // Hapus catatan dokumen lama
             await connection.execute(
                 `DELETE FROM bukti_pendukung
                  WHERE nik_penerima = ?
@@ -1270,8 +1265,11 @@ if (!jawabanDiizinkan) {
                 [nik, idPertanyaan]
             );
 
-            const pathPublik = `/uploads/bukti-pendukung/${req.file.filename}`;
+            // Buat path publik file
+            const pathPublik =
+                `/uploads/bukti-pendukung/${req.file.filename}`;
 
+            // Simpan dokumen baru
             await connection.execute(
                 `INSERT INTO bukti_pendukung (
                     nik_penerima,
@@ -1295,18 +1293,26 @@ if (!jawabanDiizinkan) {
                 ]
             );
 
+            // Simpan transaksi
             await connection.commit();
             transactionStarted = false;
 
-            // File lama dihapus setelah transaksi database berhasil.
+            // Hapus file lama setelah database berhasil
             for (const dokumen of dokumenLama) {
                 if (dokumen.path_file) {
-                    await hapusFile(path.join(uploadRoot, path.basename(dokumen.path_file)));
+                    const namaFileLama = path.basename(
+                        dokumen.path_file
+                    );
+
+                    await hapusFile(
+                        path.join(uploadRoot, namaFileLama)
+                    );
                 }
             }
 
             return res.status(201).json({
-                message: "Dokumen pendukung berhasil disimpan.",
+                message:
+                    "Dokumen pendukung berhasil disimpan.",
                 dokumen: {
                     nama_file: req.file.originalname,
                     id_pertanyaan: idPertanyaan,
@@ -1314,24 +1320,38 @@ if (!jawabanDiizinkan) {
                     path_file: pathPublik,
                 },
             });
+
         } catch (error) {
+            // Rollback jika transaksi gagal
             if (connection && transactionStarted) {
-                await connection.rollback().catch((rollbackError) => {
-                    console.error("Gagal rollback transaksi dokumen:", rollbackError.message);
-                });
+                await connection.rollback().catch(
+                    (rollbackError) => {
+                        console.error(
+                            "Gagal rollback transaksi dokumen:",
+                            rollbackError.message
+                        );
+                    }
+                );
             }
 
             await hapusFile(req.file?.path);
-            console.error("Gagal menyimpan dokumen pendukung:", error.message);
+
+            console.error(
+                "Gagal menyimpan dokumen pendukung:",
+                error.message
+            );
+
             return res.status(500).json({
                 message: "Gagal menyimpan dokumen pendukung.",
             });
+
         } finally {
-            if (connection) connection.release();
+            if (connection) {
+                connection.release();
+            }
         }
     }
 );
-
 
 /* ==================================================
    FINALISASI KUESIONER SEBELUM EVALUASI PAKAR
