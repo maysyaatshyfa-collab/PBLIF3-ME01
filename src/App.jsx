@@ -18,6 +18,8 @@ import KriteriaPage from "./pages/KriteriaPage";
 
 // Halaman autentikasi dan registrasi
 import LoginPage from "./pages/Loginpage";
+import LupaPassword from "./pages/LupaPassword";
+import ResetPassword from "./pages/ResetPassword";
 import RegisterOptionsPage from "./pages/RegisterOptionsPage";
 import RegisterMuzakkiPage from "./pages/RegisterMuzakkiPage";
 import FormDataDiri from "./pages/FormDataDiri";
@@ -65,7 +67,8 @@ function App() {
 
                 {/* LOGIN DAN REGISTRASI */}
                 <Route path="/login" element={<LoginPage />} />
-
+                <Route path="/lupa-password" element={<LupaPassword />}/>
+                <Route path="/reset-password" element={<ResetPassword />}/>
                 <Route
                     path="/register/options"
                     element={<RegisterOptionsPage />}
@@ -166,7 +169,7 @@ function App() {
 
                 {/* KELOLA PENGAJUAN */}
                 <Route
-                    path="/admin/daftar-pengajuan"
+                    path="/admin/pengajuan"
                     element={
                         <AdminLayout>
                             <DaftarPengajuan />
