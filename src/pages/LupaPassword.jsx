@@ -4,7 +4,7 @@ import { Mail, ArrowLeft, Send } from "lucide-react";
 import zakataraLogo from "../assets/zakatara-logo.png";
 import "../index.css";
 
-const API_URL = "http://localhost:5000/api";
+const API_URL = import.meta.env.VITE_API_URL;
 
 function LupaPassword() {
     const [email, setEmail] = useState("");
@@ -20,6 +20,11 @@ function LupaPassword() {
 
         if (!email.trim()) {
             setError("Silakan masukkan alamat email.");
+            return;
+        }
+
+        if (!API_URL) {
+            setError("Konfigurasi alamat server belum tersedia.");
             return;
         }
 
@@ -42,12 +47,17 @@ function LupaPassword() {
             const data = await response.json();
 
             if (!response.ok) {
-                throw new Error(data.message || "Gagal mengirim email.");
+                throw new Error(
+                    data.message || "Gagal mengirim email."
+                );
             }
 
             setPesan(data.message);
             setEmail("");
+
         } catch (err) {
+            console.error("Lupa password error:", err);
+
             setError(
                 err.message || "Terjadi kesalahan. Silakan coba lagi."
             );
