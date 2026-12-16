@@ -2687,7 +2687,11 @@ app.post("/api/jawaban-screening", async (req, res) => {
     let transactionStarted = false;
 
     try {
-        const { nik_penerima, id_screening, kode_kondisi } = req.body;
+        const {
+            nik_penerima,
+            id_screening,
+            kode_kondisi,
+        } = req.body;
 
         const nik = String(nik_penerima || "").trim();
         const idScreening = Number(id_screening);
@@ -2700,7 +2704,10 @@ app.post("/api/jawaban-screening", async (req, res) => {
         }
 
         // 2. Validasi ID screening
-        if (!Number.isInteger(idScreening) || idScreening <= 0) {
+        if (
+            !Number.isInteger(idScreening) ||
+            idScreening <= 0
+        ) {
             return res.status(400).json({
                 message: "ID screening tidak valid.",
             });
@@ -2714,19 +2721,43 @@ app.post("/api/jawaban-screening", async (req, res) => {
                 (kode) =>
                     typeof kode !== "string" ||
                     !kode.trim()
-            ) ||
-            new Set(kode_kondisi).size !== kode_kondisi.length
+            )
         ) {
             return res.status(400).json({
-                message: "Pilihan kondisi screening wajib diisi dengan benar.",
+                message: "Pilihan kondisi screening wajib diisi.",
+            });
+        }
+
+        // Bersihkan spasi sebelum memeriksa duplikasi
+        const kodeKondisi = kode_kondisi.map(
+            (kode) => kode.trim()
+        );
+
+        if (new Set(kodeKondisi).size !== kodeKondisi.length) {
+            return res.status(400).json({
+                message: "Pilihan kondisi tidak boleh duplikat.",
+            });
+        }
+
+        // 4. S1-I berarti tidak ada kondisi di atas.
+        // Pilihan ini tidak boleh digabung dengan kondisi lain.
+        if (
+            kodeKondisi.includes("S1-I") &&
+            kodeKondisi.length > 1
+        ) {
+            return res.status(400).json({
+                message:
+                    "Pilihan 'Tidak ada kondisi di atas' tidak boleh digabung dengan pilihan lain.",
             });
         }
 
         connection = await db.getConnection();
 
-        // 4. Pastikan penerima terdaftar
+        // 5. Pastikan penerima terdaftar
+        // Sekaligus mengambil jenis_data untuk membedakan
+        // akun Testing dan Asli.
         const [penerima] = await connection.execute(
-            `SELECT nik
+            `SELECT nik, jenis_data
              FROM penerima
              WHERE nik = ?
              LIMIT 1`,
@@ -2739,9 +2770,12 @@ app.post("/api/jawaban-screening", async (req, res) => {
             });
         }
 
-        // 5. Ambil pilihan kondisi yang tersedia
+        // 6. Ambil data screening
         const [screeningRows] = await connection.execute(
-            `SELECT opsi_kondisi
+            `SELECT
+                id_screening,
+                kode_screening,
+                opsi_kondisi
              FROM screening_kuesioner
              WHERE id_screening = ?
              LIMIT 1`,
@@ -2754,10 +2788,18 @@ app.post("/api/jawaban-screening", async (req, res) => {
             });
         }
 
+        // 7. Parse opsi kondisi
         let opsiKondisi = screeningRows[0].opsi_kondisi;
 
         if (typeof opsiKondisi === "string") {
-            opsiKondisi = JSON.parse(opsiKondisi);
+            try {
+                opsiKondisi = JSON.parse(opsiKondisi);
+            } catch {
+                return res.status(500).json({
+                    message:
+                        "Format pilihan screening pada database tidak valid.",
+                });
+            }
         }
 
         if (!Array.isArray(opsiKondisi)) {
@@ -2766,26 +2808,27 @@ app.post("/api/jawaban-screening", async (req, res) => {
             });
         }
 
-        // 6. Pastikan semua kode kondisi tersedia
+        // 8. Pastikan semua kode kondisi tersedia
         const kodeTersedia = opsiKondisi.map(
-            (item) => item.kode
+            (item) => String(item.kode || "").trim()
         );
 
-        const kodeValid = kode_kondisi.every(
-            (kode) => kodeTersedia.includes(kode.trim())
+        const kodeValid = kodeKondisi.every(
+            (kode) => kodeTersedia.includes(kode)
         );
 
         if (!kodeValid) {
             return res.status(400).json({
-                message: "Ada kode kondisi yang tidak tersedia pada screening.",
+                message:
+                    "Ada kode kondisi yang tidak tersedia pada screening.",
             });
         }
 
-        // 7. Simpan jawaban menggunakan transaksi
+        // 9. Mulai transaksi database
         await connection.beginTransaction();
         transactionStarted = true;
 
-        // Hapus jawaban screening lama agar tidak terjadi duplikasi
+        // Hapus jawaban lama milik NIK dan screening yang sama
         await connection.execute(
             `DELETE FROM jawaban_screening
              WHERE nik_penerima = ?
@@ -2793,28 +2836,30 @@ app.post("/api/jawaban-screening", async (req, res) => {
             [nik, idScreening]
         );
 
-        // Simpan setiap kondisi yang dipilih
-        for (const kode of kode_kondisi) {
+        // 10. Simpan jawaban terbaru
+        for (const kode of kodeKondisi) {
             await connection.execute(
                 `INSERT INTO jawaban_screening (
                     nik_penerima,
                     id_screening,
                     kode_kondisi
                 ) VALUES (?, ?, ?)`,
-                [nik, idScreening, kode.trim()]
+                [nik, idScreening, kode]
             );
         }
 
+        // 11. Simpan transaksi
         await connection.commit();
         transactionStarted = false;
 
         return res.status(201).json({
             message: "Jawaban screening berhasil disimpan.",
-            jumlah_jawaban: kode_kondisi.length,
+            jumlah_jawaban: kodeKondisi.length,
+            jenis_data: penerima[0].jenis_data,
             data: {
                 nik_penerima: nik,
                 id_screening: idScreening,
-                kode_kondisi,
+                kode_kondisi: kodeKondisi,
             },
         });
 
