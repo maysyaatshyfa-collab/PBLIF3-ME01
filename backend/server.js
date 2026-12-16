@@ -575,28 +575,25 @@ app.post("/api/penerima", async (req, res) => {
         // ==================================================
 
         const sql = `
-            INSERT INTO penerima (
-                nik,
-                nama_lengkap,
-                tempat_lahir,
-                tanggal_lahir,
-                usia,
-                jenis_kelamin,
-                email,
-                no_hp,
-                password_hash,
-                provinsi,
-                kota,
-                kecamatan,
-                kelurahan,
-                alamat_lengkap,
-                status_pernikahan,
-                jumlah_tanggungan,
-                pekerjaan,
-                jenis_data
-            )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        `;
+    INSERT INTO penerima (
+        nik,
+        nama_lengkap,
+        tempat_lahir,
+        tanggal_lahir,
+        usia,
+        jenis_kelamin,
+        email,
+        no_hp,
+        password_hash,
+        kecamatan,
+        kelurahan,
+        alamat_lengkap,
+        status_pernikahan,
+        jumlah_tanggungan,
+        pekerjaan
+    )
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+`;
 
         // ==================================================
         // 13. MENYIAPKAN DATA UNTUK DATABASE
@@ -620,8 +617,7 @@ app.post("/api/penerima", async (req, res) => {
             alamatValue,
             status_pernikahan || null,
             tanggungan,
-            String(pekerjaan).trim(),
-            "Asli",
+           pekerjaan || null,
         ];
 
         // ==================================================
