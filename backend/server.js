@@ -1332,6 +1332,123 @@ if (!jawabanDiizinkan) {
     }
 );
 
+
+/* ==================================================
+   FINALISASI KUESIONER SEBELUM EVALUASI PAKAR
+================================================== */
+
+app.post("/api/pakar/finalisasi/:nik", async (req, res) => {
+    try {
+        const nik = String(req.params.nik || "").trim();
+
+        if (!/^\d{16}$/.test(nik)) {
+            return res.status(400).json({
+                success: false,
+                message: "NIK tidak valid."
+            });
+        }
+
+        // 1. Pastikan penerima sudah memiliki jawaban
+        const [kriteriaRows] = await db.execute(
+            `SELECT DISTINCT id_kriteria
+             FROM jawaban_kuesioner
+             WHERE nik_penerima = ?`,
+            [nik]
+        );
+
+        if (kriteriaRows.length === 0) {
+            return res.status(400).json({
+                success: false,
+                message: "Belum ada jawaban kuesioner."
+            });
+        }
+
+        // Satu pengisian hanya boleh menggunakan satu kriteria/asnaf.
+        if (kriteriaRows.length > 1) {
+            return res.status(400).json({
+                success: false,
+                message: "Ditemukan jawaban dari lebih dari satu kelompok kriteria. Periksa kembali data kuesioner."
+            });
+        }
+
+        const idKriteria = kriteriaRows[0].id_kriteria;
+
+        // 2. Periksa pertanyaan wajib yang belum dijawab
+        const [pertanyaanBelumDijawab] = await db.execute(
+            `SELECT q.id_pertanyaan
+             FROM pertanyaan_kuesioner q
+             LEFT JOIN jawaban_kuesioner j
+                ON j.id_pertanyaan = q.id_pertanyaan
+                AND j.id_kriteria = q.id_kriteria
+                AND j.nik_penerima = ?
+             WHERE q.id_kriteria = ?
+                AND q.wajib_diisi = 1
+                AND (
+                    j.id_jawaban IS NULL
+                    OR TRIM(j.nilai_jawaban) = ''
+                )`,
+            [nik, idKriteria]
+        );
+
+        if (pertanyaanBelumDijawab.length > 0) {
+            return res.status(400).json({
+                success: false,
+                message: "Masih ada pertanyaan wajib yang belum dijawab.",
+                pertanyaan_belum_dijawab:
+                    pertanyaanBelumDijawab.map(item => item.id_pertanyaan)
+            });
+        }
+
+        // 3. Periksa bukti yang diwajibkan
+        // Bukti diwajibkan jika upload_wajib = 1
+        // dan jawaban penerima adalah Ya/Iya/Yes.
+        const [buktiBelumDiunggah] = await db.execute(
+            `SELECT q.id_pertanyaan
+             FROM pertanyaan_kuesioner q
+             INNER JOIN jawaban_kuesioner j
+                ON j.id_pertanyaan = q.id_pertanyaan
+                AND j.id_kriteria = q.id_kriteria
+                AND j.nik_penerima = ?
+             WHERE q.id_kriteria = ?
+                AND q.upload_wajib = 1
+                AND LOWER(TRIM(j.nilai_jawaban)) IN ('ya', 'iya', 'yes')
+                AND NOT EXISTS (
+                    SELECT 1
+                    FROM bukti_pendukung b
+                    WHERE b.nik_penerima = ?
+                      AND b.id_pertanyaan = q.id_pertanyaan
+                )`,
+            [nik, idKriteria, nik]
+        );
+
+        if (buktiBelumDiunggah.length > 0) {
+            return res.status(400).json({
+                success: false,
+                message: "Masih ada bukti pendukung wajib yang belum diunggah.",
+                bukti_belum_diunggah:
+                    buktiBelumDiunggah.map(item => item.id_pertanyaan)
+            });
+        }
+
+        // 4. Semua data sudah lengkap.
+        // Evaluasi IF-THEN akan dijalankan pada tahap berikutnya.
+        return res.status(200).json({
+            success: true,
+            siap_dievaluasi: true,
+            id_kriteria: idKriteria,
+            message: "Pengisian kuesioner dan bukti pendukung sudah lengkap. Data siap dievaluasi oleh sistem pakar."
+        });
+
+    } catch (error) {
+        console.error("Error finalisasi kuesioner:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Terjadi kesalahan saat memeriksa kelengkapan kuesioner."
+        });
+    }
+});
+
 // ==================================================
 // AMBIL INFORMASI PENGAJUAN CALON PENERIMA
 // ==================================================
