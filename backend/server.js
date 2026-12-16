@@ -853,81 +853,90 @@ app.get("/api/jawaban-kuesioner", async (req, res) => {
     }
 });
 
+
 // ==================================================
 // SIMPAN JAWABAN KUESIONER
 // ==================================================
 
-
 app.post("/api/jawaban-kuesioner", async (req, res) => {
     let connection;
-    let transactionStarted = false;
 
     try {
         const { nik_penerima, jawaban } = req.body;
+
         const nik = String(nik_penerima || "").trim();
 
+        // Validasi NIK
         if (!/^\d{16}$/.test(nik)) {
             return res.status(400).json({
-                message: "NIK penerima harus terdiri dari 16 digit.",
+                message: "NIK harus terdiri dari 16 digit."
             });
         }
 
+        // Validasi jawaban
         if (!Array.isArray(jawaban) || jawaban.length === 0) {
             return res.status(400).json({
-                message: "Jawaban kuesioner wajib diisi.",
+                message: "Jawaban kuesioner belum diisi."
             });
         }
 
-        // Setiap jawaban harus memiliki ID pertanyaan.
-        const jawabanValid = jawaban.map((item) => ({
-            id_pertanyaan: Number(item.id_pertanyaan),
-            nilai_jawaban: item.nilai_jawaban,
-        }));
+        // Validasi setiap jawaban
+        const daftarIdPertanyaan = new Set();
 
-        const idPertanyaan = jawabanValid.map(
-            (item) => item.id_pertanyaan
-        );
+        for (const item of jawaban) {
+            const idPertanyaan = Number(item.id_pertanyaan);
+            const nilaiJawaban = item.nilai_jawaban;
 
-        if (
-            jawabanValid.some(
-                (item) =>
-                    !Number.isInteger(item.id_pertanyaan) ||
-                    item.id_pertanyaan <= 0 ||
-                    item.nilai_jawaban === undefined ||
-                    item.nilai_jawaban === null ||
-                    (
-                        typeof item.nilai_jawaban === "string" &&
-                        item.nilai_jawaban.trim() === ""
-                    )
-            ) ||
-            new Set(idPertanyaan).size !== idPertanyaan.length
-        ) {
-            return res.status(400).json({
-                message: "ID pertanyaan atau nilai jawaban tidak valid.",
-            });
+            if (
+                !Number.isInteger(idPertanyaan) ||
+                idPertanyaan <= 0 ||
+                nilaiJawaban === undefined ||
+                nilaiJawaban === null ||
+                String(
+                    Array.isArray(nilaiJawaban)
+                        ? nilaiJawaban.join(",")
+                        : nilaiJawaban
+                ).trim() === ""
+            ) {
+                return res.status(400).json({
+                    message: "Terdapat jawaban kuesioner yang tidak valid."
+                });
+            }
+
+            if (daftarIdPertanyaan.has(idPertanyaan)) {
+                return res.status(400).json({
+                    message: "Terdapat pertanyaan yang dijawab lebih dari satu kali."
+                });
+            }
+
+            daftarIdPertanyaan.add(idPertanyaan);
         }
 
-        connection = await db.getConnection();
-
-        // Pastikan penerima terdaftar.
-        const [penerima] = await connection.execute(
-            `SELECT nik, nomor_pengajuan, token_verifikasi
+        // Ambil data penerima
+        const [penerimaRows] = await db.execute(
+            `SELECT nik, nama_lengkap, nomor_pengajuan, token_verifikasi
              FROM penerima
              WHERE nik = ?
              LIMIT 1`,
             [nik]
         );
 
-        if (penerima.length === 0) {
+        if (penerimaRows.length === 0) {
             return res.status(404).json({
-                message: "Data calon penerima tidak ditemukan.",
+                message: "Data penerima tidak ditemukan."
             });
         }
 
-        // Ambil pertanyaan dan kriteria langsung dari database.
-        const placeholders = idPertanyaan.map(() => "?").join(", ");
+        const penerima = penerimaRows[0];
 
-        const [pertanyaanRows] = await connection.execute(
+        // Ambil data pertanyaan
+        const idPertanyaanList = jawaban.map(item =>
+            Number(item.id_pertanyaan)
+        );
+
+        const placeholders = idPertanyaanList.map(() => "?").join(",");
+
+        const [pertanyaanRows] = await db.execute(
             `SELECT
                 id_pertanyaan,
                 id_kriteria,
@@ -936,183 +945,195 @@ app.post("/api/jawaban-kuesioner", async (req, res) => {
                 wajib_diisi
              FROM pertanyaan_kuesioner
              WHERE id_pertanyaan IN (${placeholders})`,
-            idPertanyaan
+            idPertanyaanList
         );
 
-        if (pertanyaanRows.length !== idPertanyaan.length) {
+        if (pertanyaanRows.length !== jawaban.length) {
             return res.status(400).json({
-                message: "Ada ID pertanyaan yang tidak ditemukan.",
+                message: "Ada pertanyaan yang tidak ditemukan."
             });
         }
 
+        // Validasi dan siapkan jawaban
         const pertanyaanMap = new Map(
-            pertanyaanRows.map((item) => [
+            pertanyaanRows.map(item => [
                 Number(item.id_pertanyaan),
-                item,
+                item
             ])
         );
 
         const jawabanUntukDisimpan = [];
 
-        for (const item of jawabanValid) {
-            const pertanyaan = pertanyaanMap.get(
-                item.id_pertanyaan
-            );
+        for (const item of jawaban) {
+            const idPertanyaan = Number(item.id_pertanyaan);
+            const pertanyaan = pertanyaanMap.get(idPertanyaan);
 
-            const nilai = item.nilai_jawaban;
+            if (!pertanyaan) {
+                return res.status(400).json({
+                    message: `Pertanyaan dengan ID ${idPertanyaan} tidak ditemukan.`
+                });
+            }
 
+            let nilaiJawaban = item.nilai_jawaban;
+
+            // Checkbox dapat dikirim sebagai array
+            if (Array.isArray(nilaiJawaban)) {
+                nilaiJawaban = JSON.stringify(nilaiJawaban);
+            } else {
+                nilaiJawaban = String(nilaiJawaban).trim();
+            }
+
+            if (!nilaiJawaban) {
+                return res.status(400).json({
+                    message: "Jawaban tidak boleh kosong."
+                });
+            }
+
+            // Validasi panjang karena kolom nilai_jawaban VARCHAR(255)
+            if (nilaiJawaban.length > 255) {
+                return res.status(400).json({
+                    message: `Jawaban pertanyaan nomor ${idPertanyaan} terlalu panjang.`
+                });
+            }
+
+            // Validasi pilihan jawaban jika tersedia
             let opsi = pertanyaan.opsi_jawaban;
 
             if (typeof opsi === "string") {
                 try {
                     opsi = JSON.parse(opsi);
                 } catch {
-                    opsi = [];
+                    opsi = null;
                 }
             }
 
-            // Normalisasi pilihan, tanpa membedakan huruf besar/kecil.
+            const tipe = String(
+                pertanyaan.tipe_jawaban || ""
+            ).toLowerCase();
+
             if (
-                ["pilihan", "dropdown"].includes(
-                    pertanyaan.tipe_jawaban
-                )
+                opsi &&
+                Array.isArray(opsi) &&
+                ["pilihan", "dropdown", "select", "radio"].includes(tipe)
             ) {
-                if (!Array.isArray(opsi)) {
+                if (!opsi.includes(nilaiJawaban)) {
                     return res.status(400).json({
-                        message:
-                            `Pilihan pertanyaan ID ${item.id_pertanyaan} tidak valid.`,
+                        message: `Pilihan jawaban pertanyaan nomor ${idPertanyaan} tidak valid.`
                     });
                 }
-
-                const pilihanCocok = opsi.find(
-                    (pilihan) =>
-                        String(pilihan).toLowerCase() ===
-                        String(nilai).trim().toLowerCase()
-                );
-
-                if (pilihanCocok === undefined) {
-                    return res.status(400).json({
-                        message:
-                            `Jawaban tidak sesuai pilihan pertanyaan ID ${item.id_pertanyaan}.`,
-                    });
-                }
-
-                jawabanUntukDisimpan.push({
-                    id_pertanyaan: Number(item.id_pertanyaan),
-                    id_kriteria: Number(pertanyaan.id_kriteria),
-                    nilai_jawaban: String(pilihanCocok),
-                });
-
-                continue;
             }
 
-            // Checkbox menyimpan beberapa pilihan sebagai JSON.
-            if (pertanyaan.tipe_jawaban === "checkbox") {
+            if (
+                tipe === "checkbox" &&
+                opsi &&
+                Array.isArray(opsi)
+            ) {
+                let pilihanCheckbox;
+
+                try {
+                    pilihanCheckbox = JSON.parse(nilaiJawaban);
+                } catch {
+                    return res.status(400).json({
+                        message: `Format jawaban checkbox pertanyaan nomor ${idPertanyaan} tidak valid.`
+                    });
+                }
+
                 if (
-                    !Array.isArray(nilai) ||
-                    !Array.isArray(opsi) ||
-                    nilai.length === 0 ||
-                    nilai.some(
-                        (pilihan) =>
-                            !opsi.some(
-                                (opsiItem) =>
-                                    String(opsiItem) ===
-                                    String(pilihan)
-                            )
-                    )
+                    !Array.isArray(pilihanCheckbox) ||
+                    pilihanCheckbox.some(pilihan => !opsi.includes(pilihan))
                 ) {
                     return res.status(400).json({
-                        message:
-                            `Jawaban checkbox pertanyaan ID ${item.id_pertanyaan} tidak valid.`,
+                        message: `Pilihan checkbox pertanyaan nomor ${idPertanyaan} tidak valid.`
                     });
                 }
-
-                jawabanUntukDisimpan.push({
-                    id_pertanyaan: Number(item.id_pertanyaan),
-                    id_kriteria: Number(pertanyaan.id_kriteria),
-                    nilai_jawaban: JSON.stringify(nilai),
-                });
-
-                continue;
-            }
-
-            // Tipe lain disimpan sebagai teks.
-            if (
-                !["singkat", "paragraf", "tanggal", "waktu", "skala", "file"].includes(
-                    pertanyaan.tipe_jawaban
-                ) ||
-                typeof nilai !== "string" ||
-                nilai.trim() === ""
-            ) {
-                return res.status(400).json({
-                    message:
-                        `Format jawaban pertanyaan ID ${item.id_pertanyaan} tidak valid.`,
-                });
             }
 
             jawabanUntukDisimpan.push({
-                id_pertanyaan: Number(item.id_pertanyaan),
-                id_kriteria: Number(pertanyaan.id_kriteria),
-                nilai_jawaban: nilai.trim(),
+                id_pertanyaan: idPertanyaan,
+                id_kriteria: pertanyaan.id_kriteria,
+                nilai_jawaban: nilaiJawaban
             });
         }
 
-        // Mulai transaksi setelah seluruh jawaban divalidasi.
+        // Mulai transaksi database
+        connection = await db.getConnection();
         await connection.beginTransaction();
-        transactionStarted = true;
 
+        // Hapus jawaban lama milik penerima
         await connection.execute(
             `DELETE FROM jawaban_kuesioner
              WHERE nik_penerima = ?`,
             [nik]
         );
 
+        // Ambil ID jawaban terbesar
+        const [maxIdRows] = await connection.execute(
+            `SELECT COALESCE(MAX(id_jawaban), 0) AS max_id
+             FROM jawaban_kuesioner`
+        );
+
+        let idJawaban = Number(maxIdRows[0].max_id) + 1;
+
+        // Simpan jawaban dengan ID manual
         for (const item of jawabanUntukDisimpan) {
             await connection.execute(
                 `INSERT INTO jawaban_kuesioner (
+                    id_jawaban,
                     nik_penerima,
                     id_pertanyaan,
                     id_kriteria,
                     nilai_jawaban
-                ) VALUES (?, ?, ?, ?)`,
+                ) VALUES (?, ?, ?, ?, ?)`,
                 [
+                    idJawaban,
                     nik,
                     item.id_pertanyaan,
                     item.id_kriteria,
-                    item.nilai_jawaban,
+                    item.nilai_jawaban
                 ]
             );
+
+            idJawaban++;
         }
 
+        // Buat nomor pengajuan dan token jika belum tersedia
         const nomorPengajuan =
-            penerima[0].nomor_pengajuan || buatNomorPengajuan();
+            penerima.nomor_pengajuan || buatNomorPengajuan();
 
         const tokenVerifikasi =
-            penerima[0].token_verifikasi || buatTokenVerifikasi();
+            penerima.token_verifikasi || buatTokenVerifikasi();
 
+        // Perbarui data pengajuan penerima
         await connection.execute(
             `UPDATE penerima
-             SET nomor_pengajuan = ?,
-                 token_verifikasi = ?
+             SET
+                nomor_pengajuan = ?,
+                token_verifikasi = ?
              WHERE nik = ?`,
-            [nomorPengajuan, tokenVerifikasi, nik]
+            [
+                nomorPengajuan,
+                tokenVerifikasi,
+                nik
+            ]
         );
 
+        // Simpan transaksi
         await connection.commit();
-        transactionStarted = false;
 
         return res.status(201).json({
             message: "Jawaban kuesioner berhasil disimpan.",
             jumlah_jawaban: jawabanUntukDisimpan.length,
             pengajuan: {
-                nik_penerima: nik,
+                nik: nik,
+                nama_lengkap: penerima.nama_lengkap,
                 nomor_pengajuan: nomorPengajuan,
-                token_verifikasi: tokenVerifikasi,
-            },
+                token_verifikasi: tokenVerifikasi
+            }
         });
+
     } catch (error) {
-        if (connection && transactionStarted) {
-            await connection.rollback().catch(() => {});
+        if (connection) {
+            await connection.rollback();
         }
 
         console.error(
@@ -1122,7 +1143,9 @@ app.post("/api/jawaban-kuesioner", async (req, res) => {
 
         return res.status(500).json({
             message: "Gagal menyimpan jawaban kuesioner.",
+            error: error.message
         });
+
     } finally {
         if (connection) {
             connection.release();
