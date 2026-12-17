@@ -8,7 +8,7 @@ const daftarGolongan = [
     "Fakir",
     "Miskin",
     "Amil",
-    "Muallaf",
+    "Mualaf",
     "Riqab",
     "Gharim",
     "Fisabilillah",
@@ -22,6 +22,8 @@ function DetailPengajuan() {
     const [pengajuan, setPengajuan] = useState(null);
     const [jawabanKuesioner, setJawabanKuesioner] = useState([]);
     const [dokumenPendukung, setDokumenPendukung] = useState([]);
+    const [evaluasiPakar, setEvaluasiPakar] = useState(null);
+    const [detailHasilPakar, setDetailHasilPakar] = useState([]);
 
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
@@ -67,9 +69,7 @@ function DetailPengajuan() {
                 setError("");
 
                 if (!id) {
-                    throw new Error(
-                        "NIK pengajuan tidak ditemukan."
-                    );
+                    throw new Error("NIK pengajuan tidak ditemukan.");
                 }
 
                 const response = await fetch(
@@ -80,17 +80,14 @@ function DetailPengajuan() {
 
                 if (!response.ok) {
                     throw new Error(
-                        result.message ||
-                        "Gagal mengambil detail pengajuan."
+                        result.message || "Gagal mengambil detail pengajuan."
                     );
                 }
 
                 const dataPengajuan = result.pengajuan;
 
                 if (!dataPengajuan) {
-                    throw new Error(
-                        "Data pengajuan tidak ditemukan."
-                    );
+                    throw new Error("Data pengajuan tidak ditemukan.");
                 }
 
                 if (!isMounted) return;
@@ -109,9 +106,16 @@ function DetailPengajuan() {
                         : []
                 );
 
+                setEvaluasiPakar(result.evaluasi_pakar || null);
+
+                setDetailHasilPakar(
+                    Array.isArray(result.detail_hasil_pakar)
+                        ? result.detail_hasil_pakar
+                        : []
+                );
+
                 setGolongan(
-                    dataPengajuan.golongan_mustahik ||
-                    "Fakir"
+                    dataPengajuan.golongan_mustahik || "Fakir"
                 );
 
                 setHasil(
@@ -122,15 +126,10 @@ function DetailPengajuan() {
                         : ""
                 );
 
-                setCatatan(
-                    dataPengajuan.catatan_admin || ""
-                );
+                setCatatan(dataPengajuan.catatan_admin || "");
 
             } catch (err) {
-                console.error(
-                    "Gagal mengambil detail pengajuan:",
-                    err
-                );
+                console.error("Gagal mengambil detail pengajuan:", err);
 
                 if (isMounted) {
                     setError(
@@ -161,9 +160,7 @@ function DetailPengajuan() {
 
         const date = new Date(tanggal);
 
-        if (Number.isNaN(date.getTime())) {
-            return "-";
-        }
+        if (Number.isNaN(date.getTime())) return "-";
 
         return date.toLocaleDateString("id-ID", {
             day: "2-digit",
@@ -181,9 +178,7 @@ function DetailPengajuan() {
 
         return String(nilai)
             .replaceAll("_", " ")
-            .replace(/\b\w/g, (huruf) =>
-                huruf.toUpperCase()
-            );
+            .replace(/\b\w/g, (huruf) => huruf.toUpperCase());
     }
 
     // =========================================
@@ -205,6 +200,19 @@ function DetailPengajuan() {
 
         if (typeof nilai === "object") {
             return JSON.stringify(nilai);
+        }
+
+        // Mengubah JSON checkbox menjadi teks yang mudah dibaca
+        if (typeof nilai === "string") {
+            try {
+                const parsed = JSON.parse(nilai);
+
+                if (Array.isArray(parsed)) {
+                    return parsed.join(", ");
+                }
+            } catch {
+                // Nilai bukan JSON, tampilkan seperti biasa
+            }
         }
 
         return String(nilai);
@@ -250,8 +258,7 @@ function DetailPengajuan() {
 
         if (!hasil) {
             setNotification({
-                message:
-                    "Silakan pilih hasil verifikasi terlebih dahulu.",
+                message: "Silakan pilih hasil verifikasi terlebih dahulu.",
                 type: "error",
             });
             return;
@@ -259,8 +266,7 @@ function DetailPengajuan() {
 
         if (!golongan) {
             setNotification({
-                message:
-                    "Silakan pilih golongan mustahik.",
+                message: "Silakan pilih golongan mustahik.",
                 type: "error",
             });
             return;
@@ -268,8 +274,7 @@ function DetailPengajuan() {
 
         if (!pengajuan?.nik) {
             setNotification({
-                message:
-                    "NIK pengajuan tidak ditemukan.",
+                message: "NIK pengajuan tidak ditemukan.",
                 type: "error",
             });
             return;
@@ -311,47 +316,25 @@ function DetailPengajuan() {
 
             if (!response.ok) {
                 throw new Error(
-                    result.message ||
-                    "Gagal menyimpan hasil verifikasi."
+                    result.message || "Gagal menyimpan hasil verifikasi."
                 );
             }
 
-            // =========================================
-            // UPDATE DATA PENGAJUAN
-            // =========================================
-
             setPengajuan((previous) => ({
                 ...previous,
-                status_pengajuan:
-                    result.status_pengajuan || hasil,
-                status_akun:
-                    result.status_akun ||
-                    previous.status_akun,
+                status_pengajuan: result.status_pengajuan || hasil,
+                status_akun: result.status_akun || previous.status_akun,
                 golongan_mustahik:
-                    result.golongan_mustahik ||
-                    golongan,
-                catatan_admin:
-                    result.catatan_admin ?? catatan,
+                    result.golongan_mustahik || golongan,
+                catatan_admin: result.catatan_admin ?? catatan,
                 tanggal_verifikasi:
                     result.tanggal_verifikasi ||
                     previous.tanggal_verifikasi,
             }));
 
-            setHasil(
-                result.status_pengajuan || hasil
-            );
-
-            setGolongan(
-                result.golongan_mustahik || golongan
-            );
-
-            setCatatan(
-                result.catatan_admin ?? catatan
-            );
-
-            // =========================================
-            // NOTIFIKASI BERHASIL
-            // =========================================
+            setHasil(result.status_pengajuan || hasil);
+            setGolongan(result.golongan_mustahik || golongan);
+            setCatatan(result.catatan_admin ?? catatan);
 
             setNotification({
                 message:
@@ -360,20 +343,12 @@ function DetailPengajuan() {
                 type: "success",
             });
 
-            // =========================================
-            // PINDAH KE DAFTAR PENGAJUAN
-            // SETELAH NOTIFIKASI MUNCUL 2 DETIK
-            // =========================================
-
             setTimeout(() => {
                 navigate("/admin/pengajuan");
             }, 2000);
 
         } catch (err) {
-            console.error(
-                "Gagal menyimpan verifikasi:",
-                err
-            );
+            console.error("Gagal menyimpan verifikasi:", err);
 
             setNotification({
                 message:
@@ -411,54 +386,19 @@ function DetailPengajuan() {
                         <Link to="/admin/pengajuan">
                             Daftar Pengajuan
                         </Link>
-
                         <span>/</span>
-
                         <span>Detail Pemeriksaan</span>
                     </div>
 
                     <div className="pengajuan-empty">
                         <h3>Data pengajuan tidak ditemukan</h3>
-
-                        <p>
-                            {error || "Data tidak tersedia."}
-                        </p>
+                        <p>{error || "Data tidak tersedia."}</p>
 
                         <Link to="/admin/pengajuan">
                             Kembali ke Daftar Pengajuan
                         </Link>
                     </div>
                 </div>
-
-                {notification.message && (
-                    <div
-                        className={`detail-notification ${notification.type}`}
-                        role="alert"
-                    >
-                        <div className="detail-notification-content">
-                            <span className="detail-notification-icon">
-                                {notification.type === "success"
-                                    ? "✓"
-                                    : "!"}
-                            </span>
-
-                            <span>{notification.message}</span>
-                        </div>
-
-                        <button
-                            type="button"
-                            onClick={() =>
-                                setNotification({
-                                    message: "",
-                                    type: "",
-                                })
-                            }
-                            aria-label="Tutup notifikasi"
-                        >
-                            ×
-                        </button>
-                    </div>
-                )}
             </>
         );
     }
@@ -477,9 +417,7 @@ function DetailPengajuan() {
                     <Link to="/admin/pengajuan">
                         Daftar Pengajuan
                     </Link>
-
                     <span>/</span>
-
                     <span>Detail Pemeriksaan</span>
                 </div>
 
@@ -487,7 +425,6 @@ function DetailPengajuan() {
 
                 <header className="detail-page-header">
                     <h1>Pemeriksaan Pengajuan</h1>
-
                     <p>
                         Periksa jawaban dan dokumen calon mustahik
                         sebelum menentukan hasil verifikasi.
@@ -499,53 +436,37 @@ function DetailPengajuan() {
                 <section className="detail-section">
                     <div className="detail-section-heading">
                         <span className="detail-step">i</span>
-
                         <div>
                             <h2>Informasi Calon Mustahik</h2>
-
-                            <p>
-                                Informasi dasar calon penerima zakat.
-                            </p>
+                            <p>Informasi dasar calon penerima zakat.</p>
                         </div>
                     </div>
 
                     <div className="detail-info-grid">
                         <div className="detail-info-item">
                             <span>Nomor Pengajuan</span>
-                            <strong>
-                                {pengajuan.nomor_pengajuan || "-"}
-                            </strong>
+                            <strong>{pengajuan.nomor_pengajuan || "-"}</strong>
                         </div>
 
                         <div className="detail-info-item">
                             <span>Nama Calon Mustahik</span>
-                            <strong>
-                                {pengajuan.nama_lengkap || "-"}
-                            </strong>
+                            <strong>{pengajuan.nama_lengkap || "-"}</strong>
                         </div>
 
                         <div className="detail-info-item">
                             <span>NIK</span>
-                            <strong>
-                                {pengajuan.nik || "-"}
-                            </strong>
+                            <strong>{pengajuan.nik || "-"}</strong>
                         </div>
 
                         <div className="detail-info-item">
                             <span>Tanggal Pengajuan</span>
-                            <strong>
-                                {formatTanggal(
-                                    pengajuan.created_at
-                                )}
-                            </strong>
+                            <strong>{formatTanggal(pengajuan.created_at)}</strong>
                         </div>
 
                         <div className="detail-info-item">
                             <span>Status Pengajuan</span>
                             <strong className="detail-status">
-                                {formatStatus(
-                                    pengajuan.status_pengajuan
-                                )}
+                                {formatStatus(pengajuan.status_pengajuan)}
                             </strong>
                         </div>
                     </div>
@@ -556,7 +477,6 @@ function DetailPengajuan() {
                 <section className="detail-section">
                     <div className="detail-section-heading">
                         <span className="detail-step">1</span>
-
                         <div>
                             <h2>Pemeriksaan Jawaban Kuesioner</h2>
                             <p>
@@ -571,18 +491,16 @@ function DetailPengajuan() {
                             jawabanKuesioner.map((item, index) => (
                                 <div
                                     className="detail-question"
-                                    key={`jawaban-${item.id_jawaban ?? item.id_pertanyaan ?? item.id_kriteria ?? "item"}-${index}`}
+                                    key={`jawaban-${item.id_jawaban ?? item.id_pertanyaan ?? index}`}
                                 >
                                     <p>
-                                        {item.nama_kriteria ||
-                                            item.pertanyaan ||
-                                            `Kriteria ${index + 1}`}
+                                        {item.pertanyaan ||
+                                            item.nama_kriteria ||
+                                            `Pertanyaan ${index + 1}`}
                                     </p>
 
                                     <strong className="detail-answer">
-                                        {formatJawaban(
-                                            item.nilai_jawaban
-                                        )}
+                                        {formatJawaban(item.nilai_jawaban)}
                                     </strong>
                                 </div>
                             ))
@@ -600,12 +518,10 @@ function DetailPengajuan() {
                 <section className="detail-section">
                     <div className="detail-section-heading">
                         <span className="detail-step">2</span>
-
                         <div>
                             <h2>Dokumen Calon Mustahik</h2>
                             <p>
-                                Periksa dokumen pendukung yang telah
-                                diunggah.
+                                Periksa dokumen pendukung yang telah diunggah.
                             </p>
                         </div>
                     </div>
@@ -624,29 +540,24 @@ function DetailPengajuan() {
                                 const pertanyaanDokumen =
                                     jawabanKuesioner.find(
                                         (jawaban) =>
-                                            Number(
-                                                jawaban.id_pertanyaan
-                                            ) === Number(
-                                                item.id_pertanyaan
-                                            )
+                                            Number(jawaban.id_pertanyaan) ===
+                                            Number(item.id_pertanyaan)
                                     );
 
                                 return (
                                     <div
                                         className="detail-document"
-                                        key={`dokumen-${item.id_bukti ?? "item"}-${index}`}
+                                        key={`dokumen-${item.id_bukti ?? index}`}
                                     >
                                         <div className="detail-document-icon">
                                             FILE
                                         </div>
 
                                         <div className="detail-document-info">
-                                            <strong>
-                                                {namaDokumen}
-                                            </strong>
-
+                                            <strong>{namaDokumen}</strong>
                                             <span>
                                                 {pertanyaanDokumen?.pertanyaan ||
+                                                    item.pertanyaan ||
                                                     "Dokumen pendukung calon mustahik"}
                                             </span>
                                         </div>
@@ -661,9 +572,7 @@ function DetailPengajuan() {
                                                 Lihat Dokumen
                                             </a>
                                         ) : (
-                                            <span>
-                                                File belum tersedia
-                                            </span>
+                                            <span>File belum tersedia</span>
                                         )}
                                     </div>
                                 );
@@ -682,7 +591,6 @@ function DetailPengajuan() {
                 <section className="detail-section">
                     <div className="detail-section-heading">
                         <span className="detail-step">3</span>
-
                         <div>
                             <h2>Penentuan Golongan Mustahik</h2>
                             <p>
@@ -694,12 +602,44 @@ function DetailPengajuan() {
 
                     <div className="detail-system-result">
                         <span>Hasil Sistem Pakar</span>
+
                         <strong>{hasilSistem}</strong>
 
                         <p>
-                            Hasil ini merupakan rekomendasi sistem
-                            berdasarkan jawaban kuesioner.
+                            {evaluasiPakar
+                                ? `Status evaluasi: ${formatStatus(
+                                    evaluasiPakar.status_evaluasi
+                                )}`
+                                : "Belum terdapat data evaluasi sistem pakar."}
                         </p>
+
+                        {detailHasilPakar.length > 0 && (
+                            <div className="detail-system-reasons">
+                                <strong>Detail hasil aturan:</strong>
+
+                                {detailHasilPakar.map((item, index) => (
+                                    <div
+                                        key={`${item.id_aturan}-${index}`}
+                                    >
+                                        <p>
+                                            <strong>
+                                                {item.nama_asnaf || "Golongan"}
+                                            </strong>
+                                        </p>
+
+                                        {item.alasan && (
+                                            <p>{item.alasan}</p>
+                                        )}
+
+                                        {item.id_aturan && (
+                                            <small>
+                                                Kode aturan ID: {item.id_aturan}
+                                            </small>
+                                        )}
+                                    </div>
+                                ))}
+                            </div>
+                        )}
                     </div>
 
                     <div className="detail-form-field">
@@ -710,9 +650,7 @@ function DetailPengajuan() {
                         <select
                             id="golongan"
                             value={golongan}
-                            onChange={(e) =>
-                                setGolongan(e.target.value)
-                            }
+                            onChange={(e) => setGolongan(e.target.value)}
                         >
                             {daftarGolongan.map((nama) => (
                                 <option key={nama} value={nama}>
@@ -733,7 +671,6 @@ function DetailPengajuan() {
                 <section className="detail-section">
                     <div className="detail-section-heading">
                         <span className="detail-step">4</span>
-
                         <div>
                             <h2>Hasil Verifikasi Admin</h2>
                             <p>
@@ -759,9 +696,7 @@ function DetailPengajuan() {
                                     name="hasil"
                                     value="Diterima"
                                     checked={hasil === "Diterima"}
-                                    onChange={(e) =>
-                                        setHasil(e.target.value)
-                                    }
+                                    onChange={(e) => setHasil(e.target.value)}
                                 />
 
                                 <span>
@@ -784,9 +719,7 @@ function DetailPengajuan() {
                                     name="hasil"
                                     value="Ditolak"
                                     checked={hasil === "Ditolak"}
-                                    onChange={(e) =>
-                                        setHasil(e.target.value)
-                                    }
+                                    onChange={(e) => setHasil(e.target.value)}
                                 />
 
                                 <span>
@@ -800,16 +733,12 @@ function DetailPengajuan() {
                     </div>
 
                     <div className="detail-form-field">
-                        <label htmlFor="catatan">
-                            Catatan Admin
-                        </label>
+                        <label htmlFor="catatan">Catatan Admin</label>
 
                         <textarea
                             id="catatan"
                             value={catatan}
-                            onChange={(e) =>
-                                setCatatan(e.target.value)
-                            }
+                            onChange={(e) => setCatatan(e.target.value)}
                             rows={4}
                             placeholder="Tuliskan alasan atau catatan hasil pemeriksaan..."
                         />
@@ -848,9 +777,7 @@ function DetailPengajuan() {
                 >
                     <div className="detail-notification-content">
                         <span className="detail-notification-icon">
-                            {notification.type === "success"
-                                ? "✓"
-                                : "!"}
+                            {notification.type === "success" ? "✓" : "!"}
                         </span>
 
                         <span>{notification.message}</span>
