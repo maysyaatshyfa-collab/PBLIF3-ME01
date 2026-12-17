@@ -170,6 +170,35 @@ function Pengajuan() {
         ? informasiEvaluasi[evaluasiPakar.status_evaluasi]
         : null;
 
+    // Tema hasil rekomendasi berdasarkan status pengajuan.
+    const temaHasilPakar =
+        status === "Diterima"
+            ? {
+                background: "#E8F8EE",
+                border: "#16A34A",
+                heading: "#166534",
+                text: "#166534",
+                label: "PENGAJUAN TELAH DISETUJUI ADMIN",
+                icon: "✓",
+            }
+            : status === "Ditolak"
+                ? {
+                    background: "#FEECEC",
+                    border: "#DC2626",
+                    heading: "#991B1B",
+                    text: "#991B1B",
+                    label: "PENGAJUAN DITOLAK ADMIN",
+                    icon: "!",
+                }
+                : {
+                    background: "#FFF5DB",
+                    border: "#F59E0B",
+                    heading: "#92400E",
+                    text: "#78350F",
+                    label: "REKOMENDASI MENUNGGU VERIFIKASI",
+                    icon: "◷",
+                };
+
     return (
         <div className="pengajuan-page">
             <Navbar />
@@ -281,35 +310,128 @@ function Pengajuan() {
                                             "Hasil evaluasi memerlukan pemeriksaan lebih lanjut."}
                                     </p>
 
-                                    {/* HASIL ASNAF */}
+                                    {/* HASIL REKOMENDASI SISTEM PAKAR */}
                                     {detailHasilPakar.length > 0 && (
-                                        <div className="catatan-admin">
-                                            <h3>Indikasi Golongan Asnaf</h3>
-
-                                            {detailHasilPakar.map((item) => (
-                                                <div
-                                                    key={item.id_hasil}
-                                                    className="info-item"
+                                        <div
+                                            style={{
+                                                background: temaHasilPakar.background,
+                                                border: `2px solid ${temaHasilPakar.border}`,
+                                                borderLeft: `8px solid ${temaHasilPakar.border}`,
+                                                borderRadius: "14px",
+                                                padding: "24px",
+                                                margin: "24px 0",
+                                                boxShadow:
+                                                    "0 4px 14px rgba(0,0,0,0.06)",
+                                            }}
+                                        >
+                                            <div
+                                                style={{
+                                                    display: "flex",
+                                                    alignItems: "center",
+                                                    flexWrap: "wrap",
+                                                    gap: "10px",
+                                                    marginBottom: "18px",
+                                                }}
+                                            >
+                                                <span
                                                     style={{
-                                                        display: "block",
-                                                        marginBottom: "16px",
+                                                        fontSize: "28px",
+                                                        color: temaHasilPakar.heading,
                                                     }}
                                                 >
-                                                    <strong>
+                                                    🧠
+                                                </span>
+
+                                                <strong
+                                                    style={{
+                                                        fontSize: "18px",
+                                                        color: temaHasilPakar.heading,
+                                                    }}
+                                                >
+                                                    HASIL REKOMENDASI SISTEM PAKAR
+                                                </strong>
+                                            </div>
+
+                                            <div
+                                                style={{
+                                                    display: "inline-block",
+                                                    background: temaHasilPakar.border,
+                                                    color: "#FFFFFF",
+                                                    padding: "7px 14px",
+                                                    borderRadius: "20px",
+                                                    fontSize: "12px",
+                                                    fontWeight: "bold",
+                                                    marginBottom: "16px",
+                                                }}
+                                            >
+                                                {temaHasilPakar.icon}{" "}
+                                                {temaHasilPakar.label}
+                                            </div>
+
+                                            {detailHasilPakar.map((item) => (
+                                                <div key={item.id_hasil}>
+                                                    <div
+                                                        style={{
+                                                            fontSize: "13px",
+                                                            fontWeight: "700",
+                                                            color: temaHasilPakar.text,
+                                                            marginBottom: "5px",
+                                                            letterSpacing: "1px",
+                                                        }}
+                                                    >
+                                                        GOLONGAN ASNAF YANG
+                                                        DIREKOMENDASIKAN
+                                                    </div>
+
+                                                    <h2
+                                                        style={{
+                                                            fontSize:
+                                                                "clamp(32px, 5vw, 46px)",
+                                                            fontWeight: "800",
+                                                            color: temaHasilPakar.heading,
+                                                            margin: "0 0 12px",
+                                                            lineHeight: "1.2",
+                                                        }}
+                                                    >
                                                         {daftarAsnaf[item.id_asnaf] ||
                                                             `Asnaf ID: ${item.id_asnaf}`}
-                                                    </strong>
+                                                    </h2>
 
-                                                    <p>
+                                                    <p
+                                                        style={{
+                                                            fontSize: "15px",
+                                                            lineHeight: "1.8",
+                                                            color: temaHasilPakar.text,
+                                                            margin: "0 0 12px",
+                                                        }}
+                                                    >
                                                         {item.alasan ||
-                                                            "Belum ada keterangan evaluasi."}
+                                                            "Sistem menemukan indikasi berdasarkan hasil evaluasi."}
                                                     </p>
+
+                                                    <div
+                                                        style={{
+                                                            borderTop: `1px solid ${temaHasilPakar.border}`,
+                                                            paddingTop: "12px",
+                                                            marginTop: "12px",
+                                                            color: temaHasilPakar.text,
+                                                            fontSize: "14px",
+                                                            lineHeight: "1.7",
+                                                        }}
+                                                    >
+                                                        <strong>Informasi:</strong>{" "}
+                                                        {status === "Diterima"
+                                                            ? "Admin telah menyetujui pengajuan Anda."
+                                                            : status === "Ditolak"
+                                                                ? "Admin telah memberikan keputusan terhadap pengajuan Anda. Silakan periksa catatan admin."
+                                                                : "Sistem merekomendasikan golongan asnaf ini berdasarkan aturan IF-THEN. Rekomendasi masih menunggu pemeriksaan dan verifikasi admin."}
+                                                    </div>
                                                 </div>
                                             ))}
                                         </div>
                                     )}
 
-                                    {/* CATATAN EVALUASI */}
+                                    {/* KESIMPULAN EVALUASI */}
                                     {evaluasiPakar.catatan && (
                                         <div className="catatan-admin">
                                             <h3>Kesimpulan Evaluasi</h3>
