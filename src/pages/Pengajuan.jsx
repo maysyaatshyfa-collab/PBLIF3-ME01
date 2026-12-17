@@ -59,7 +59,9 @@ function Pengajuan() {
                     setPengajuan(result.pengajuan || null);
                     setEvaluasiPakar(result.evaluasi_pakar || null);
                     setDetailHasilPakar(
-                        result.detail_hasil_pakar || []
+                        Array.isArray(result.detail_hasil_pakar)
+                            ? result.detail_hasil_pakar
+                            : []
                     );
                 }
             } catch (error) {
@@ -111,18 +113,18 @@ function Pengajuan() {
     // STATUS PENGAJUAN ADMIN
     const informasiStatus = {
         "Menunggu Verifikasi": {
-            judul: "PENGAJUAN MENUNGGU VERIFIKASI",
-            pesan: "Pengajuan Anda sedang menunggu pemeriksaan admin.",
+            judul: "PENGAJUAN BERHASIL DIKIRIM",
+            pesan: "Data pengajuan Anda berhasil disimpan dan sedang menunggu pemeriksaan admin.",
             ikon: "◷",
         },
         "Diterima": {
-            judul: "PENGAJUAN DITERIMA",
-            pesan: "Admin telah menyetujui pengajuan Anda.",
+            judul: "PENGAJUAN DISETUJUI ADMIN",
+            pesan: "Selamat, pengajuan Anda telah diperiksa dan disetujui oleh admin.",
             ikon: "✓",
         },
         "Ditolak": {
-            judul: "PENGAJUAN DITOLAK",
-            pesan: "Pengajuan Anda belum dapat diterima.",
+            judul: "PENGAJUAN DITOLAK ADMIN",
+            pesan: "Mohon maaf, pengajuan Anda belum dapat diterima. Silakan periksa catatan admin.",
             ikon: "×",
         },
     };
@@ -149,6 +151,7 @@ function Pengajuan() {
     const status = pengajuan?.status_pengajuan;
     const tampilanStatus = informasiStatus[status];
 
+    // CLASS WARNA BERDASARKAN STATUS ADMIN
     const statusClass =
         status === "Diterima"
             ? "diterima"
@@ -171,6 +174,7 @@ function Pengajuan() {
                         <div className="success-icon">
                             <span className="success-check">…</span>
                         </div>
+
                         <h1>MEMUAT INFORMASI PENGAJUAN</h1>
                         <p>Sedang mengambil informasi pengajuan Anda.</p>
                     </section>
@@ -179,25 +183,30 @@ function Pengajuan() {
                         <div className="success-icon">
                             <span className="success-check">!</span>
                         </div>
+
                         <h1>INFORMASI PENGAJUAN TIDAK TERSEDIA</h1>
                         <p>{errorMessage}</p>
                     </section>
                 ) : pengajuan ? (
                     <>
-                        {/* BANNER PENGAJUAN BERHASIL */}
-                        <section className="pengajuan-success status-menunggu">
+                        {/* BANNER STATUS PENGAJUAN */}
+                        <section
+                            className={`pengajuan-success status-${statusClass}`}
+                        >
                             <div className="success-icon">
-                                <span className="success-check">✓</span>
+                                <span className="success-check">
+                                    {tampilanStatus?.ikon || "!"}
+                                </span>
                             </div>
 
-                            <h1>PENGAJUAN BERHASIL DIKIRIM</h1>
+                            <h1>
+                                {tampilanStatus?.judul ||
+                                    "STATUS PENGAJUAN TIDAK TERSEDIA"}
+                            </h1>
 
                             <p>
-                                Data pengajuan Anda telah berhasil disimpan.
-                            </p>
-
-                            <p>
-                                Silakan menunggu pemeriksaan dan keputusan admin.
+                                {tampilanStatus?.pesan ||
+                                    "Informasi status pengajuan belum tersedia."}
                             </p>
                         </section>
 
@@ -237,7 +246,9 @@ function Pengajuan() {
 
                                     {/* HASIL REKOMENDASI */}
                                     {detailHasilPakar.length > 0 && (
-                                        <div className="hasil-pakar-card status-menunggu">
+                                        <div
+                                            className={`hasil-pakar-card status-${statusClass}`}
+                                        >
                                             <div className="hasil-pakar-header">
                                                 <h2>
                                                     HASIL REKOMENDASI SISTEM PAKAR
@@ -326,7 +337,9 @@ function Pengajuan() {
 
                                 <div className="info-item">
                                     <span>Status Pengajuan</span>
-                                    <strong className={`status-value status-${statusClass}`}>
+                                    <strong
+                                        className={`status-value status-${statusClass}`}
+                                    >
                                         {status || "-"}
                                     </strong>
                                 </div>
