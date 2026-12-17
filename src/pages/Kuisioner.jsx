@@ -91,6 +91,31 @@ function parseOptions(options) {
     return Array.isArray(options) ? options : [];
 }
 
+// Menentukan apakah jawaban membutuhkan/menampilkan upload bukti.
+// Upload hanya muncul pada jawaban yang menunjukkan bukti tersedia atau relevan.
+function jawabanMemerlukanBukti(question, answer) {
+    if (
+        !question ||
+        !(question.showEvidence || question.uploadWajib)
+    ) {
+        return false;
+    }
+
+    const values = Array.isArray(answer) ? answer : [answer];
+
+    return values.some((value) => {
+        const text = String(value || "").trim().toLowerCase();
+
+        return (
+            text === "ya" ||
+            text.startsWith("ya,") ||
+            text.includes("ada bentuk penugasan lainnya") ||
+            text.includes("ada bukti lain") ||
+            text.includes("memiliki dokumen")
+        );
+    });
+}
+
 function Kuisioner() {
     const navigate = useNavigate();
     const location = useLocation();
@@ -344,7 +369,13 @@ function Kuisioner() {
             [questionId]: value,
         }));
 
-        if (!jawabanSudahDiisi(value)) {
+        const question = questions.find(
+            (item) => item.id === questionId
+        );
+
+        // Hapus file lama jika jawaban berubah menjadi pilihan
+        // yang tidak memerlukan atau tidak menampilkan bukti.
+        if (!jawabanMemerlukanBukti(question, value)) {
             setEvidence((previous) => {
                 const updated = { ...previous };
                 delete updated[questionId];
@@ -432,7 +463,10 @@ function Kuisioner() {
         const missingEvidence = questionList.filter(
             (question) =>
                 question.uploadWajib &&
-                jawabanSudahDiisi(answers[question.id]) &&
+                jawabanMemerlukanBukti(
+                    question,
+                    answers[question.id]
+                ) &&
                 !evidence[question.id]
         );
 
@@ -651,9 +685,10 @@ function Kuisioner() {
     // ==================================================
 
     const renderQuestion = (question, index) => {
-        const tampilkanBukti =
-            (question.showEvidence || question.uploadWajib) &&
-            jawabanSudahDiisi(answers[question.id]);
+        const tampilkanBukti = jawabanMemerlukanBukti(
+            question,
+            answers[question.id]
+        );
 
         return (
             <div className="question-card" key={question.id}>
