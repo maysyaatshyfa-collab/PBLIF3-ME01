@@ -1729,6 +1729,7 @@ app.get("/api/admin/pengajuan", async (req, res) => {
 });
 
 
+
 /* ==================================================
    DETAIL PENGAJUAN ADMIN
 ================================================== */
@@ -1743,7 +1744,7 @@ app.get("/api/admin/pengajuan/:nik", async (req, res) => {
             });
         }
 
-        // 1. Ambil data lengkap penerima
+        // 1. Ambil data penerima
         const [rows] = await db.execute(
             `SELECT
                 nik,
@@ -1785,7 +1786,66 @@ app.get("/api/admin/pengajuan/:nik", async (req, res) => {
 
         const pengajuan = rows[0];
 
-        // 2. Ambil jawaban kuesioner beserta nama kriteria
+        // 2. Ambil evaluasi sistem pakar terbaru
+        const [evaluasiRows] = await db.execute(
+            `SELECT
+                id_evaluasi,
+                nik_penerima,
+                tanggal_evaluasi,
+                status_evaluasi,
+                catatan
+             FROM evaluasi_pakar
+             WHERE nik_penerima = ?
+             ORDER BY tanggal_evaluasi DESC, id_evaluasi DESC
+             LIMIT 1`,
+            [nik]
+        );
+
+        const evaluasiPakar = evaluasiRows[0] || null;
+
+        // 3. Ambil hasil aturan Forward Chaining
+        let detailHasilPakar = [];
+
+        if (evaluasiPakar) {
+            const [detailRows] = await db.execute(
+                `SELECT
+                    dhp.id_asnaf,
+                    dhp.id_aturan,
+                    dhp.skor,
+                    dhp.alasan,
+                    kp.nama_kriteria AS nama_asnaf
+                 FROM detail_hasil_pakar AS dhp
+                 LEFT JOIN kriteria_pakar AS kp
+                    ON kp.id_kriteria = dhp.id_asnaf
+                 WHERE dhp.id_evaluasi = ?
+                 ORDER BY dhp.id_asnaf ASC`,
+                [evaluasiPakar.id_evaluasi]
+            );
+
+            detailHasilPakar = detailRows;
+        }
+
+        // 4. Bentuk nama hasil sistem pakar
+        let hasilSistemPakar = "-";
+
+        if (detailHasilPakar.length > 0) {
+            hasilSistemPakar = detailHasilPakar
+                .map((item) => item.nama_asnaf)
+                .filter(Boolean)
+                .join(", ");
+        } else if (
+            evaluasiPakar?.status_evaluasi ===
+            "Tidak Ada Rekomendasi"
+        ) {
+            hasilSistemPakar = "Tidak Ada Rekomendasi";
+        } else if (evaluasiPakar) {
+            hasilSistemPakar = "Belum ada rekomendasi";
+        }
+
+        // 5. Masukkan hasil sistem pakar ke data pengajuan
+        pengajuan.hasil_sistem_pakar = hasilSistemPakar;
+
+        // 6. Ambil jawaban kuesioner
         const [jawaban] = await db.execute(
             `SELECT
                 jk.id_jawaban,
@@ -1804,7 +1864,7 @@ app.get("/api/admin/pengajuan/:nik", async (req, res) => {
             [nik]
         );
 
-        // 3. Ambil dokumen pendukung
+        // 7. Ambil dokumen pendukung
         const [dokumen] = await db.execute(
             `SELECT
                 bp.id_bukti,
@@ -1824,17 +1884,20 @@ app.get("/api/admin/pengajuan/:nik", async (req, res) => {
             [nik]
         );
 
-        // 4. Kirim seluruh data ke frontend
+        // 8. Kirim seluruh data ke frontend
         return res.status(200).json({
             message: "Detail pengajuan berhasil diambil.",
             pengajuan,
+            evaluasi_pakar: evaluasiPakar,
+            detail_hasil_pakar: detailHasilPakar,
             jawaban,
             dokumen,
         });
+
     } catch (error) {
         console.error(
             "Gagal mengambil detail pengajuan:",
-            error.message
+            error
         );
 
         return res.status(500).json({
