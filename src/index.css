@@ -2999,6 +2999,7 @@ body {
   overflow-wrap: anywhere;
 }
 
+
 /* =================================
    PENGAJUAN PAGE
 ================================= */
@@ -3036,25 +3037,19 @@ body {
   width: 65px;
   height: 65px;
   margin: 0 auto 20px;
-
   display: flex;
   align-items: center;
   justify-content: center;
-
   border-radius: 50%;
   background: #F7941D;
   color: #FFFFFF;
-
   font-family: var(--font-primary);
   font-size: 36px;
   font-weight: 700;
-
-  /* Animasi lingkaran oranye */
   animation: successCircle 0.8s ease-out both;
   transform-origin: center;
 }
 
-/* Animasi lingkaran oranye */
 @keyframes successCircle {
   0% {
     opacity: 0;
@@ -3078,23 +3073,19 @@ body {
 
 .pengajuan-success h1 {
   margin: 0 0 13px;
-
   font-family: var(--font-primary);
   font-size: 36px;
   font-weight: 700;
   line-height: 1.2;
-
   color: #111111;
 }
 
 .pengajuan-success p {
   margin: 3px 0;
-
   font-family: var(--font-primary);
   font-size: 16px;
   font-weight: 400;
   line-height: 1.6;
-
   color: #666666;
 }
 
@@ -3179,19 +3170,15 @@ body {
   border-radius: 16px;
   padding: 30px;
   margin-bottom: 25px;
-
   box-shadow: 0 3px 15px rgba(0, 0, 0, 0.05);
-
   font-family: var(--font-primary);
 }
 
 .pengajuan-card h2 {
   margin: 0 0 22px;
-
   font-family: var(--font-primary);
   font-size: 18px;
   font-weight: 700;
-
   color: #111111;
 }
 
@@ -3209,7 +3196,6 @@ body {
   display: flex;
   align-items: center;
   min-height: 22px;
-
   font-family: var(--font-primary);
   font-size: 15px;
   font-weight: 400;
@@ -3244,12 +3230,10 @@ body {
 
 .pengajuan-card p {
   margin: 0 0 5px;
-
   font-family: var(--font-primary);
   font-size: 15px;
   font-weight: 400;
   line-height: 1.6;
-
   color: #444444;
 }
 
@@ -3273,10 +3257,129 @@ body {
   width: 250px;
   height: 48px;
   margin: 0 auto;
-
   background: #FFFFFF;
   border: 2px solid #F7941D;
   border-radius: 8px;
+}
+
+/* =================================
+   HASIL REKOMENDASI SISTEM PAKAR
+================================= */
+
+.hasil-pakar-card {
+  margin-top: 25px;
+  padding: 30px;
+  border-radius: 18px;
+  border: 2px solid #F5B544;
+  background: #FFF8E8;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+}
+
+.hasil-pakar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 22px;
+}
+
+.hasil-pakar-header h2 {
+  margin: 0;
+  font-size: 19px;
+  color: #92400E;
+}
+
+.hasil-pakar-status {
+  padding: 8px 14px;
+  border-radius: 20px;
+  background: #FDE7B0;
+  color: #92400E;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.hasil-pakar-label {
+  margin-bottom: 8px;
+  color: #78551B;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.hasil-pakar-nama {
+  margin: 0 0 15px;
+  color: #A65B00;
+  font-size: 32px;
+  font-weight: 800;
+}
+
+.hasil-pakar-alasan {
+  padding: 16px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.75);
+  color: #555;
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+.hasil-pakar-info {
+  margin-top: 18px;
+  color: #78551B;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+/* HASIL MENUNGGU VERIFIKASI */
+.hasil-pakar-card.status-menunggu {
+  background: #FFF8E8;
+  border-color: #F5B544;
+}
+
+.hasil-pakar-card.status-menunggu .hasil-pakar-status {
+  background: #FDE7B0;
+  color: #92400E;
+}
+
+.hasil-pakar-card.status-menunggu .hasil-pakar-nama {
+  color: #A65B00;
+}
+
+/* HASIL DITERIMA */
+.hasil-pakar-card.status-diterima {
+  background: #F0FDF4;
+  border-color: #4BB543;
+}
+
+.hasil-pakar-card.status-diterima .hasil-pakar-status {
+  background: #DCFCE7;
+  color: #166534;
+}
+
+.hasil-pakar-card.status-diterima .hasil-pakar-nama {
+  color: #15803D;
+}
+
+.hasil-pakar-card.status-diterima .hasil-pakar-header h2 {
+  color: #166534;
+}
+
+/* HASIL DITOLAK */
+.hasil-pakar-card.status-ditolak {
+  background: #FEF2F2;
+  border-color: #DC2626;
+}
+
+.hasil-pakar-card.status-ditolak .hasil-pakar-status {
+  background: #FEE2E2;
+  color: #991B1B;
+}
+
+.hasil-pakar-card.status-ditolak .hasil-pakar-nama {
+  color: #B91C1C;
+}
+
+.hasil-pakar-card.status-ditolak .hasil-pakar-header h2 {
+  color: #991B1B;
 }
 
 /* =================================
@@ -3284,7 +3387,6 @@ body {
 ================================= */
 
 @media (max-width: 768px) {
-
   .pengajuan-container {
     padding: 40px 15px 55px;
   }
@@ -3315,7 +3417,6 @@ body {
 }
 
 @media (max-width: 500px) {
-
   .pengajuan-container {
     padding: 30px 12px 45px;
   }
@@ -3357,8 +3458,25 @@ body {
   .token-box {
     width: 100%;
   }
-}
 
+  .hasil-pakar-card {
+    padding: 22px 18px;
+    border-radius: 13px;
+  }
+
+  .hasil-pakar-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .hasil-pakar-nama {
+    font-size: 26px;
+  }
+
+  .hasil-pakar-alasan {
+    font-size: 14px;
+  }
+}
 
 /* =========================
    LAYOUT PEMBERI ZAKAT
