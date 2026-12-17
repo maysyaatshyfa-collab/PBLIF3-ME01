@@ -16,7 +16,6 @@ function Pengajuan() {
     const [loading, setLoading] = useState(true);
     const [errorMessage, setErrorMessage] = useState("");
 
-    // Daftar nama asnaf berdasarkan ID database.
     const daftarAsnaf = {
         1: "Fakir",
         2: "Miskin",
@@ -28,7 +27,7 @@ function Pengajuan() {
         8: "Fisabilillah",
     };
 
-    // Mengambil informasi pengajuan dan hasil evaluasi.
+    // AMBIL DATA PENGAJUAN DAN HASIL EVALUASI
     useEffect(() => {
         let aktif = true;
 
@@ -84,7 +83,7 @@ function Pengajuan() {
         };
     }, [token]);
 
-    // Format tanggal.
+    // FORMAT TANGGAL
     const formatTanggal = (tanggal) => {
         if (!tanggal) return "-";
 
@@ -109,50 +108,41 @@ function Pengajuan() {
         evaluasiPakar?.tanggal_evaluasi
     );
 
-    // Status pengajuan.
+    // STATUS PENGAJUAN ADMIN
     const informasiStatus = {
         "Menunggu Verifikasi": {
             judul: "PENGAJUAN MENUNGGU VERIFIKASI",
-            pesan: "Pengajuan Anda berhasil dikirim.",
-            keterangan:
-                "Data Anda sedang menunggu pemeriksaan dan keputusan admin.",
+            pesan: "Pengajuan Anda sedang menunggu pemeriksaan admin.",
             ikon: "◷",
         },
         "Diterima": {
             judul: "PENGAJUAN DITERIMA",
-            pesan: "Selamat, pengajuan Anda telah diterima.",
-            keterangan:
-                "Admin telah menyetujui pengajuan Anda.",
+            pesan: "Admin telah menyetujui pengajuan Anda.",
             ikon: "✓",
         },
         "Ditolak": {
             judul: "PENGAJUAN DITOLAK",
-            pesan: "Mohon maaf, pengajuan Anda belum dapat diterima.",
-            keterangan:
-                "Silakan baca catatan admin untuk informasi lebih lanjut.",
+            pesan: "Pengajuan Anda belum dapat diterima.",
             ikon: "×",
         },
     };
 
-    // Status evaluasi sistem pakar.
+    // STATUS EVALUASI SISTEM PAKAR
     const informasiEvaluasi = {
         "Direkomendasikan": {
             judul: "Direkomendasikan",
             keterangan:
                 "Hasil evaluasi awal menunjukkan adanya indikasi kecocokan dengan kriteria asnaf. Keputusan akhir tetap melalui verifikasi admin.",
-            ikon: "✓",
         },
         "Perlu Verifikasi": {
             judul: "Perlu Verifikasi",
             keterangan:
                 "Sistem menemukan indikasi kondisi asnaf berdasarkan data awal. Hasil ini masih perlu diperiksa oleh admin.",
-            ikon: "◷",
         },
         "Tidak Ada Rekomendasi": {
             judul: "Tidak Ada Rekomendasi",
             keterangan:
                 "Berdasarkan screening awal, belum ditemukan indikasi golongan asnaf yang sesuai.",
-            ikon: "!",
         },
     };
 
@@ -176,75 +166,39 @@ function Pengajuan() {
 
             <main className="pengajuan-container">
 
-                {/* STATUS PENGAJUAN */}
-                <section className={`pengajuan-success status-${statusClass}`}>
-                    <div className="success-icon">
-                        <span className="success-check">
-                            {loading
-                                ? "…"
-                                : tampilanStatus?.ikon || "!"}
-                        </span>
-                    </div>
-
-                    <h1>
-                        {loading
-                            ? "MEMUAT STATUS PENGAJUAN"
-                            : errorMessage
-                                ? "STATUS PENGAJUAN TIDAK TERSEDIA"
-                                : tampilanStatus?.judul ||
-                                    "STATUS PENGAJUAN TIDAK TERSEDIA"}
-                    </h1>
-
-                    <p>
-                        {loading
-                            ? "Sedang mengambil informasi pengajuan Anda."
-                            : errorMessage
-                                ? errorMessage
-                                : tampilanStatus?.pesan ||
-                                    "Informasi status pengajuan belum tersedia."}
-                    </p>
-
-                    {!loading && !errorMessage && tampilanStatus && (
-                        <p>{tampilanStatus.keterangan}</p>
-                    )}
-                </section>
-
-                {!loading && !errorMessage && pengajuan && (
+                {loading ? (
+                    <section className="pengajuan-success status-menunggu">
+                        <div className="success-icon">
+                            <span className="success-check">…</span>
+                        </div>
+                        <h1>MEMUAT INFORMASI PENGAJUAN</h1>
+                        <p>Sedang mengambil informasi pengajuan Anda.</p>
+                    </section>
+                ) : errorMessage ? (
+                    <section className="pengajuan-success status-menunggu">
+                        <div className="success-icon">
+                            <span className="success-check">!</span>
+                        </div>
+                        <h1>INFORMASI PENGAJUAN TIDAK TERSEDIA</h1>
+                        <p>{errorMessage}</p>
+                    </section>
+                ) : pengajuan ? (
                     <>
-
-                        {/* INFORMASI PENGAJUAN */}
-                        <section className="pengajuan-card">
-                            <h2>INFORMASI PENGAJUAN</h2>
-
-                            <div className="info-list">
-                                <div className="info-item">
-                                    <span>Nama</span>
-                                    <strong>
-                                        {pengajuan.nama_lengkap || "-"}
-                                    </strong>
-                                </div>
-
-                                <div className="info-item">
-                                    <span>Nomor Pengajuan</span>
-                                    <strong>
-                                        {pengajuan.nomor_pengajuan || "-"}
-                                    </strong>
-                                </div>
-
-                                <div className="info-item">
-                                    <span>Tanggal Pengajuan</span>
-                                    <strong>{tanggalPengajuan}</strong>
-                                </div>
-
-                                <div className="info-item">
-                                    <span>Status Pengajuan</span>
-                                    <strong
-                                        className={`status-value status-${statusClass}`}
-                                    >
-                                        {status || "-"}
-                                    </strong>
-                                </div>
+                        {/* BANNER PENGAJUAN BERHASIL */}
+                        <section className="pengajuan-success status-menunggu">
+                            <div className="success-icon">
+                                <span className="success-check">✓</span>
                             </div>
+
+                            <h1>PENGAJUAN BERHASIL DIKIRIM</h1>
+
+                            <p>
+                                Data pengajuan Anda telah berhasil disimpan.
+                            </p>
+
+                            <p>
+                                Silakan menunggu pemeriksaan dan keputusan admin.
+                            </p>
                         </section>
 
                         {/* HASIL EVALUASI SISTEM PAKAR */}
@@ -281,11 +235,9 @@ function Pengajuan() {
                                             "Hasil evaluasi memerlukan pemeriksaan lebih lanjut."}
                                     </p>
 
-                                    {/* HASIL REKOMENDASI SISTEM PAKAR */}
+                                    {/* HASIL REKOMENDASI */}
                                     {detailHasilPakar.length > 0 && (
-                                        <div
-                                            className={`hasil-pakar-card status-${statusClass}`}
-                                        >
+                                        <div className="hasil-pakar-card status-menunggu">
                                             <div className="hasil-pakar-header">
                                                 <h2>
                                                     HASIL REKOMENDASI SISTEM PAKAR
@@ -348,25 +300,57 @@ function Pengajuan() {
                             </p>
                         </section>
 
-                        {/* PROSES VERIFIKASI */}
+                        {/* INFORMASI PENGAJUAN */}
+                        <section className="pengajuan-card">
+                            <h2>INFORMASI PENGAJUAN</h2>
+
+                            <div className="info-list">
+                                <div className="info-item">
+                                    <span>Nama</span>
+                                    <strong>
+                                        {pengajuan.nama_lengkap || "-"}
+                                    </strong>
+                                </div>
+
+                                <div className="info-item">
+                                    <span>Nomor Pengajuan</span>
+                                    <strong>
+                                        {pengajuan.nomor_pengajuan || "-"}
+                                    </strong>
+                                </div>
+
+                                <div className="info-item">
+                                    <span>Tanggal Pengajuan</span>
+                                    <strong>{tanggalPengajuan}</strong>
+                                </div>
+
+                                <div className="info-item">
+                                    <span>Status Pengajuan</span>
+                                    <strong className={`status-value status-${statusClass}`}>
+                                        {status || "-"}
+                                    </strong>
+                                </div>
+                            </div>
+                        </section>
+
+                        {/* PROSES VERIFIKASI ADMIN */}
                         <section className="pengajuan-card">
                             <h2 className="verification-title">
                                 <span className="clock-icon">◷</span>
-                                PROSES VERIFIKASI
+                                PROSES VERIFIKASI ADMIN
                             </h2>
 
                             {status === "Menunggu Verifikasi" ? (
                                 <>
                                     <p>
-                                        Pengajuan Anda sedang menunggu
-                                        pemeriksaan admin. Admin akan memeriksa
-                                        data penerima, jawaban kuesioner,
-                                        dan bukti pendukung.
+                                        Pengajuan Anda sedang menunggu pemeriksaan
+                                        admin. Admin akan memeriksa data penerima,
+                                        jawaban kuesioner, dan bukti pendukung.
                                     </p>
 
                                     <p>
-                                        Silakan menunggu sampai proses
-                                        pemeriksaan selesai.
+                                        Silakan menunggu sampai proses pemeriksaan
+                                        selesai.
                                     </p>
                                 </>
                             ) : status === "Ditolak" ? (
@@ -414,6 +398,11 @@ function Pengajuan() {
                             </div>
                         </section>
                     </>
+                ) : (
+                    <section className="pengajuan-success status-menunggu">
+                        <h1>DATA PENGAJUAN TIDAK DITEMUKAN</h1>
+                        <p>Data pengajuan tidak tersedia untuk token ini.</p>
+                    </section>
                 )}
             </main>
 
