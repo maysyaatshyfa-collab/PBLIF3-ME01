@@ -3648,7 +3648,7 @@ app.get(
                     urutan
                  FROM pertanyaan_kuesioner
                  WHERE id_kriteria = ?
-                 ORDER BY id_pertanyaan ASC`,
+                ORDER BY urutan ASC, id_pertanyaan ASC`,
                 [idKriteria]
             );
 
