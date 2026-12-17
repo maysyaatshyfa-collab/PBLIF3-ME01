@@ -3000,6 +3000,7 @@ body {
 }
 
 
+
 /* =================================
    PENGAJUAN PAGE
 ================================= */
@@ -3024,6 +3025,7 @@ body {
 
 .pengajuan-success {
   background: #FFF0D9;
+  border: 2px solid transparent;
   border-radius: 24px;
   padding: 35px 30px;
   margin-bottom: 25px;
@@ -3115,7 +3117,16 @@ body {
   }
 }
 
+/* =================================
+   STATUS BANNER PENGAJUAN
+================================= */
+
 /* STATUS MENUNGGU VERIFIKASI */
+.pengajuan-success.status-menunggu {
+  background: #FFF8E8;
+  border-color: #F5B544;
+}
+
 .pengajuan-success.status-menunggu .success-icon {
   background: #F7941D;
 }
@@ -3124,7 +3135,12 @@ body {
   color: #D97706;
 }
 
-/* STATUS DITERIMA */
+/* STATUS DITERIMA ADMIN */
+.pengajuan-success.status-diterima {
+  background: #F0FDF4;
+  border-color: #4BB543;
+}
+
 .pengajuan-success.status-diterima .success-icon {
   background: #4BB543;
 }
@@ -3133,7 +3149,12 @@ body {
   color: #218838;
 }
 
-/* STATUS DITOLAK */
+/* STATUS DITOLAK ADMIN */
+.pengajuan-success.status-ditolak {
+  background: #FEF2F2;
+  border-color: #DC2626;
+}
+
 .pengajuan-success.status-ditolak .success-icon {
   background: #DC2626;
 }
@@ -3141,6 +3162,10 @@ body {
 .pengajuan-success.status-ditolak h1 {
   color: #B91C1C;
 }
+
+/* =================================
+   CATATAN ADMIN
+================================= */
 
 .catatan-admin {
   margin-top: 20px;
@@ -3212,6 +3237,22 @@ body {
 }
 
 /* =================================
+   STATUS VALUE
+================================= */
+
+.status-value.status-menunggu {
+  color: #D97706;
+}
+
+.status-value.status-diterima {
+  color: #218838;
+}
+
+.status-value.status-ditolak {
+  color: #DC2626;
+}
+
+/* =================================
    PROSES VERIFIKASI
 ================================= */
 
@@ -3255,11 +3296,18 @@ body {
 
 .token-box {
   width: 250px;
-  height: 48px;
+  min-height: 48px;
   margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: 10px;
   background: #FFFFFF;
   border: 2px solid #F7941D;
   border-radius: 8px;
+  overflow-wrap: anywhere;
+  font-weight: 600;
 }
 
 /* =================================
@@ -3329,7 +3377,10 @@ body {
   line-height: 1.6;
 }
 
-/* HASIL MENUNGGU VERIFIKASI */
+/* =================================
+   HASIL MENUNGGU VERIFIKASI
+================================= */
+
 .hasil-pakar-card.status-menunggu {
   background: #FFF8E8;
   border-color: #F5B544;
@@ -3344,7 +3395,10 @@ body {
   color: #A65B00;
 }
 
-/* HASIL DITERIMA */
+/* =================================
+   HASIL DITERIMA ADMIN
+================================= */
+
 .hasil-pakar-card.status-diterima {
   background: #F0FDF4;
   border-color: #4BB543;
@@ -3363,7 +3417,18 @@ body {
   color: #166534;
 }
 
-/* HASIL DITOLAK */
+.hasil-pakar-card.status-diterima .hasil-pakar-label {
+  color: #166534;
+}
+
+.hasil-pakar-card.status-diterima .hasil-pakar-info {
+  color: #166534;
+}
+
+/* =================================
+   HASIL DITOLAK ADMIN
+================================= */
+
 .hasil-pakar-card.status-ditolak {
   background: #FEF2F2;
   border-color: #DC2626;
@@ -3379,6 +3444,14 @@ body {
 }
 
 .hasil-pakar-card.status-ditolak .hasil-pakar-header h2 {
+  color: #991B1B;
+}
+
+.hasil-pakar-card.status-ditolak .hasil-pakar-label {
+  color: #991B1B;
+}
+
+.hasil-pakar-card.status-ditolak .hasil-pakar-info {
   color: #991B1B;
 }
 
@@ -3475,6 +3548,10 @@ body {
 
   .hasil-pakar-alasan {
     font-size: 14px;
+  }
+
+  .hasil-pakar-status {
+    font-size: 12px;
   }
 }
 
