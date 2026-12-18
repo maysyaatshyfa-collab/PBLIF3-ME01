@@ -3171,6 +3171,7 @@ app.post("/api/jawaban-screening", async (req, res) => {
 
 
 
+
 /* ==================================================
    PROSES EVALUASI SISTEM PAKAR
    Metode: Forward Chaining
@@ -3444,6 +3445,21 @@ app.post("/api/evaluasi-pakar/:nik", async (req, res) => {
                             terpenuhi =
                                 String(jawaban ?? "").trim() ===
                                 nilaiAturan;
+                        }
+
+                        // Operator jawaban wajib terisi
+                        else if (detail.operator === "NOT_EMPTY") {
+                            if (Array.isArray(jawaban)) {
+                                terpenuhi = jawaban.length > 0;
+                            } else if (typeof jawaban === "string") {
+                                terpenuhi =
+                                    jawaban.trim().length > 0;
+                            } else if (
+                                jawaban !== null &&
+                                jawaban !== undefined
+                            ) {
+                                terpenuhi = true;
+                            }
                         }
 
                         // Operator minimal satu pilihan checkbox
