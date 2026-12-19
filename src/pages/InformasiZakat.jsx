@@ -83,6 +83,8 @@ function InformasiZakat() {
     const NISAB_PENGHASILAN = 7640144;
     const NISAB_EMAS = 85;
 
+    // KONFIGURASI API DAN MIDTRANS
+    const API_URL = import.meta.env.VITE_API_URL;
     const CLIENT_KEY = import.meta.env.VITE_MIDTRANS_CLIENT_KEY;
 
     // OTOMATIS MENUJU KALKULATOR DARI SHORTCUT DASHBOARD
@@ -272,24 +274,28 @@ function InformasiZakat() {
                 throw new Error("ID akun pemberi tidak ditemukan. Silakan login kembali.");
             }
 
+            if (!API_URL) {
+                throw new Error("URL API belum diatur. Periksa VITE_API_URL di environment frontend.");
+            }
+
             if (!CLIENT_KEY) {
                 throw new Error("Client Key Midtrans belum diatur di file .env frontend.");
             }
 
             const response = await fetch(
-    `${API_URL}/zakat/create`,
-    {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-            id_pemberi: idPemberi,
-            jenis_zakat: getJenisZakat(),
-            nominal: hasilZakat.nominal,
-        }),
-    }
-);
+                `${API_URL}/zakat/create`,
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                    },
+                    body: JSON.stringify({
+                        id_pemberi: idPemberi,
+                        jenis_zakat: getJenisZakat(),
+                        nominal: hasilZakat.nominal,
+                    }),
+                }
+            );
 
             const result = await response.json();
 
