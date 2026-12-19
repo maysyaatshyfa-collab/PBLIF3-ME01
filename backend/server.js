@@ -6084,6 +6084,7 @@ if (statusBaru === "Success" && transaksi.id_event !== null) {
 });
 
 
+
 // ==================================================
 // RIWAYAT DONASI PEMBERI
 // ==================================================
@@ -6109,6 +6110,7 @@ app.get("/api/pemberi/:id_pemberi/riwayat-donasi", async (req, res) => {
                 td.metode_pembayaran,
                 td.status_pembayaran,
                 td.tanggal_bayar,
+                td.tanggal_dibuat,
                 td.order_id,
                 td.payment_type
              FROM transaksi_donasi td
