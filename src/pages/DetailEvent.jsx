@@ -416,7 +416,7 @@ if (!response.ok) {
                                 </div>
 
                                 <small>
-                                    {progress.toFixed(0)}% dana telah terkumpul
+                                    {progress.toFixed(0)}% dana telah  {progress.toFixed(2).replace(".", ",")}% dana telah terkumpulterkumpul
                                 </small>
 
                             </div>
