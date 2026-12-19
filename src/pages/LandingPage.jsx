@@ -17,7 +17,7 @@ const features = [
     {
         title: "Berbasis Sistem Pakar",
         description:
-            "Menggunakan aturan dan kriteria untuk menentukann kelayakan mustahik.",
+            "Menggunakan aturan dan kriteria untuk menentukan kelayakan mustahik.",
         icon: iconPakar
     },
     {
@@ -34,22 +34,59 @@ const features = [
     }
 ];
 
+// Data Layanan ZAKATARA
+const services = [
+    {
+        title: "Sistem Pakar Mustahiq",
+        description:
+            "Membantu mengidentifikasi kelayakan calon penerima zakat berdasarkan kriteria dan aturan yang telah ditentukan.",
+        icon: "✦",
+        link: "/register",
+        button: "Cek Kelayakan",
+        featured: true
+    },
+    {
+        title: "Pembayaran Zakat",
+        description:
+            "Memudahkan masyarakat menunaikan zakat melalui layanan pembayaran online ZAKATARA.",
+        icon: "◈",
+        link: "/register",
+        button: "Mulai Bayar Zakat"
+    },
+    {
+        title: "Donasi, Infak & Sedekah",
+        description:
+            "Berpartisipasi dalam kegiatan berbagi dan membantu masyarakat yang membutuhkan.",
+        icon: "♡",
+        link: "/register",
+        button: "Ikut Berdonasi"
+    },
+    {
+        title: "Event Donasi",
+        description:
+            "Temukan program dan kegiatan sosial yang dapat diikuti untuk menyalurkan bantuan.",
+        icon: "▦",
+        link: "/register",
+        button: "Ikuti Event"
+    }
+];
+
 // Data Work Section
 const steps = [
     {
-        title: "Isi Kuisioner",
+        title: "Isi Kuesioner",
         description:
             "Mengisi formulir kuesioner dengan data calon penerima zakat yang valid."
     },
     {
         title: "Analisis Sistem",
         description:
-            "Sistem menganalisis data berdasarkan aturan & kriteria kelayakan zakat."
+            "Sistem menganalisis data berdasarkan aturan dan kriteria kelayakan zakat."
     },
     {
         title: "Hasil Kelayakan",
         description:
-            "Sistem mengeluarkan rekomendasi tingkat kelayakan status mustahiq."
+            "Sistem mengeluarkan rekomendasi tingkat kelayakan status mustahik."
     },
     {
         title: "Verifikasi & Akses",
@@ -82,7 +119,7 @@ const informationCards = [
     }
 ];
 
-// Memecah teks jadi per kata supaya bisa di-reveal satu-satu (efek "mask")
+// Memecah teks menjadi beberapa kata untuk animasi
 function SplitWords({ text }) {
     return (
         <>
@@ -103,11 +140,10 @@ function LandingPage() {
         const cleanups = [];
 
         const ctx = gsap.context(() => {
-
-            // Semua animasi dimatikan kalau user mengaktifkan "reduced motion"
+            // Animasi berjalan jika pengguna tidak mengaktifkan reduced motion
             mm.add("(prefers-reduced-motion: no-preference)", () => {
 
-                // Helper: reveal saat section masuk viewport
+                // Animasi reveal ketika section masuk viewport
                 const reveal = (targets, trigger, vars = {}, start = "top 82%") =>
                     gsap.from(targets, {
                         autoAlpha: 0,
@@ -123,10 +159,7 @@ function LandingPage() {
                         }
                     });
 
-                // =================================
-                // 0. GLOBAL: progress bar + navbar
-                // =================================
-
+                // GLOBAL: progress bar dan navbar
                 gsap.to(".scroll-progress", {
                     scaleX: 1,
                     ease: "none",
@@ -142,14 +175,14 @@ function LandingPage() {
                     onUpdate: (self) => {
                         document
                             .querySelector(".navbar")
-                            ?.classList.toggle("navbar-scrolled", self.scroll() > 80);
+                            ?.classList.toggle(
+                                "navbar-scrolled",
+                                self.scroll() > 80
+                            );
                     }
                 });
 
-                // =================================
-                // 1. HERO SECTION
-                // =================================
-
+                // HERO SECTION
                 const heroTl = gsap.timeline({
                     defaults: { ease: "power4.out" }
                 });
@@ -161,25 +194,38 @@ function LandingPage() {
                         letterSpacing: "0.25em",
                         duration: 1.2
                     })
-                    .from(".hero h1 .word", {
-                        yPercent: 110,
-                        duration: 1,
-                        stagger: 0.08
-                    }, "-=0.8")
-                    .from(".hero-description", {
-                        y: 30,
-                        autoAlpha: 0,
-                        duration: 0.9
-                    }, "-=0.6")
-                    .from(".hero-button", {
-                        y: 25,
-                        autoAlpha: 0,
-                        scale: 0.85,
-                        duration: 0.8,
-                        ease: "back.out(1.7)"
-                    }, "-=0.5");
+                    .from(
+                        ".hero h1 .word",
+                        {
+                            yPercent: 110,
+                            duration: 1,
+                            stagger: 0.08
+                        },
+                        "-=0.8"
+                    )
+                    .from(
+                        ".hero-description",
+                        {
+                            y: 30,
+                            autoAlpha: 0,
+                            duration: 0.9
+                        },
+                        "-=0.6"
+                    )
+                    .from(
+                        ".hero-button",
+                        {
+                            y: 25,
+                            autoAlpha: 0,
+                            scale: 0.85,
+                            duration: 0.8,
+                            stagger: 0.12,
+                            ease: "back.out(1.7)"
+                        },
+                        "-=0.5"
+                    );
 
-                // Parallax: gambar background bergerak lebih lambat dari scroll
+                // Parallax background hero
                 gsap.to(".hero", {
                     backgroundPositionY: "70%",
                     ease: "none",
@@ -191,7 +237,7 @@ function LandingPage() {
                     }
                 });
 
-                // Teks hero naik pelan & memudar saat di-scroll
+                // Teks hero bergerak saat scroll
                 gsap.to(".hero-overlay", {
                     y: -60,
                     autoAlpha: 0.15,
@@ -204,45 +250,90 @@ function LandingPage() {
                     }
                 });
 
-                // Tombol "magnetic": ikut tertarik ke arah kursor
+                // Efek magnetic pada tombol hero
                 const heroBtn = document.querySelector(".hero-button");
-                if (heroBtn && window.matchMedia("(hover: hover)").matches) {
-                    const moveX = gsap.quickTo(heroBtn, "x", { duration: 0.5, ease: "power3" });
-                    const moveY = gsap.quickTo(heroBtn, "y", { duration: 0.5, ease: "power3" });
+
+                if (
+                    heroBtn &&
+                    window.matchMedia("(hover: hover)").matches
+                ) {
+                    const moveX = gsap.quickTo(heroBtn, "x", {
+                        duration: 0.5,
+                        ease: "power3"
+                    });
+
+                    const moveY = gsap.quickTo(heroBtn, "y", {
+                        duration: 0.5,
+                        ease: "power3"
+                    });
 
                     const onMove = (e) => {
                         const r = heroBtn.getBoundingClientRect();
-                        moveX((e.clientX - (r.left + r.width / 2)) * 0.3);
-                        moveY((e.clientY - (r.top + r.height / 2)) * 0.3);
+
+                        moveX(
+                            (e.clientX - (r.left + r.width / 2)) * 0.3
+                        );
+
+                        moveY(
+                            (e.clientY - (r.top + r.height / 2)) * 0.3
+                        );
                     };
-                    const onLeave = () => { moveX(0); moveY(0); };
+
+                    const onLeave = () => {
+                        moveX(0);
+                        moveY(0);
+                    };
 
                     heroBtn.addEventListener("mousemove", onMove);
                     heroBtn.addEventListener("mouseleave", onLeave);
+
                     cleanups.push(() => {
                         heroBtn.removeEventListener("mousemove", onMove);
                         heroBtn.removeEventListener("mouseleave", onLeave);
                     });
                 }
 
-                // =================================
-                // 2. FEATURES SECTION
-                // =================================
+                // SERVICES SECTION
+                reveal(
+                    ".services-header > *",
+                    ".services",
+                    { stagger: 0.15 }
+                );
 
-                reveal(".features-text > *", ".features", {
-                    x: -60,
-                    y: 0,
-                    stagger: 0.15
-                });
+                reveal(
+                    ".service-card",
+                    ".services-grid",
+                    {
+                        y: 60,
+                        stagger: 0.15
+                    },
+                    "top 88%"
+                );
 
-                reveal(".features-card", ".features-cards", {
-                    y: 70,
-                    rotateX: -12,
-                    transformOrigin: "50% 100%",
-                    stagger: 0.18
-                }, "top 88%");
+                // FEATURES SECTION
+                reveal(
+                    ".features-text > *",
+                    ".features",
+                    {
+                        x: -60,
+                        y: 0,
+                        stagger: 0.15
+                    }
+                );
 
-                // Ikon kartu "pop" setelah kartunya muncul
+                reveal(
+                    ".features-card",
+                    ".features-cards",
+                    {
+                        y: 70,
+                        rotateX: -12,
+                        transformOrigin: "50% 100%",
+                        stagger: 0.18
+                    },
+                    "top 88%"
+                );
+
+                // Animasi ikon kartu fitur
                 gsap.from(".features-card-icon", {
                     scale: 0,
                     rotate: -45,
@@ -256,74 +347,134 @@ function LandingPage() {
                     }
                 });
 
-                // =================================
-                // 3. STEPS SECTION
-                // =================================
+                // STEPS SECTION
+                reveal(
+                    ".steps-header > *",
+                    ".steps",
+                    { stagger: 0.15 }
+                );
 
-                reveal(".steps-header > *", ".steps", { stagger: 0.15 });
+                reveal(
+                    ".step-item",
+                    ".steps-line",
+                    {
+                        y: 60,
+                        stagger: 0.25
+                    },
+                    "top 88%"
+                );
 
-                reveal(".step-item", ".steps-line", {
-                    y: 60,
-                    stagger: 0.25
-                }, "top 88%");
-
-                // Tiap step jadi "aktif" saat dilewati scroll
+                // Step aktif ketika masuk viewport
                 gsap.utils.toArray(".step-item").forEach((item) => {
                     ScrollTrigger.create({
                         trigger: item,
                         start: "top 65%",
-                        toggleClass: { targets: item, className: "is-active" }
+                        toggleClass: {
+                            targets: item,
+                            className: "is-active"
+                        }
                     });
                 });
 
-                // =================================
-                // 4. INFORMATION SECTION
-                // =================================
+                // DONOR SECTION
+                reveal(
+                    ".donor-content > *",
+                    ".donor-section",
+                    { stagger: 0.15 }
+                );
 
-                reveal(".information-header > *", ".information", { stagger: 0.15 });
+                // EVENT SECTION
+                reveal(
+                    ".event-content > *",
+                    ".event-section",
+                    { stagger: 0.15 }
+                );
 
-                reveal(".information-card", ".information-cards", {
-                    y: 80,
-                    scale: 0.94,
-                    stagger: 0.18
-                }, "top 88%");
+                // INFORMATION SECTION
+                reveal(
+                    ".information-header > *",
+                    ".information",
+                    { stagger: 0.15 }
+                );
 
-                // Hover 3D tilt pada kartu informasi
+                reveal(
+                    ".information-card",
+                    ".information-cards",
+                    {
+                        y: 80,
+                        scale: 0.94,
+                        stagger: 0.18
+                    },
+                    "top 88%"
+                );
+
+                // Hover tilt kartu informasi
                 if (window.matchMedia("(hover: hover)").matches) {
-                    gsap.utils.toArray(".information-card").forEach((card) => {
-                        const rotX = gsap.quickTo(card, "rotationX", { duration: 0.5, ease: "power3" });
-                        const rotY = gsap.quickTo(card, "rotationY", { duration: 0.5, ease: "power3" });
+                    gsap.utils
+                        .toArray(".information-card")
+                        .forEach((card) => {
+                            const rotX = gsap.quickTo(
+                                card,
+                                "rotationX",
+                                {
+                                    duration: 0.5,
+                                    ease: "power3"
+                                }
+                            );
 
-                        gsap.set(card, { transformPerspective: 900 });
+                            const rotY = gsap.quickTo(
+                                card,
+                                "rotationY",
+                                {
+                                    duration: 0.5,
+                                    ease: "power3"
+                                }
+                            );
 
-                        const onMove = (e) => {
-                            const r = card.getBoundingClientRect();
-                            const px = (e.clientX - r.left) / r.width - 0.5;
-                            const py = (e.clientY - r.top) / r.height - 0.5;
-                            rotY(px * 10);
-                            rotX(-py * 10);
-                        };
-                        const onLeave = () => { rotX(0); rotY(0); };
+                            gsap.set(card, {
+                                transformPerspective: 900
+                            });
 
-                        card.addEventListener("mousemove", onMove);
-                        card.addEventListener("mouseleave", onLeave);
-                        cleanups.push(() => {
-                            card.removeEventListener("mousemove", onMove);
-                            card.removeEventListener("mouseleave", onLeave);
+                            const onMove = (e) => {
+                                const r = card.getBoundingClientRect();
+
+                                const px =
+                                    (e.clientX - r.left) / r.width - 0.5;
+
+                                const py =
+                                    (e.clientY - r.top) / r.height - 0.5;
+
+                                rotY(px * 10);
+                                rotX(-py * 10);
+                            };
+
+                            const onLeave = () => {
+                                rotX(0);
+                                rotY(0);
+                            };
+
+                            card.addEventListener("mousemove", onMove);
+                            card.addEventListener("mouseleave", onLeave);
+
+                            cleanups.push(() => {
+                                card.removeEventListener("mousemove", onMove);
+                                card.removeEventListener("mouseleave", onLeave);
+                            });
                         });
-                    });
                 }
             });
-
         }, pageRef);
 
-        // Hitung ulang posisi trigger setelah semua gambar selesai dimuat
+        // Refresh posisi animasi setelah halaman dimuat
         const refresh = () => ScrollTrigger.refresh();
+
         window.addEventListener("load", refresh);
 
         return () => {
             window.removeEventListener("load", refresh);
+
             cleanups.forEach((fn) => fn());
+
             mm.revert();
             ctx.revert();
         };
@@ -336,12 +487,11 @@ function LandingPage() {
             <Navbar />
 
             <main>
-
                 {/* HERO SECTION */}
                 <section className="hero" id="beranda">
                     <div className="hero-overlay">
                         <p className="hero-label">
-                            SISTEM PAKAR PENENTUAN MUSTAHIQ
+                            PLATFORM ZAKAT DAN SISTEM PAKAR ZAKATARA
                         </p>
 
                         <h1 aria-label="Pastikan Zakat Sampai Kepada yang Berhak">
@@ -349,37 +499,90 @@ function LandingPage() {
                         </h1>
 
                         <p className="hero-description">
-                            Sistem membantu mengidentifikasi calon penerima zakat berdasarkan
-                            kriteria yang telah ditentukan.
+                            ZAKATARA membantu proses penentuan kelayakan calon
+                            penerima zakat sekaligus memudahkan masyarakat
+                            menunaikan zakat, infak, sedekah, dan donasi.
                         </p>
 
-                        <Link
-                            to="/register/mustahiq"
-                            className="hero-button"
+                        <div className="hero-actions">
+                            <Link
+                                to="/register"
+                                className="hero-button"
                             >
-                             Cek Kelayakan
-                       </Link>
+                                Cek Kelayakan Mustahiq
+                            </Link>
+
+                            <Link
+                                to="/register"
+                                className="hero-button hero-button-secondary"
+                            >
+                                Bayar Zakat & Donasi
+                            </Link>
+                        </div>
+                    </div>
+                </section>
+
+                {/* LAYANAN ZAKATARA */}
+                <section className="services" id="layanan">
+                    <div className="services-header">
+                        <p className="services-label">
+                            LAYANAN ZAKATARA
+                        </p>
+
+                        <h2>
+                            Satu Platform untuk Berbagai Kebaikan
+                        </h2>
+
+                        <p>
+                            ZAKATARA menyediakan layanan untuk membantu
+                            proses penentuan penerima zakat serta memudahkan
+                            masyarakat dalam menyalurkan zakat, infak,
+                            sedekah, dan donasi.
+                        </p>
+                    </div>
+
+                    <div className="services-grid">
+                        {services.map((service) => (
+                            <article
+                                className={`service-card ${
+                                    service.featured ? "service-pakar" : ""
+                                }`}
+                                key={service.title}
+                            >
+                                <span className="service-icon">
+                                    {service.icon}
+                                </span>
+
+                                <h3>{service.title}</h3>
+
+                                <p>{service.description}</p>
+
+                                <Link to={service.link}>
+                                    {service.button} →
+                                </Link>
+                            </article>
+                        ))}
                     </div>
                 </section>
 
                 {/* FEATURES SECTION */}
                 <section className="features" id="tentang">
-
                     <div className="features-text">
                         <p className="fea-label">
-                            Tentang Sistem
+                            TENTANG SISTEM
                         </p>
 
                         <h2>
-                            Apa itu Sistem Pakar Penentuan Mustahiq ?
+                            Apa itu Sistem Pakar Penentuan Mustahiq?
                         </h2>
 
                         <p>
-                            Sistem ini merupakan aplikasi berbasis website yang membantu
-                            proses penentuan kelayakan calon mustahik berdasarkan kriteria
-                            penerima zakat yang telah ditetapkan. Sistem menggunakan
-                            pendekatan sistem pakar berbasis aturan untuk membantu proses
-                            seleksi secara lebih terarah.
+                            Sistem ini merupakan aplikasi berbasis website
+                            yang membantu proses penentuan kelayakan calon
+                            mustahik berdasarkan kriteria penerima zakat
+                            yang telah ditetapkan. Sistem menggunakan
+                            pendekatan sistem pakar berbasis aturan untuk
+                            membantu proses seleksi secara lebih terarah.
                         </p>
                     </div>
 
@@ -399,24 +602,23 @@ function LandingPage() {
                             </article>
                         ))}
                     </div>
-
                 </section>
 
                 {/* STEPS SECTION */}
                 <section className="steps" id="cara-kerja">
-
                     <div className="steps-header">
                         <p className="steps-label">
                             CARA KERJA
                         </p>
 
                         <h2>
-                            Bagaimana Sistem Menentukan Mustahik ?
+                            Bagaimana Sistem Menentukan Mustahik?
                         </h2>
 
                         <p>
-                            Proses penentuan dilakukan melalui beberapa tahapan berdasarkan
-                            data, kriteria, dan aturan sistem pakar.
+                            Proses penentuan dilakukan melalui beberapa
+                            tahapan berdasarkan data, kriteria, dan aturan
+                            sistem pakar.
                         </p>
                     </div>
 
@@ -441,24 +643,78 @@ function LandingPage() {
                             </div>
                         ))}
                     </div>
+                </section>
 
+                {/* AJAKAN UNTUK PEMBERI */}
+                <section className="donor-section" id="pemberi">
+                    <div className="donor-content">
+                        <p className="donor-label">
+                            UNTUK PARA MUZAKKI
+                        </p>
+
+                        <h2>
+                            Tunaikan Zakat dan Tebarkan Kebaikan
+                            Bersama ZAKATARA
+                        </h2>
+
+                        <p>
+                            Buat akun sebagai Pemberi Zakat untuk menikmati
+                            layanan pembayaran zakat, mengikuti donasi,
+                            serta berpartisipasi dalam berbagai event sosial.
+                        </p>
+
+                        <Link
+                            to="/register"
+                            className="donor-button"
+                        >
+                            Daftar sebagai Pemberi →
+                        </Link>
+                    </div>
+                </section>
+
+                {/* EVENT DONASI */}
+                <section className="event-section" id="event">
+                    <div className="event-content">
+                        <p className="event-label">
+                            PROGRAM KEBAIKAN
+                        </p>
+
+                        <h2>
+                            Mari Berbagi Kebaikan Melalui Event Donasi
+                        </h2>
+
+                        <p>
+                            Ikuti berbagai kegiatan dan program donasi
+                            melalui ZAKATARA. Daftarkan akun sebagai Pemberi
+                            untuk mengakses layanan donasi dan berpartisipasi
+                            dalam event yang tersedia.
+                        </p>
+
+                        <Link
+                            to="/register"
+                            className="event-button"
+                        >
+                            Mulai Berpartisipasi →
+                        </Link>
+                    </div>
                 </section>
 
                 {/* INFORMATION SECTION */}
                 <section className="information" id="informasi">
-
                     <div className="information-header">
                         <p className="information-label">
                             INFORMASI
                         </p>
 
                         <h2>
-                            Kenali Lebih Lanjut tentang Zakat dan Penerima Zakat yang Berhak
+                            Kenali Lebih Lanjut tentang Zakat dan
+                            Penerima Zakat yang Berhak
                         </h2>
 
                         <p>
-                            Informasi penting seputar zakat, mustahiq, dan proses penentuan
-                            kelayakan yang perlu Anda ketahui.
+                            Informasi penting seputar zakat, mustahiq,
+                            dan proses penentuan kelayakan yang perlu
+                            Anda ketahui.
                         </p>
                     </div>
 
@@ -483,9 +739,7 @@ function LandingPage() {
                             </Link>
                         ))}
                     </div>
-
                 </section>
-
             </main>
 
             <Footer />
