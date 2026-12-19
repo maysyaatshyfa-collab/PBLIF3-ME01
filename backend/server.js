@@ -5788,20 +5788,18 @@ app.post("/api/donasi/notification", async (req, res) => {
         }
 
         // ==========================================
-        // 2. AMBIL SIGNATURE SECRET KEY
-        // ==========================================
+// 2. AMBIL SERVER KEY MIDTRANS
+// ==========================================
 
-        const signatureKey = process.env.MIDTRANS_SIGNATURE_KEY;
+const signatureKey = process.env.MIDTRANS_SERVER_KEY;
 
-        if (!signatureKey) {
-            console.error(
-                "MIDTRANS_SIGNATURE_KEY belum dikonfigurasi."
-            );
+if (!signatureKey) {
+    console.error("MIDTRANS_SERVER_KEY belum dikonfigurasi.");
 
-            return res.status(500).json({
-                message: "Signature Secret Key belum dikonfigurasi."
-            });
-        }
+    return res.status(500).json({
+        message: "Server Key Midtrans belum dikonfigurasi."
+    });
+}
 
         // ==========================================
         // 3. VERIFIKASI SIGNATURE MIDTRANS
