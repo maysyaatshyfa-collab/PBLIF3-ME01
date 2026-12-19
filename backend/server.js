@@ -5759,6 +5759,9 @@ app.post("/api/donasi/notification", async (req, res) => {
 
     try {
         const notification = req.body;
+        console.log("========== MIDTRANS NOTIFICATION ==========");
+console.log("Body:", notification);
+console.log("===========================================");
 
         const {
             order_id,
