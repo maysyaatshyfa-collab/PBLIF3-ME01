@@ -1,4 +1,3 @@
-
 import { useEffect, useMemo, useState } from "react";
 import {
     Search,
@@ -157,7 +156,7 @@ function RiwayatDonasi() {
                     ? hasil.data
                     : [];
 
-                // Ubah format database menjadi format tampilan.
+                // UBAH FORMAT DATABASE MENJADI FORMAT TAMPILAN
                 const dataFormat = data.map((item) => {
                     const jenisDana = item.jenis_dana;
 
@@ -167,15 +166,24 @@ function RiwayatDonasi() {
 
                     return {
                         id: item.id_transaksi,
-                        tanggal: item.tanggal_bayar
-                            ? String(item.tanggal_bayar).substring(0, 10)
+
+                        // Gunakan tanggal bayar jika tersedia.
+                        // Jika belum dibayar, gunakan tanggal dibuat.
+                        tanggal: item.tanggal_bayar || item.tanggal_dibuat
+                            ? String(
+                                item.tanggal_bayar || item.tanggal_dibuat
+                            ).substring(0, 10)
                             : "",
+
                         jenis: namaJenis,
+
                         metode: formatMetode(
                             item.metode_pembayaran,
                             item.payment_type
                         ),
+
                         nominal: Number(item.nominal) || 0,
+
                         status: formatStatus(
                             item.status_pembayaran
                         ),
@@ -282,7 +290,7 @@ function RiwayatDonasi() {
 
     const jumlahTransaksi = riwayat.length;
 
-    const penyaluranBerhasil = riwayat.filter(
+    const pembayaranBerhasil = riwayat.filter(
         (item) => item.status === "Berhasil"
     ).length;
 
@@ -335,8 +343,8 @@ function RiwayatDonasi() {
                     </div>
 
                     <div>
-                        <p>Penyaluran Berhasil</p>
-                        <h3>{penyaluranBerhasil} Berhasil</h3>
+                        <p>Pembayaran Berhasil</p>
+                        <h3>{pembayaranBerhasil} Berhasil</h3>
                     </div>
                 </div>
 
