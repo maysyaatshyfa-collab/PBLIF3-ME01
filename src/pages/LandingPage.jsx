@@ -119,9 +119,11 @@ function LandingPage() {
     useEffect(() => {
         const mm = gsap.matchMedia();
         const cleanups = [];
+        let isUnmounted = false;
 
         const ctx = gsap.context(() => {
             mm.add("(prefers-reduced-motion: no-preference)", () => {
+                // Reusable scroll reveal animation
                 const reveal = (targets, trigger, vars = {}, start = "top 85%") => {
                     gsap.from(targets, {
                         autoAlpha: 0,
@@ -139,6 +141,7 @@ function LandingPage() {
                     });
                 };
 
+                // Scroll progress bar
                 gsap.to(".scroll-progress", {
                     scaleX: 1,
                     ease: "none",
@@ -149,17 +152,23 @@ function LandingPage() {
                     }
                 });
 
-                ScrollTrigger.create({
-                    start: 80,
-                    onUpdate: (self) => {
-                        document.querySelector(".navbar")?.classList.toggle(
-                            "navbar-scrolled",
-                            self.scroll() > 80
-                        );
-                    }
-                });
+                // Navbar shadow after scrolling past the threshold
+                const navbar = pageRef.current?.querySelector(".navbar");
 
+                if (navbar) {
+                    ScrollTrigger.create({
+                        start: 80,
+                        end: "max",
+                        toggleClass: {
+                            targets: navbar,
+                            className: "navbar-scrolled"
+                        }
+                    });
+                }
+
+                // Hero intro timeline (starts after fonts are ready)
                 const heroTimeline = gsap.timeline({
+                    paused: true,
                     defaults: { ease: "power4.out" }
                 });
 
@@ -186,8 +195,18 @@ function LandingPage() {
                         stagger: 0.1
                     }, "-=0.35");
 
-                gsap.to(".hero", {
-                    backgroundPositionY: "65%",
+                const fontsReady = document.fonts?.ready ?? Promise.resolve();
+                const fontsTimeout = new Promise((resolve) => setTimeout(resolve, 1500));
+
+                Promise.race([fontsReady, fontsTimeout]).then(() => {
+                    if (!isUnmounted) {
+                        heroTimeline.play();
+                    }
+                });
+
+                // Hero background parallax (transform only)
+                gsap.to(".hero-bg", {
+                    yPercent: 8,
                     ease: "none",
                     scrollTrigger: {
                         trigger: ".hero",
@@ -197,6 +216,7 @@ function LandingPage() {
                     }
                 });
 
+                // Section reveals
                 reveal(".services-header > *", ".services", { y: 25 });
 
                 reveal(
@@ -250,10 +270,15 @@ function LandingPage() {
                 reveal(
                     ".information-card",
                     ".information-cards",
-                    { y: 45, stagger: 0.14 },
+                    {
+                        y: 45,
+                        stagger: 0.14,
+                        clearProps: "opacity,visibility"
+                    },
                     "top 90%"
                 );
 
+                // Active state for step items
                 gsap.utils.toArray(".step-item").forEach((item) => {
                     ScrollTrigger.create({
                         trigger: item,
@@ -265,17 +290,14 @@ function LandingPage() {
                     });
                 });
 
+                // Tilt and lift effect for information cards (hover devices only)
                 if (window.matchMedia("(hover: hover)").matches) {
                     gsap.utils.toArray(".information-card").forEach((card) => {
-                        const rotateX = gsap.quickTo(card, "rotationX", {
-                            duration: 0.4,
-                            ease: "power3"
-                        });
+                        const quickOptions = { duration: 0.4, ease: "power3" };
 
-                        const rotateY = gsap.quickTo(card, "rotationY", {
-                            duration: 0.4,
-                            ease: "power3"
-                        });
+                        const rotateX = gsap.quickTo(card, "rotationX", quickOptions);
+                        const rotateY = gsap.quickTo(card, "rotationY", quickOptions);
+                        const lift = gsap.quickTo(card, "yPercent", quickOptions);
 
                         gsap.set(card, { transformPerspective: 900 });
 
@@ -286,11 +308,13 @@ function LandingPage() {
 
                             rotateY(x * 7);
                             rotateX(-y * 7);
+                            lift(-2);
                         };
 
                         const onLeave = () => {
                             rotateX(0);
                             rotateY(0);
+                            lift(0);
                         };
 
                         card.addEventListener("mousemove", onMove);
@@ -310,6 +334,7 @@ function LandingPage() {
         window.addEventListener("load", refresh);
 
         return () => {
+            isUnmounted = true;
             window.removeEventListener("load", refresh);
             cleanups.forEach((cleanup) => cleanup());
             mm.revert();
@@ -326,6 +351,8 @@ function LandingPage() {
             <main>
                 {/* HERO */}
                 <section className="hero" id="beranda">
+                    <div className="hero-bg" aria-hidden="true" />
+
                     <div className="hero-overlay">
                         <p className="hero-label">
                             PLATFORM ZAKAT DAN SISTEM PAKAR ZAKATARA
@@ -405,10 +432,6 @@ function LandingPage() {
                         <p>
                             Sistem ini merupakan aplikasi berbasis website yang membantu proses penentuan kelayakan calon mustahik berdasarkan kriteria penerima zakat yang telah ditetapkan. Sistem menggunakan pendekatan sistem pakar berbasis aturan untuk membantu proses seleksi secara lebih terarah.
                         </p>
-
-                        <Link to="/kriteria" className="features-more">
-                            Pelajari Lebih Lanjut <span>→</span>
-                        </Link>
                     </div>
 
                     <div className="features-cards">
