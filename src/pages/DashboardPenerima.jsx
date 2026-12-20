@@ -11,6 +11,7 @@ import {
     ArrowRight,
     Camera,
     X,
+    LoaderCircle,
 } from "lucide-react";
 
 import SidebarPenerima from "../components/SidebarPenerima";
@@ -80,7 +81,6 @@ function DashboardPenerima() {
     );
     const [pesanError, setPesanError] = useState("");
 
-    // Menunda pemberitahuan foto profil selama sesi berjalan.
     const [tundaFoto, setTundaFoto] = useState(false);
 
     useEffect(() => {
@@ -168,7 +168,6 @@ function DashboardPenerima() {
 
     const statusDiterima = statusPengajuan === "Diterima";
 
-    // Pemberitahuan tampil jika foto profil belum tersedia.
     const belumAdaFoto = !dataPenerima.foto_profil;
 
     return (
@@ -177,6 +176,8 @@ function DashboardPenerima() {
 
             <main className="konten-penerima">
                 <div className="dashboard-isi">
+
+                    {/* JUDUL DASHBOARD */}
                     <div className="judul-dashboard">
                         <h1>Dashboard Penerima</h1>
                         <p>
@@ -184,315 +185,356 @@ function DashboardPenerima() {
                         </p>
                     </div>
 
-                    {/* KARTU SAMBUTAN */}
-                    <section className="kartu-sambutan">
-                        <div className="avatar-sambutan">
-                            <UserRound size={34} />
-                        </div>
-
-                        <div className="sambutan-teks">
-                            <h2>Selamat datang, {nama}</h2>
-
-                            <span className="status-verifikasi">
-                                <ShieldCheck size={12} />
-                                {statusDiterima
-                                    ? "Penerima Zakat"
-                                    : statusPengajuan}
-                            </span>
-
-                            <p>
-                                Semoga bantuan yang Anda terima dapat
-                                bermanfaat untuk kehidupan yang lebih baik.
-                            </p>
-
-                            {email && <p>{email}</p>}
-                        </div>
-
-                        <div
-                            className="hiasan-sambutan"
-                            aria-hidden="true"
-                        >
-                            <span>☪</span>
-                            <span>✦</span>
-                            <span>♥</span>
-                        </div>
-                    </section>
-
-                    {/* PEMBERITAHUAN FOTO PROFIL */}
-                    {!memuat && belumAdaFoto && !tundaFoto && (
-                        <section className="notifikasi-foto-profil">
-                            <div className="notifikasi-foto-ikon">
-                                <Camera size={25} />
-                            </div>
-
-                            <div className="notifikasi-foto-konten">
-                                <h3>Lengkapi Foto Profil Anda</h3>
-
-                                <p>
-                                    Yuk, tambahkan foto profil Anda agar
-                                    admin lebih mudah mengenali Anda saat
-                                    proses verifikasi data penerima bantuan.
-                                </p>
-
-                                <div className="notifikasi-foto-actions">
-                                    <button
-                                        type="button"
-                                        className="btn-tambah-foto"
-                                        onClick={() =>
-                                            navigate("/profilpenerima")
-                                        }
-                                    >
-                                        Tambah Foto Sekarang
-                                        <ArrowRight size={15} />
-                                    </button>
-
-                                    <button
-                                        type="button"
-                                        className="btn-tunda-foto"
-                                        onClick={() => setTundaFoto(true)}
-                                    >
-                                        Nanti Saja
-                                    </button>
-                                </div>
-                            </div>
-
-                            <button
-                                type="button"
-                                className="btn-tutup-notifikasi"
-                                onClick={() => setTundaFoto(true)}
-                                aria-label="Tutup pemberitahuan"
-                            >
-                                <X size={18} />
-                            </button>
-                        </section>
-                    )}
-
-                    {/* PESAN LOADING / ERROR */}
+                    {/* LOADING */}
                     {memuat && (
-                        <p className="pesan-dashboard">
-                            Memuat data dari database...
-                        </p>
+                        <div className="dashboard-loading-box">
+                            <LoaderCircle
+                                className="dashboard-loading-icon"
+                                size={34}
+                            />
+
+                            <div>
+                                <h3>Menyiapkan Dashboard</h3>
+                                <p>
+                                    Mohon tunggu sebentar, kami sedang
+                                    menyiapkan informasi Anda.
+                                </p>
+                            </div>
+                        </div>
                     )}
 
+                    {/* ERROR */}
                     {!memuat && errorDashboard && (
                         <div className="pesan-dashboard pesan-dashboard-error">
                             {errorDashboard}
                         </div>
                     )}
 
-                    {/* RINGKASAN BANTUAN */}
-                    <section className="ringkasan-bantuan">
-                        <article className="kartu-ringkasan">
-                            <div className="ikon-ringkasan ikon-oranye">
-                                <HandCoins size={19} />
-                            </div>
+                    {/* KONTEN DASHBOARD */}
+                    {!memuat && !errorDashboard && (
+                        <>
+                            {/* KARTU SAMBUTAN */}
+                            <section className="kartu-sambutan">
+                                <div className="avatar-sambutan">
+                                    <UserRound size={34} />
+                                </div>
 
-                            <div>
-                                <span>Total Bantuan Diterima</span>
+                                <div className="sambutan-teks">
+                                    <h2>
+                                        Selamat datang, {nama}
+                                    </h2>
 
-                                <h3>
-                                    {formatRupiah(
-                                        statistik?.total_bantuan
-                                    )}
-                                </h3>
-
-                                <p>
-                                    {statistik?.jumlah_bantuan
-                                        ? `${statistik.jumlah_bantuan} kali penyaluran`
-                                        : "Belum ada data bantuan"}
-                                </p>
-                            </div>
-                        </article>
-
-                        <article className="kartu-ringkasan">
-                            <div className="ikon-ringkasan ikon-kuning">
-                                <CalendarDays size={19} />
-                            </div>
-
-                            <div>
-                                <span>Bantuan Terakhir</span>
-
-                                <h3>
-                                    {bantuanTerakhir
-                                        ? formatTanggal(
-                                            bantuanTerakhir.tanggal_penyaluran
-                                        )
-                                        : "Belum ada"}
-                                </h3>
-
-                                <p>
-                                    {bantuanTerakhir
-                                        ? formatRupiah(
-                                            bantuanTerakhir.nominal_bantuan
-                                        )
-                                        : "Informasi bantuan terbaru"}
-                                </p>
-                            </div>
-                        </article>
-
-                        <article className="kartu-ringkasan">
-                            <div className="ikon-ringkasan ikon-hijau">
-                                <CheckCircle2 size={19} />
-                            </div>
-
-                            <div>
-                                <span>Status Pengajuan</span>
-
-                                <h3>
-                                    <span
-                                        className={
-                                            statusDiterima
-                                                ? "status-menunggu status-diterima"
-                                                : "status-menunggu"
-                                        }
-                                    >
-                                        {statusPengajuan}
+                                    <span className="status-verifikasi">
+                                        <ShieldCheck size={12} />
+                                        {statusDiterima
+                                            ? "Penerima Zakat"
+                                            : statusPengajuan}
                                     </span>
-                                </h3>
 
-                                <p>Status pengajuan Anda</p>
-                            </div>
-                        </article>
-                    </section>
+                                    <p>
+                                        Semoga bantuan yang Anda terima
+                                        dapat bermanfaat untuk kehidupan
+                                        yang lebih baik.
+                                    </p>
 
-                    {/* BAGIAN BAWAH */}
-                    <section className="bagian-bawah-dashboard">
-                        <article className="panel-bantuan-terakhir">
-                            <div className="panel-judul">
-                                <h3>Bantuan Terakhir</h3>
-                            </div>
-
-                            {bantuanTerakhir ? (
-                                <div className="bantuan-kosong">
-                                    <div className="ikon-bantuan-kosong">
-                                        <Wallet size={27} />
-                                    </div>
-
-                                    <div className="detail-bantuan">
-                                        <strong>
-                                            {bantuanTerakhir.keterangan_bantuan ||
-                                                "Penyaluran bantuan zakat"}
-                                        </strong>
-
-                                        <p>
-                                            {formatRupiah(
-                                                bantuanTerakhir.nominal_bantuan
-                                            )}
-                                        </p>
-
-                                        <p>
-                                            Tanggal:{" "}
-                                            {formatTanggal(
-                                                bantuanTerakhir.tanggal_penyaluran
-                                            )}
-                                        </p>
-                                    </div>
+                                    {email && <p>{email}</p>}
                                 </div>
-                            ) : (
-                                <div className="bantuan-kosong">
-                                    <div className="ikon-bantuan-kosong">
-                                        <Wallet size={27} />
+
+                                <div
+                                    className="hiasan-sambutan"
+                                    aria-hidden="true"
+                                >
+                                    <span>☪</span>
+                                    <span>✦</span>
+                                    <span>♥</span>
+                                </div>
+                            </section>
+
+                            {/* PEMBERITAHUAN FOTO PROFIL */}
+                            {belumAdaFoto && !tundaFoto && (
+                                <section className="notifikasi-foto-profil">
+                                    <div className="notifikasi-foto-ikon">
+                                        <Camera size={25} />
                                     </div>
 
-                                    <div className="detail-bantuan">
-                                        <strong>
-                                            {memuat
-                                                ? "Memuat riwayat bantuan..."
-                                                : "Belum ada riwayat bantuan"}
-                                        </strong>
+                                    <div className="notifikasi-foto-konten">
+                                        <h3>
+                                            Lengkapi Foto Profil Anda
+                                        </h3>
 
                                         <p>
-                                            Riwayat bantuan akan tampil di sini
-                                            setelah tersedia.
+                                            Yuk, tambahkan foto profil Anda
+                                            agar admin lebih mudah mengenali
+                                            Anda saat proses verifikasi data
+                                            penerima bantuan.
                                         </p>
+
+                                        <div className="notifikasi-foto-actions">
+                                            <button
+                                                type="button"
+                                                className="btn-tambah-foto"
+                                                onClick={() =>
+                                                    navigate("/profilpenerima")
+                                                }
+                                            >
+                                                Tambah Foto Sekarang
+                                                <ArrowRight size={15} />
+                                            </button>
+
+                                            <button
+                                                type="button"
+                                                className="btn-tunda-foto"
+                                                onClick={() =>
+                                                    setTundaFoto(true)
+                                                }
+                                            >
+                                                Nanti Saja
+                                            </button>
+                                        </div>
                                     </div>
-                                </div>
+
+                                    <button
+                                        type="button"
+                                        className="btn-tutup-notifikasi"
+                                        onClick={() =>
+                                            setTundaFoto(true)
+                                        }
+                                        aria-label="Tutup pemberitahuan"
+                                    >
+                                        <X size={18} />
+                                    </button>
+                                </section>
                             )}
 
-                            <button
-                                type="button"
-                                className="tombol-detail"
-                                onClick={() => navigate("/pengajuan")}
-                            >
-                                Lihat Riwayat
-                            </button>
-                        </article>
+                            {/* RINGKASAN BANTUAN */}
+                            <section className="ringkasan-bantuan">
+                                <article className="kartu-ringkasan">
+                                    <div className="ikon-ringkasan ikon-oranye">
+                                        <HandCoins size={19} />
+                                    </div>
 
-                        <article className="panel-riwayat">
-                            <div className="ikon-riwayat">
-                                <FileText size={30} />
-                            </div>
+                                    <div>
+                                        <span>
+                                            Total Bantuan Diterima
+                                        </span>
 
-                            <div className="riwayat-teks">
-                                <h3>
-                                    Ingin melihat riwayat bantuan
-                                    selengkapnya?
-                                </h3>
+                                        <h3>
+                                            {formatRupiah(
+                                                statistik?.total_bantuan
+                                            )}
+                                        </h3>
 
-                                <p>
-                                    Cek status pengajuan dan informasi
-                                    bantuan Anda melalui halaman riwayat.
-                                </p>
+                                        <p>
+                                            {statistik?.jumlah_bantuan
+                                                ? `${statistik.jumlah_bantuan} kali penyaluran`
+                                                : "Belum ada data bantuan"}
+                                        </p>
+                                    </div>
+                                </article>
 
-                                <button
-                                    type="button"
-                                    className="tombol-riwayat"
-                                    onClick={() => navigate("/pengajuan")}
-                                >
-                                    Lihat Riwayat Bantuan
-                                    <ArrowRight size={16} />
-                                </button>
-                            </div>
-                        </article>
-                    </section>
+                                <article className="kartu-ringkasan">
+                                    <div className="ikon-ringkasan ikon-kuning">
+                                        <CalendarDays size={19} />
+                                    </div>
 
-                    {/* RIWAYAT BANTUAN */}
-                    {riwayatBantuan.length > 0 && (
-                        <section className="panel-bantuan-terakhir riwayat-lengkap">
-                            <div className="panel-judul">
-                                <h3>Riwayat Penyaluran Bantuan</h3>
-                            </div>
+                                    <div>
+                                        <span>Bantuan Terakhir</span>
 
-                            <div className="tabel-riwayat-wrapper">
-                                <table className="tabel-riwayat">
-                                    <thead>
-                                        <tr>
-                                            <th>Tanggal</th>
-                                            <th>Keterangan</th>
-                                            <th>Nominal</th>
-                                        </tr>
-                                    </thead>
+                                        <h3>
+                                            {bantuanTerakhir
+                                                ? formatTanggal(
+                                                    bantuanTerakhir.tanggal_penyaluran
+                                                )
+                                                : "Belum ada"}
+                                        </h3>
 
-                                    <tbody>
-                                        {riwayatBantuan.map((item) => (
-                                            <tr key={item.id_distribusi}>
-                                                <td>
-                                                    {formatTanggal(
-                                                        item.tanggal_penyaluran
-                                                    )}
-                                                </td>
+                                        <p>
+                                            {bantuanTerakhir
+                                                ? formatRupiah(
+                                                    bantuanTerakhir.nominal_bantuan
+                                                )
+                                                : "Informasi bantuan terbaru"}
+                                        </p>
+                                    </div>
+                                </article>
 
-                                                <td>
-                                                    {item.keterangan_bantuan ||
+                                <article className="kartu-ringkasan">
+                                    <div className="ikon-ringkasan ikon-hijau">
+                                        <CheckCircle2 size={19} />
+                                    </div>
+
+                                    <div>
+                                        <span>Status Pengajuan</span>
+
+                                        <h3>
+                                            <span
+                                                className={
+                                                    statusDiterima
+                                                        ? "status-menunggu status-diterima"
+                                                        : "status-menunggu"
+                                                }
+                                            >
+                                                {statusPengajuan}
+                                            </span>
+                                        </h3>
+
+                                        <p>
+                                            Status pengajuan Anda
+                                        </p>
+                                    </div>
+                                </article>
+                            </section>
+
+                            {/* BAGIAN BAWAH */}
+                            <section className="bagian-bawah-dashboard">
+                                <article className="panel-bantuan-terakhir">
+                                    <div className="panel-judul">
+                                        <h3>Bantuan Terakhir</h3>
+                                    </div>
+
+                                    {bantuanTerakhir ? (
+                                        <div className="bantuan-kosong">
+                                            <div className="ikon-bantuan-kosong">
+                                                <Wallet size={27} />
+                                            </div>
+
+                                            <div className="detail-bantuan">
+                                                <strong>
+                                                    {bantuanTerakhir.keterangan_bantuan ||
                                                         "Penyaluran bantuan zakat"}
-                                                </td>
+                                                </strong>
 
-                                                <td>
+                                                <p>
                                                     {formatRupiah(
-                                                        item.nominal_bantuan
+                                                        bantuanTerakhir.nominal_bantuan
                                                     )}
-                                                </td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            </div>
-                        </section>
+                                                </p>
+
+                                                <p>
+                                                    Tanggal:{" "}
+                                                    {formatTanggal(
+                                                        bantuanTerakhir.tanggal_penyaluran
+                                                    )}
+                                                </p>
+                                            </div>
+                                        </div>
+                                    ) : (
+                                        <div className="bantuan-kosong">
+                                            <div className="ikon-bantuan-kosong">
+                                                <Wallet size={27} />
+                                            </div>
+
+                                            <div className="detail-bantuan">
+                                                <strong>
+                                                    Belum ada riwayat bantuan
+                                                </strong>
+
+                                                <p>
+                                                    Riwayat bantuan akan
+                                                    tampil di sini setelah
+                                                    tersedia.
+                                                </p>
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    <button
+                                        type="button"
+                                        className="tombol-detail"
+                                        onClick={() =>
+                                            navigate("/pengajuan")
+                                        }
+                                    >
+                                        Lihat Riwayat
+                                    </button>
+                                </article>
+
+                                <article className="panel-riwayat">
+                                    <div className="ikon-riwayat">
+                                        <FileText size={30} />
+                                    </div>
+
+                                    <div className="riwayat-teks">
+                                        <h3>
+                                            Ingin melihat riwayat bantuan
+                                            selengkapnya?
+                                        </h3>
+
+                                        <p>
+                                            Cek status pengajuan dan informasi
+                                            bantuan Anda melalui halaman
+                                            riwayat.
+                                        </p>
+
+                                        <button
+                                            type="button"
+                                            className="tombol-riwayat"
+                                            onClick={() =>
+                                                navigate("/pengajuan")
+                                            }
+                                        >
+                                            Lihat Riwayat Bantuan
+                                            <ArrowRight size={16} />
+                                        </button>
+                                    </div>
+                                </article>
+                            </section>
+
+                            {/* RIWAYAT BANTUAN */}
+                            {riwayatBantuan.length > 0 && (
+                                <section className="panel-bantuan-terakhir riwayat-lengkap">
+                                    <div className="panel-judul">
+                                        <h3>
+                                            Riwayat Penyaluran Bantuan
+                                        </h3>
+                                    </div>
+
+                                    <div className="tabel-riwayat-wrapper">
+                                        <table className="tabel-riwayat">
+                                            <thead>
+                                                <tr>
+                                                    <th>Tanggal</th>
+                                                    <th>Keterangan</th>
+                                                    <th>Nominal</th>
+                                                </tr>
+                                            </thead>
+
+                                            <tbody>
+                                                {riwayatBantuan.map((item) => (
+                                                    <tr
+                                                        key={item.id_distribusi}
+                                                    >
+                                                        <td>
+                                                            {formatTanggal(
+                                                                item.tanggal_penyaluran
+                                                            )}
+                                                        </td>
+
+                                                        <td>
+                                                            {item.keterangan_bantuan ||
+                                                                "Penyaluran bantuan zakat"}
+                                                        </td>
+
+                                                        <td>
+                                                            {formatRupiah(
+                                                                item.nominal_bantuan
+                                                            )}
+                                                        </td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </section>
+                            )}
+                        </>
                     )}
 
+                    {/* FOOTER */}
                     <footer className="footer-penerima">
                         ZAKATARA · Portal Penerima Zakat
                     </footer>
+
                 </div>
             </main>
         </div>
