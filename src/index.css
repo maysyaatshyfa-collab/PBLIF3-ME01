@@ -4852,6 +4852,105 @@ body {
   }
 }
 
+/* NOTIFIKASI FOTO PROFIL */
+.notifikasi-foto-profil {
+    display: flex;
+    align-items: flex-start;
+    gap: 18px;
+    position: relative;
+    padding: 22px 25px;
+    margin: 22px 0;
+    background: #fff8ef;
+    border: 1px solid #f2d7bd;
+    border-radius: 14px;
+}
+
+.notifikasi-foto-ikon {
+    width: 48px;
+    height: 48px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #d97726;
+    background: #ffead7;
+    border-radius: 12px;
+}
+
+.notifikasi-foto-konten {
+    flex: 1;
+}
+
+.notifikasi-foto-konten h3 {
+    margin: 0 0 7px;
+    color: #35291f;
+    font-size: 16px;
+}
+
+.notifikasi-foto-konten p {
+    margin: 0;
+    color: #76685d;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.notifikasi-foto-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 15px;
+}
+
+.btn-tambah-foto,
+.btn-tunda-foto,
+.btn-tutup-notifikasi {
+    border: none;
+    cursor: pointer;
+    font-family: inherit;
+}
+
+.btn-tambah-foto {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 15px;
+    color: white;
+    background: #e8792e;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.btn-tambah-foto:hover {
+    background: #cf641f;
+}
+
+.btn-tunda-foto {
+    padding: 10px 14px;
+    color: #75665b;
+    background: transparent;
+    font-size: 13px;
+}
+
+.btn-tutup-notifikasi {
+    padding: 4px;
+    color: #938477;
+    background: transparent;
+}
+
+@media (max-width: 600px) {
+    .notifikasi-foto-profil {
+        gap: 12px;
+        padding: 18px;
+    }
+
+    .notifikasi-foto-actions {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 5px;
+    }
+}
+
 @media (max-width: 380px) {
   .sidebar-penerima-link {
     flex-basis: 42%;
