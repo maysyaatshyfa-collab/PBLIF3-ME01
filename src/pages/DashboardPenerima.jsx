@@ -239,7 +239,7 @@ function DashboardPenerima() {
                                         type="button"
                                         className="btn-tambah-foto"
                                         onClick={() =>
-                                            navigate("/profil-penerima")
+                                            navigate("/profilpenerima")
                                         }
                                     >
                                         Tambah Foto Sekarang
