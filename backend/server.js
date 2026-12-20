@@ -75,9 +75,11 @@ const uploadBase = process.env.UPLOAD_DIR || "/tmp/zakatara-uploads";
 
 const folderEvent = path.join(uploadBase, "event");
 const uploadRoot = path.join(uploadBase, "bukti-pendukung");
+const folderFotoProfil = path.join(uploadBase, "foto-profil");
 
 fs.mkdirSync(folderEvent, { recursive: true });
 fs.mkdirSync(uploadRoot, { recursive: true });
+fs.mkdirSync(folderFotoProfil, { recursive: true });
 
 // ======================================
 // KONFIGURASI UPLOAD FOTO EVENT
@@ -6138,6 +6140,7 @@ app.get("/api/pemberi/:id_pemberi/riwayat-donasi", async (req, res) => {
 });
 
 
+
 // ==================================================
 // AMBIL PROFIL PEMBERI
 // ==================================================
@@ -6159,7 +6162,8 @@ app.get("/api/pemberi/dashboard/:id_pemberi", async (req, res) => {
                 email,
                 no_hp,
                 nik,
-                npwp
+                npwp,
+                foto_profil
              FROM pemberi
              WHERE id_pemberi = ?
              LIMIT 1`,
@@ -6195,6 +6199,12 @@ app.put("/api/pemberi/profil/:id_pemberi", async (req, res) => {
     try {
         const idPemberi = Number(req.params.id_pemberi);
 
+        if (!Number.isInteger(idPemberi) || idPemberi <= 0) {
+            return res.status(400).json({
+                message: "ID pemberi tidak valid."
+            });
+        }
+
         const {
             nama_lengkap,
             alamat_lengkap,
@@ -6203,12 +6213,6 @@ app.put("/api/pemberi/profil/:id_pemberi", async (req, res) => {
             nik,
             npwp
         } = req.body;
-
-        if (!Number.isInteger(idPemberi) || idPemberi <= 0) {
-            return res.status(400).json({
-                message: "ID pemberi tidak valid."
-            });
-        }
 
         if (
             !nama_lengkap?.trim() ||
@@ -6285,7 +6289,8 @@ app.put("/api/pemberi/profil/:id_pemberi", async (req, res) => {
                 email,
                 no_hp,
                 nik,
-                npwp
+                npwp,
+                foto_profil
              FROM pemberi
              WHERE id_pemberi = ?
              LIMIT 1`,
