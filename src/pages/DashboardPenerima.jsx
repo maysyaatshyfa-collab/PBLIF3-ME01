@@ -9,6 +9,8 @@ import {
     HandCoins,
     FileText,
     ArrowRight,
+    Camera,
+    X,
 } from "lucide-react";
 
 import SidebarPenerima from "../components/SidebarPenerima";
@@ -64,7 +66,6 @@ function formatTanggal(tanggal) {
 function DashboardPenerima() {
     const navigate = useNavigate();
 
-    // Membaca akun ketika komponen pertama kali dibuat.
     const [penerima] = useState(bacaAkun);
 
     const nikPenerima = String(
@@ -79,14 +80,15 @@ function DashboardPenerima() {
     );
     const [pesanError, setPesanError] = useState("");
 
-    // Mengarahkan pengguna yang belum login.
+    // Menunda pemberitahuan foto profil selama sesi berjalan.
+    const [tundaFoto, setTundaFoto] = useState(false);
+
     useEffect(() => {
         if (!penerima) {
             navigate("/login", { replace: true });
         }
     }, [navigate, penerima]);
 
-    // Mengambil data dashboard.
     useEffect(() => {
         if (!penerima || !nikValid) return;
 
@@ -143,7 +145,6 @@ function DashboardPenerima() {
         );
     }
 
-    // Pesan error NIK dibuat sebagai nilai turunan.
     const errorDashboard = !nikValid
         ? "NIK akun tidak ditemukan. Silakan login kembali."
         : pesanError;
@@ -166,6 +167,9 @@ function DashboardPenerima() {
         dataPenerima.status_pengajuan || "Belum tersedia";
 
     const statusDiterima = statusPengajuan === "Diterima";
+
+    // Pemberitahuan tampil jika foto profil belum tersedia.
+    const belumAdaFoto = !dataPenerima.foto_profil;
 
     return (
         <div className="layout-penerima">
@@ -213,6 +217,55 @@ function DashboardPenerima() {
                             <span>♥</span>
                         </div>
                     </section>
+
+                    {/* PEMBERITAHUAN FOTO PROFIL */}
+                    {!memuat && belumAdaFoto && !tundaFoto && (
+                        <section className="notifikasi-foto-profil">
+                            <div className="notifikasi-foto-ikon">
+                                <Camera size={25} />
+                            </div>
+
+                            <div className="notifikasi-foto-konten">
+                                <h3>Lengkapi Foto Profil Anda</h3>
+
+                                <p>
+                                    Yuk, tambahkan foto profil Anda agar
+                                    admin lebih mudah mengenali Anda saat
+                                    proses verifikasi data penerima bantuan.
+                                </p>
+
+                                <div className="notifikasi-foto-actions">
+                                    <button
+                                        type="button"
+                                        className="btn-tambah-foto"
+                                        onClick={() =>
+                                            navigate("/profil-penerima")
+                                        }
+                                    >
+                                        Tambah Foto Sekarang
+                                        <ArrowRight size={15} />
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        className="btn-tunda-foto"
+                                        onClick={() => setTundaFoto(true)}
+                                    >
+                                        Nanti Saja
+                                    </button>
+                                </div>
+                            </div>
+
+                            <button
+                                type="button"
+                                className="btn-tutup-notifikasi"
+                                onClick={() => setTundaFoto(true)}
+                                aria-label="Tutup pemberitahuan"
+                            >
+                                <X size={18} />
+                            </button>
+                        </section>
+                    )}
 
                     {/* PESAN LOADING / ERROR */}
                     {memuat && (
