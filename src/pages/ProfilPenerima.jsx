@@ -1,13 +1,16 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
     Eye,
     EyeOff,
     Pencil,
     UserRound,
     MapPin,
+    Camera,
+    X,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import SidebarPenerima from "../components/SidebarPenerima";
+
 const API_URL = import.meta.env.VITE_API_URL;
 
 const profilAwal = {
@@ -32,10 +35,12 @@ const profilAwal = {
     status_akun: "",
     status_pengajuan: "",
     golongan_mustahik: "",
+    foto_profil: "",
 };
 
 function ProfilPenerima() {
     const navigate = useNavigate();
+    const inputFotoRef = useRef(null);
 
     const [akun] = useState(() => {
         try {
@@ -50,19 +55,29 @@ function ProfilPenerima() {
     const [tab, setTab] = useState("data");
     const [lihatNIK, setLihatNIK] = useState(false);
     const [modeEdit, setModeEdit] = useState(false);
+
     const [memuat, setMemuat] = useState(() => {
-        const data = JSON.parse(sessionStorage.getItem("akun") || "null");
+        const data = JSON.parse(
+            sessionStorage.getItem("akun") || "null"
+        );
         const akunLogin = data?.akun || data;
-        const nikLogin = String(akunLogin?.id || akunLogin?.nik || "").trim();
+        const nikLogin = String(
+            akunLogin?.id || akunLogin?.nik || ""
+        ).trim();
 
         return /^\d{16}$/.test(nikLogin);
     });
+
     const [menyimpan, setMenyimpan] = useState(false);
     const [pesan, setPesan] = useState("");
     const [jenisPesan, setJenisPesan] = useState("info");
 
     const [profil, setProfil] = useState(profilAwal);
     const [profilAsli, setProfilAsli] = useState(profilAwal);
+
+    // State foto profil
+    const [fotoPreview, setFotoPreview] = useState("");
+    const [fileFoto, setFileFoto] = useState(null);
 
     const dataAkun = akun?.akun || akun;
 
@@ -78,8 +93,8 @@ function ProfilPenerima() {
 
     useEffect(() => {
         if (!nik || !/^\d{16}$/.test(nik)) {
-    return;
-}
+            return;
+        }
 
         const controller = new AbortController();
 
@@ -107,19 +122,18 @@ function ProfilPenerima() {
                     );
                 }
 
-                
                 const data = {
-                   ...profilAwal,
-                   ...hasil.penerima,
+                    ...profilAwal,
+                    ...hasil.penerima,
+                    tanggal_lahir: hasil.penerima.tanggal_lahir
+                        ? String(
+                            hasil.penerima.tanggal_lahir
+                        ).slice(0, 10)
+                        : "",
+                };
 
-                   tanggal_lahir: hasil.penerima.tanggal_lahir ?
-                   String(hasil.penerima.tanggal_lahir).slice(0, 10) :
-                "",
-            };
-
-setProfil(data);
-setProfilAsli(data);
-
+                setProfil(data);
+                setProfilAsli(data);
             } catch (error) {
                 if (error.name !== "AbortError") {
                     setPesan(
@@ -140,6 +154,15 @@ setProfilAsli(data);
         return () => controller.abort();
     }, [nik]);
 
+    // Membersihkan URL preview ketika komponen dilepas
+    useEffect(() => {
+        return () => {
+            if (fotoPreview) {
+                URL.revokeObjectURL(fotoPreview);
+            }
+        };
+    }, [fotoPreview]);
+
     const ubahField = (event) => {
         const { name, value } = event.target;
 
@@ -147,7 +170,9 @@ setProfilAsli(data);
             ...sebelumnya,
             [name]:
                 name === "jumlah_tanggungan"
-                    ? value === "" ? "" : Number(value)
+                    ? value === ""
+                        ? ""
+                        : Number(value)
                     : value,
         }));
     };
@@ -164,72 +189,130 @@ setProfilAsli(data);
         setPesan("");
     };
 
-    
-const simpanProfil = async () => {
-    setMenyimpan(true);
-    setPesan("");
+    const simpanProfil = async () => {
+        setMenyimpan(true);
+        setPesan("");
 
-    try {
-        const response = await fetch(
-            `${API_URL}/penerima/profil/${encodeURIComponent(nik)}`,
-            {
-                method: "PUT",
-                headers: {
-                    "Content-Type": "application/json",
-                },
-                body: JSON.stringify({
-                    nama_lengkap: profil.nama_lengkap,
-                    tempat_lahir: profil.tempat_lahir,
-                    tanggal_lahir: String(profil.tanggal_lahir || "").slice(0, 10),
-                    jenis_kelamin: profil.jenis_kelamin,
-                    email: profil.email,
-                    no_hp: profil.no_hp,
-                    provinsi: profil.provinsi,
-                    kota: profil.kota,
-                    kecamatan: profil.kecamatan,
-                    kelurahan: profil.kelurahan,
-                    alamat_lengkap: profil.alamat_lengkap,
-                    status_pernikahan: profil.status_pernikahan,
-                    jumlah_tanggungan: profil.jumlah_tanggungan,
-                    pekerjaan: profil.pekerjaan,
-                }),
-            }
-        );
-
-        const hasil = await response.json();
-
-        if (!response.ok) {
-            throw new Error(
-                hasil.message || "Gagal menyimpan profil."
+        try {
+            const response = await fetch(
+                `${API_URL}/penerima/profil/${encodeURIComponent(nik)}`,
+                {
+                    method: "PUT",
+                    headers: {
+                        "Content-Type": "application/json",
+                    },
+                    body: JSON.stringify({
+                        nama_lengkap: profil.nama_lengkap,
+                        tempat_lahir: profil.tempat_lahir,
+                        tanggal_lahir: String(
+                            profil.tanggal_lahir || ""
+                        ).slice(0, 10),
+                        jenis_kelamin: profil.jenis_kelamin,
+                        email: profil.email,
+                        no_hp: profil.no_hp,
+                        provinsi: profil.provinsi,
+                        kota: profil.kota,
+                        kecamatan: profil.kecamatan,
+                        kelurahan: profil.kelurahan,
+                        alamat_lengkap: profil.alamat_lengkap,
+                        status_pernikahan: profil.status_pernikahan,
+                        jumlah_tanggungan: profil.jumlah_tanggungan,
+                        pekerjaan: profil.pekerjaan,
+                    }),
+                }
             );
+
+            const hasil = await response.json();
+
+            if (!response.ok) {
+                throw new Error(
+                    hasil.message || "Gagal menyimpan profil."
+                );
+            }
+
+            setProfil((sebelumnya) => ({
+                ...sebelumnya,
+                ...hasil.penerima,
+            }));
+
+            setProfilAsli((sebelumnya) => ({
+                ...sebelumnya,
+                ...hasil.penerima,
+            }));
+
+            setModeEdit(false);
+            setPesan(
+                hasil.message || "Profil berhasil diperbarui."
+            );
+            setJenisPesan("info");
+        } catch (error) {
+            setPesan(
+                error.message || "Tidak dapat terhubung ke server."
+            );
+            setJenisPesan("error");
+        } finally {
+            setMenyimpan(false);
+        }
+    };
+
+    // Memilih foto profil dari perangkat
+    const pilihFoto = (event) => {
+        const file = event.target.files?.[0];
+
+        if (!file) return;
+
+        const formatDiizinkan = [
+            "image/jpeg",
+            "image/png",
+        ];
+
+        if (!formatDiizinkan.includes(file.type)) {
+            setPesan(
+                "Format foto harus JPG, JPEG, atau PNG."
+            );
+            setJenisPesan("error");
+            event.target.value = "";
+            return;
         }
 
-        setProfil((sebelumnya) => ({
-            ...sebelumnya,
-            ...hasil.penerima,
-        }));
+        if (file.size > 5 * 1024 * 1024) {
+            setPesan("Ukuran foto maksimal 5 MB.");
+            setJenisPesan("error");
+            event.target.value = "";
+            return;
+        }
 
-        setProfilAsli((sebelumnya) => ({
-            ...sebelumnya,
-            ...hasil.penerima,
-        }));
+        if (fotoPreview) {
+            URL.revokeObjectURL(fotoPreview);
+        }
 
-        setModeEdit(false);
-        setPesan(hasil.message || "Profil berhasil diperbarui.");
-        setJenisPesan("info");
-    } catch (error) {
-        setPesan(
-            error.message || "Tidak dapat terhubung ke server."
-        );
-        setJenisPesan("error");
-    } finally {
-        setMenyimpan(false);
-    }
-};
+        setFileFoto(file);
+        setFotoPreview(URL.createObjectURL(file));
+        setPesan("");
+    };
 
+    // Membatalkan foto yang sudah dipilih
+    const batalkanFoto = () => {
+        if (fotoPreview) {
+            URL.revokeObjectURL(fotoPreview);
+        }
+
+        setFotoPreview("");
+        setFileFoto(null);
+
+        if (inputFotoRef.current) {
+            inputFotoRef.current.value = "";
+        }
+
+        setPesan("");
+    };
 
     const nilai = (value) => {
-        if (value === null || value === undefined || value === "") {
+        if (
+            value === null ||
+            value === undefined ||
+            value === ""
+        ) {
             return "-";
         }
 
@@ -242,7 +325,10 @@ const simpanProfil = async () => {
         const teks = String(value).slice(0, 10);
         const bagian = teks.split("-");
 
-        if (bagian.length !== 3 || bagian[0].length !== 4) {
+        if (
+            bagian.length !== 3 ||
+            bagian[0].length !== 4
+        ) {
             return value;
         }
 
@@ -254,7 +340,9 @@ const simpanProfil = async () => {
             Number(hari)
         );
 
-        if (Number.isNaN(date.getTime())) return value;
+        if (Number.isNaN(date.getTime())) {
+            return value;
+        }
 
         return date.toLocaleDateString("id-ID", {
             day: "2-digit",
@@ -303,6 +391,9 @@ const simpanProfil = async () => {
         );
     };
 
+    const sumberFoto =
+        fotoPreview || profil.foto_profil || "";
+
     return (
         <div className="profil-penerima-layout">
             <SidebarPenerima />
@@ -311,12 +402,21 @@ const simpanProfil = async () => {
                 <header className="profil-penerima-header">
                     <div>
                         <h1>Profil Penerima</h1>
-                        <p>Kelola informasi data diri Anda.</p>
+                        <p>
+                            Kelola informasi data diri Anda.
+                        </p>
                     </div>
 
                     <div className="profil-penerima-akun">
                         <div className="profil-penerima-avatar kecil">
-                            <UserRound size={22} />
+                            {sumberFoto ? (
+                                <img
+                                    src={sumberFoto}
+                                    alt="Foto profil penerima"
+                                />
+                            ) : (
+                                <UserRound size={22} />
+                            )}
                         </div>
 
                         <div>
@@ -333,7 +433,9 @@ const simpanProfil = async () => {
                 {pesan && (
                     <div
                         className={`profil-penerima-pesan ${
-                            jenisPesan === "error" ? "error" : ""
+                            jenisPesan === "error"
+                                ? "error"
+                                : ""
                         }`}
                         role="status"
                     >
@@ -349,10 +451,56 @@ const simpanProfil = async () => {
                     <section className="profil-penerima-grid">
                         <article className="profil-penerima-identitas">
                             <div className="profil-penerima-avatar besar">
-                                <UserRound size={54} />
+                                {sumberFoto ? (
+                                    <img
+                                        src={sumberFoto}
+                                        alt="Foto profil penerima"
+                                    />
+                                ) : (
+                                    <UserRound size={54} />
+                                )}
                             </div>
 
-                            <h2>{nilai(profil.nama_lengkap)}</h2>
+                            <input
+                                ref={inputFotoRef}
+                                type="file"
+                                accept="image/jpeg,image/png"
+                                onChange={pilihFoto}
+                                hidden
+                            />
+
+                            <button
+                                type="button"
+                                className="btn-foto-profil"
+                                onClick={() =>
+                                    inputFotoRef.current?.click()
+                                }
+                            >
+                                <Camera size={15} />
+                                {sumberFoto
+                                    ? "Ubah Foto"
+                                    : "Tambah Foto"}
+                            </button>
+
+                            {fotoPreview && (
+                                <div className="foto-preview-info">
+                                    <span>
+                                        Foto baru dipilih. Preview belum tersimpan.
+                                    </span>
+
+                                    <button
+                                        type="button"
+                                        onClick={batalkanFoto}
+                                        aria-label="Batalkan foto"
+                                    >
+                                        <X size={15} />
+                                    </button>
+                                </div>
+                            )}
+
+                            <h2>
+                                {nilai(profil.nama_lengkap)}
+                            </h2>
 
                             <span className="profil-penerima-status">
                                 <span className="status-dot" />
@@ -424,7 +572,9 @@ const simpanProfil = async () => {
                             <div className="profil-penerima-tabs">
                                 <button
                                     type="button"
-                                    className={tab === "data" ? "aktif" : ""}
+                                    className={
+                                        tab === "data" ? "aktif" : ""
+                                    }
                                     onClick={() => setTab("data")}
                                 >
                                     Data Diri
@@ -432,7 +582,9 @@ const simpanProfil = async () => {
 
                                 <button
                                     type="button"
-                                    className={tab === "alamat" ? "aktif" : ""}
+                                    className={
+                                        tab === "alamat" ? "aktif" : ""
+                                    }
                                     onClick={() => setTab("alamat")}
                                 >
                                     Alamat
@@ -465,12 +617,16 @@ const simpanProfil = async () => {
                                         )}
 
                                         <div className="profil-field">
-                                            <label>Jenis Kelamin</label>
+                                            <label>
+                                                Jenis Kelamin
+                                            </label>
 
                                             {modeEdit ? (
                                                 <select
                                                     name="jenis_kelamin"
-                                                    value={profil.jenis_kelamin || ""}
+                                                    value={
+                                                        profil.jenis_kelamin || ""
+                                                    }
                                                     onChange={ubahField}
                                                 >
                                                     <option value="">
@@ -498,7 +654,10 @@ const simpanProfil = async () => {
                                             { tipe: "email" }
                                         )}
 
-                                        {renderField("Pekerjaan", "pekerjaan")}
+                                        {renderField(
+                                            "Pekerjaan",
+                                            "pekerjaan"
+                                        )}
 
                                         {renderField(
                                             "Status Pernikahan",
@@ -513,8 +672,9 @@ const simpanProfil = async () => {
                                     </>
                                 ) : (
                                     <>
-                                        {dataWilayah.map(({ label, field }) =>
-                                            renderField(label, field)
+                                        {dataWilayah.map(
+                                            ({ label, field }) =>
+                                                renderField(label, field)
                                         )}
 
                                         <div className="profil-field">
@@ -526,7 +686,9 @@ const simpanProfil = async () => {
                                             {modeEdit ? (
                                                 <textarea
                                                     name="alamat_lengkap"
-                                                    value={profil.alamat_lengkap || ""}
+                                                    value={
+                                                        profil.alamat_lengkap || ""
+                                                    }
                                                     onChange={ubahField}
                                                     rows={3}
                                                 />
@@ -551,8 +713,16 @@ const simpanProfil = async () => {
                                         >
                                             Batal
                                         </button>
-                                        <button type="button" className="btn-profil-ubah" onClick={simpanProfil} disabled={menyimpan}>
-                                           {menyimpan ? "Menyimpan..." : "Simpan"}
+
+                                        <button
+                                            type="button"
+                                            className="btn-profil-ubah"
+                                            onClick={simpanProfil}
+                                            disabled={menyimpan}
+                                        >
+                                            {menyimpan
+                                                ? "Menyimpan..."
+                                                : "Simpan"}
                                         </button>
                                     </>
                                 ) : (
