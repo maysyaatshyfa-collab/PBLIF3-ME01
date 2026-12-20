@@ -1,12 +1,15 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
     Eye,
     EyeOff,
     Pencil,
     UserRound,
     MapPin,
+    Camera,
+    X,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+
 const API_URL = import.meta.env.VITE_API_URL;
 
 const profilAwal = {
@@ -17,7 +20,7 @@ const profilAwal = {
     no_hp: "",
     nik: "",
     npwp: "",
-    password: "",
+    foto_profil: "",
 };
 
 function ambilAkunSession() {
@@ -30,16 +33,16 @@ function ambilAkunSession() {
 
 function ProfilPemberi() {
     const navigate = useNavigate();
+    const inputFotoRef = useRef(null);
 
     const [akun] = useState(ambilAkunSession);
     const dataAkun = akun?.akun || akun || {};
 
+    // Identitas harus menggunakan ID pemberi.
     const idPemberi =
         dataAkun.id_pemberi ||
         dataAkun.idPemberi ||
         "";
-
-    const nikSession = String(dataAkun.nik || "").trim();
 
     const [profil, setProfil] = useState(profilAwal);
     const [profilAsli, setProfilAsli] = useState(profilAwal);
@@ -47,13 +50,24 @@ function ProfilPemberi() {
     const [memuat, setMemuat] = useState(true);
     const [modeEdit, setModeEdit] = useState(false);
     const [menyimpan, setMenyimpan] = useState(false);
+    const [mengupload, setMengupload] = useState(false);
     const [lihatNIK, setLihatNIK] = useState(false);
     const [tab, setTab] = useState("data");
+
+    const [fotoFile, setFotoFile] = useState(null);
+    const [fotoPreview, setFotoPreview] = useState("");
 
     const [pesan, setPesan] = useState("");
     const [jenisPesan, setJenisPesan] = useState("info");
 
-    // Periksa akun login
+    // Membersihkan URL preview foto.
+    useEffect(() => {
+        if (!fotoPreview) return;
+
+        return () => URL.revokeObjectURL(fotoPreview);
+    }, [fotoPreview]);
+
+    // Periksa akun login.
     useEffect(() => {
         if (
             !akun ||
@@ -63,9 +77,12 @@ function ProfilPemberi() {
         }
     }, [akun, navigate]);
 
-    // Mengambil profil dari database
+    // Mengambil profil dari database.
     useEffect(() => {
-        if (!akun || sessionStorage.getItem("role") !== "pemberi") {
+        if (
+            !akun ||
+            sessionStorage.getItem("role") !== "pemberi"
+        ) {
             setMemuat(false);
             return;
         }
@@ -77,17 +94,14 @@ function ProfilPemberi() {
                 setMemuat(true);
                 setPesan("");
 
-                // Gunakan NIK jika tersedia, jika tidak gunakan ID pemberi.
-                const identitas = nikSession || idPemberi;
-
-                if (!identitas) {
+                if (!idPemberi) {
                     throw new Error(
-                        "Identitas akun pemberi tidak ditemukan. Silakan login kembali."
+                        "ID akun pemberi tidak ditemukan. Silakan login kembali."
                     );
                 }
 
                 const response = await fetch(
-                    `${API_URL}/pemberi/dashboard/${encodeURIComponent(identitas)}`,
+                    `${API_URL}/pemberi/dashboard/${encodeURIComponent(idPemberi)}`,
                     { signal: controller.signal }
                 );
 
@@ -125,9 +139,9 @@ function ProfilPemberi() {
         ambilProfil();
 
         return () => controller.abort();
-    }, [akun, nikSession, idPemberi]);
+    }, [akun, idPemberi]);
 
-    // Mengubah input
+    // Mengubah input profil.
     const ubahField = (e) => {
         const { name, value } = e.target;
 
@@ -137,28 +151,146 @@ function ProfilPemberi() {
         }));
     };
 
-    // Mulai edit
+    // Memilih foto profil.
+    const pilihFoto = (e) => {
+        const file = e.target.files?.[0];
+
+        if (!file) return;
+
+        const formatDiizinkan = [
+            "image/jpeg",
+            "image/png",
+        ];
+
+        if (!formatDiizinkan.includes(file.type)) {
+            setPesan("Format foto harus JPG, JPEG, atau PNG.");
+            setJenisPesan("error");
+            e.target.value = "";
+            return;
+        }
+
+        if (file.size > 5 * 1024 * 1024) {
+            setPesan("Ukuran foto maksimal 5 MB.");
+            setJenisPesan("error");
+            e.target.value = "";
+            return;
+        }
+
+        setFotoFile(file);
+        setFotoPreview(URL.createObjectURL(file));
+        setPesan("");
+        setJenisPesan("info");
+    };
+
+    // Membatalkan pemilihan foto.
+    const batalPilihFoto = () => {
+        setFotoFile(null);
+        setFotoPreview("");
+
+        if (inputFotoRef.current) {
+            inputFotoRef.current.value = "";
+        }
+
+        setPesan("");
+    };
+
+    // Mengunggah foto profil.
+    const simpanFoto = async () => {
+        if (mengupload || !fotoFile) return;
+
+        if (!idPemberi) {
+            setPesan("ID pemberi tidak ditemukan.");
+            setJenisPesan("error");
+            return;
+        }
+
+        setMengupload(true);
+        setPesan("");
+
+        try {
+            const formData = new FormData();
+
+            formData.append("foto_profil", fotoFile);
+
+            const response = await fetch(
+                `${API_URL}/pemberi/upload-foto/${encodeURIComponent(idPemberi)}`,
+                {
+                    method: "POST",
+                    body: formData,
+                }
+            );
+
+            const hasil = await response.json();
+
+            if (!response.ok) {
+                throw new Error(
+                    hasil.message || "Gagal mengunggah foto profil."
+                );
+            }
+
+            if (!hasil.foto_profil) {
+                throw new Error(
+                    "Foto berhasil diproses, tetapi alamat foto tidak ditemukan."
+                );
+            }
+
+            const dataTerbaru = {
+                ...profil,
+                foto_profil: hasil.foto_profil,
+            };
+
+            setProfil(dataTerbaru);
+            setProfilAsli(dataTerbaru);
+
+            setFotoFile(null);
+            setFotoPreview("");
+
+            if (inputFotoRef.current) {
+                inputFotoRef.current.value = "";
+            }
+
+            setPesan(
+                hasil.message || "Foto profil berhasil diperbarui."
+            );
+            setJenisPesan("info");
+        } catch (error) {
+            setPesan(error.message || "Gagal mengunggah foto profil.");
+            setJenisPesan("error");
+        } finally {
+            setMengupload(false);
+        }
+    };
+
+    // Mulai edit data profil.
     const mulaiEdit = () => {
         setProfilAsli({ ...profil });
         setModeEdit(true);
         setPesan("");
     };
 
-    // Batalkan edit
+    // Batalkan edit data profil.
     const batalEdit = () => {
         setProfil({ ...profilAsli });
         setModeEdit(false);
         setPesan("");
     };
 
-    // Simpan profil
+    // Simpan perubahan profil.
     const simpanProfil = async () => {
         if (menyimpan) return;
 
-        const identitas = profil.nik || nikSession || idPemberi;
+        if (!idPemberi) {
+            setPesan("ID pemberi tidak ditemukan.");
+            setJenisPesan("error");
+            return;
+        }
 
-        if (!identitas) {
-            setPesan("Identitas pemberi tidak ditemukan.");
+        if (
+            !profil.nama_lengkap?.trim() ||
+            !profil.email?.trim() ||
+            !profil.no_hp?.trim()
+        ) {
+            setPesan("Nama lengkap, email, dan nomor HP wajib diisi.");
             setJenisPesan("error");
             return;
         }
@@ -177,7 +309,7 @@ function ProfilPemberi() {
             };
 
             const response = await fetch(
-                `${API_URL}/pemberi/profil/${encodeURIComponent(identitas)}`,
+                `${API_URL}/pemberi/profil/${encodeURIComponent(idPemberi)}`,
                 {
                     method: "PUT",
                     headers: {
@@ -204,22 +336,54 @@ function ProfilPemberi() {
             setProfilAsli(dataTerbaru);
             setModeEdit(false);
 
-            setPesan(hasil.message || "Profil berhasil diperbarui.");
+            setPesan(
+                hasil.message || "Profil berhasil diperbarui."
+            );
             setJenisPesan("info");
+
+            // Perbarui informasi akun di sessionStorage.
+            const akunTerbaru = {
+                ...akun,
+                ...(akun?.akun
+                    ? {
+                        akun: {
+                            ...akun.akun,
+                            nama_lengkap: dataTerbaru.nama_lengkap,
+                            email: dataTerbaru.email,
+                            id_pemberi: idPemberi,
+                        },
+                    }
+                    : {
+                        nama_lengkap: dataTerbaru.nama_lengkap,
+                        email: dataTerbaru.email,
+                        id_pemberi: idPemberi,
+                    }),
+            };
+
+            sessionStorage.setItem(
+                "akun",
+                JSON.stringify(akunTerbaru)
+            );
         } catch (error) {
-            setPesan(error.message || "Gagal menyimpan profil.");
+            setPesan(
+                error.message || "Gagal menyimpan profil."
+            );
             setJenisPesan("error");
         } finally {
             setMenyimpan(false);
         }
     };
 
+    // Menampilkan nilai data.
     const nilai = (value) => {
-        return value === null || value === undefined || value === ""
+        return value === null ||
+            value === undefined ||
+            value === ""
             ? "-"
             : value;
     };
 
+    // Render field profil.
     const renderField = (label, field, tipe = "text") => (
         <div className="profil-field" key={field}>
             <label>{label}</label>
@@ -237,10 +401,14 @@ function ProfilPemberi() {
         </div>
     );
 
+    const fotoAktif =
+        fotoPreview || profil.foto_profil || "";
+
     return (
         <div className="profil-pemberi-layout">
             <main className="profil-pemberi-main">
 
+                {/* HEADER */}
                 <header className="profil-pemberi-header">
                     <div>
                         <h1>Profil Pemberi</h1>
@@ -249,7 +417,14 @@ function ProfilPemberi() {
 
                     <div className="profil-pemberi-akun">
                         <div className="profil-pemberi-avatar kecil">
-                            <UserRound size={22} />
+                            {fotoAktif ? (
+                                <img
+                                    src={fotoAktif}
+                                    alt="Foto profil pemberi"
+                                />
+                            ) : (
+                                <UserRound size={22} />
+                            )}
                         </div>
 
                         <div>
@@ -263,6 +438,7 @@ function ProfilPemberi() {
                     </div>
                 </header>
 
+                {/* PESAN */}
                 {pesan && (
                     <div
                         className={`profil-pemberi-pesan ${
@@ -283,8 +459,64 @@ function ProfilPemberi() {
 
                         {/* KARTU IDENTITAS */}
                         <article className="profil-pemberi-identitas">
+
                             <div className="profil-pemberi-avatar besar">
-                                <UserRound size={54} />
+                                {fotoAktif ? (
+                                    <img
+                                        src={fotoAktif}
+                                        alt="Foto profil pemberi"
+                                    />
+                                ) : (
+                                    <UserRound size={54} />
+                                )}
+                            </div>
+
+                            {/* UPLOAD FOTO */}
+                            <input
+                                type="file"
+                                ref={inputFotoRef}
+                                accept="image/jpeg,image/png"
+                                onChange={pilihFoto}
+                                hidden
+                            />
+
+                            <div className="profil-foto-actions">
+                                <button
+                                    type="button"
+                                    className="btn-foto-profil"
+                                    onClick={() =>
+                                        inputFotoRef.current?.click()
+                                    }
+                                    disabled={mengupload}
+                                >
+                                    <Camera size={15} />
+                                    Ganti Foto
+                                </button>
+
+                                {fotoFile && (
+                                    <>
+                                        <button
+                                            type="button"
+                                            className="btn-simpan-foto"
+                                            onClick={simpanFoto}
+                                            disabled={mengupload}
+                                        >
+                                            {mengupload
+                                                ? "Mengunggah..."
+                                                : "Simpan Foto"}
+                                        </button>
+
+                                        <button
+                                            type="button"
+                                            className="btn-batal-foto"
+                                            onClick={batalPilihFoto}
+                                            disabled={mengupload}
+                                        >
+                                            <X size={14} />
+                                            Batal
+                                        </button>
+                                    </>
+                                )}
                             </div>
 
                             <h2>{nilai(profil.nama_lengkap)}</h2>
@@ -328,18 +560,23 @@ function ProfilPemberi() {
 
                                 <div className="profil-detail-mini">
                                     <span>Email</span>
-                                    <strong>{nilai(profil.email)}</strong>
+                                    <strong>
+                                        {nilai(profil.email)}
+                                    </strong>
                                 </div>
 
                                 <div className="profil-detail-mini">
                                     <span>No. HP</span>
-                                    <strong>{nilai(profil.no_hp)}</strong>
+                                    <strong>
+                                        {nilai(profil.no_hp)}
+                                    </strong>
                                 </div>
                             </div>
                         </article>
 
                         {/* DETAIL PROFIL */}
                         <article className="profil-pemberi-detail">
+
                             <div className="profil-pemberi-tabs">
                                 <button
                                     type="button"
@@ -362,9 +599,20 @@ function ProfilPemberi() {
                                 {tab === "data" ? (
                                     <>
                                         {renderField("NIK", "nik")}
-                                        {renderField("Nama Lengkap", "nama_lengkap")}
-                                        {renderField("Email", "email", "email")}
-                                        {renderField("No. HP", "no_hp", "tel")}
+                                        {renderField(
+                                            "Nama Lengkap",
+                                            "nama_lengkap"
+                                        )}
+                                        {renderField(
+                                            "Email",
+                                            "email",
+                                            "email"
+                                        )}
+                                        {renderField(
+                                            "No. HP",
+                                            "no_hp",
+                                            "tel"
+                                        )}
                                         {renderField("NPWP", "npwp")}
                                     </>
                                 ) : (
@@ -377,19 +625,24 @@ function ProfilPemberi() {
                                         {modeEdit ? (
                                             <textarea
                                                 name="alamat_lengkap"
-                                                value={profil.alamat_lengkap || ""}
+                                                value={
+                                                    profil.alamat_lengkap || ""
+                                                }
                                                 onChange={ubahField}
                                                 rows={4}
                                             />
                                         ) : (
                                             <span>
-                                                {nilai(profil.alamat_lengkap)}
+                                                {nilai(
+                                                    profil.alamat_lengkap
+                                                )}
                                             </span>
                                         )}
                                     </div>
                                 )}
                             </div>
 
+                            {/* TOMBOL EDIT */}
                             <div className="profil-pemberi-actions">
                                 {modeEdit ? (
                                     <>
@@ -408,7 +661,9 @@ function ProfilPemberi() {
                                             onClick={simpanProfil}
                                             disabled={menyimpan}
                                         >
-                                            {menyimpan ? "Menyimpan..." : "Simpan"}
+                                            {menyimpan
+                                                ? "Menyimpan..."
+                                                : "Simpan"}
                                         </button>
                                     </>
                                 ) : (
