@@ -42,8 +42,8 @@ function PenyaluranDana() {
 
         try {
             const [resPenerima, resPenyaluran] = await Promise.all([
-                fetch(`${API_URL}/api/penerima`),
-                fetch(`${API_URL}/api/admin/penyaluran`),
+                fetch(`${API_URL}/penerima`),
+                fetch(`${API_URL}/admin/penyaluran`),
             ]);
 
             const dataPenerima = await resPenerima.json();
@@ -173,7 +173,7 @@ function PenyaluranDana() {
 
         try {
             const response = await fetch(
-                `${API_URL}/api/admin/penyaluran/massal`,
+                `${API_URL}/admin/penyaluran/massal`,
                 {
                     method: "POST",
                     headers: {
