@@ -5381,7 +5381,6 @@ body {
   }
 }
 
-
 /* =====================================
    HALAMAN PROFIL PENERIMA
 ===================================== */
@@ -5562,6 +5561,10 @@ body {
     overflow-wrap: anywhere;
 }
 
+/* =====================================
+   TAB PROFIL
+===================================== */
+
 .profil-penerima-detail {
     padding: 0 22px 20px;
 }
@@ -5601,6 +5604,10 @@ body {
     min-height: 260px;
 }
 
+/* =====================================
+   FIELD DATA PROFIL
+===================================== */
+
 .profil-field {
     display: grid;
     grid-template-columns: minmax(110px, 0.8fr) minmax(0, 1.2fr);
@@ -5639,6 +5646,10 @@ body {
     font-size: 12px;
 }
 
+/* =====================================
+   TOMBOL EDIT PROFIL
+===================================== */
+
 .profil-penerima-actions {
     display: flex;
     justify-content: flex-end;
@@ -5669,6 +5680,10 @@ body {
     background: #fff;
     color: #64748b;
 }
+
+/* =====================================
+   PESAN PROFIL
+===================================== */
 
 .profil-penerima-pesan {
     margin-bottom: 16px;
@@ -5722,22 +5737,29 @@ body {
 .foto-preview-info {
     display: flex;
     flex-direction: column;
+    align-items: center;
     gap: 12px;
     width: 100%;
     box-sizing: border-box;
     padding: 12px;
     margin: 16px 0;
     background: #fff4e8;
+    border: 1px solid #f5dfc9;
     border-radius: 10px;
     color: #9a5b20;
     font-size: 13px;
+    text-align: center;
+    position: relative;
+    z-index: 2;
 }
 
 .foto-preview-actions {
     display: flex;
     justify-content: center;
+    align-items: center;
     flex-wrap: wrap;
     gap: 8px;
+    width: 100%;
 }
 
 /* TOMBOL SIMPAN DAN BATAL */
@@ -5747,6 +5769,7 @@ body {
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    min-width: 100px;
     padding: 9px 16px;
     border: none;
     border-radius: 7px;
@@ -5784,9 +5807,9 @@ body {
     cursor: not-allowed;
 }
 
-/* =================================
+/* =====================================
    RESPONSIVE TABLET
-================================= */
+===================================== */
 
 @media (max-width: 900px) {
     .profil-penerima-main {
@@ -5798,9 +5821,9 @@ body {
     }
 }
 
-/* =================================
+/* =====================================
    RESPONSIVE MOBILE
-================================= */
+===================================== */
 
 @media (max-width: 600px) {
     .profil-penerima-main {
