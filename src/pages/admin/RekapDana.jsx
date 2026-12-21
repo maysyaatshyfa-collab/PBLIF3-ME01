@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 
+const API_URL = import.meta.env.VITE_API_URL;
+
 function RekapDana() {
     const [rekap, setRekap] = useState(null);
     const [loading, setLoading] = useState(true);
