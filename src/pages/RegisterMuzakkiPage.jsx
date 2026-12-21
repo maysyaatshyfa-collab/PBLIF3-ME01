@@ -1,6 +1,8 @@
 import Navbar from "../components/Navbar";
 import { Link } from "react-router-dom";
 
+const API_URL = import.meta.env.VITE_API_URL;
+
 function RegisterMuzakkiPage() {
 
     // Fungsi registrasi akun Muzakki
@@ -9,17 +11,16 @@ function RegisterMuzakkiPage() {
 
         const form = event.currentTarget;
         const formData = new FormData(form);
-
         const data = Object.fromEntries(formData.entries());
 
         try {
             const response = await fetch(`${API_URL}/pemberi`, {
-    method: "POST",
-    headers: {
-        "Content-Type": "application/json",
-    },
-    body: JSON.stringify(data),
-});
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify(data),
+            });
 
             const hasil = await response.json();
 
@@ -37,15 +38,15 @@ function RegisterMuzakkiPage() {
     };
 
     const handleEnter = (e) => {
-    if (e.key === "Enter" && e.target.tagName === "INPUT") {
-        e.preventDefault();
+        if (e.key === "Enter" && e.target.tagName === "INPUT") {
+            e.preventDefault();
 
-        const inputs = [...e.currentTarget.querySelectorAll("input")];
-        const index = inputs.indexOf(e.target);
+            const inputs = [...e.currentTarget.querySelectorAll("input")];
+            const index = inputs.indexOf(e.target);
 
-        inputs[index + 1]?.focus();
-    }
-};
+            inputs[index + 1]?.focus();
+        }
+    };
 
     return (
         <div className="register-muzakki-page">
@@ -128,7 +129,6 @@ function RegisterMuzakkiPage() {
                         />
                     </div>
 
-                    {/* Alamat Lengkap */}
                     <div className="form-group">
                         <label htmlFor="alamat_lengkap">
                             Alamat Lengkap
@@ -141,7 +141,6 @@ function RegisterMuzakkiPage() {
                         />
                     </div>
 
-                    {/* NIK */}
                     <div className="form-group">
                         <label htmlFor="nik">NIK</label>
                         <input
@@ -156,7 +155,6 @@ function RegisterMuzakkiPage() {
                         />
                     </div>
 
-                    {/* NPWP */}
                     <div className="form-group">
                         <label htmlFor="npwp">NPWP</label>
                         <input
