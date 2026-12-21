@@ -57,18 +57,25 @@ function ProfilPenerima() {
     const [modeEdit, setModeEdit] = useState(false);
 
     const [memuat, setMemuat] = useState(() => {
-        const data = JSON.parse(
-            sessionStorage.getItem("akun") || "null"
-        );
-        const akunLogin = data?.akun || data;
-        const nikLogin = String(
-            akunLogin?.id || akunLogin?.nik || ""
-        ).trim();
+        try {
+            const data = JSON.parse(
+                sessionStorage.getItem("akun") || "null"
+            );
 
-        return /^\d{16}$/.test(nikLogin);
+            const akunLogin = data?.akun || data;
+            const nikLogin = String(
+                akunLogin?.id || akunLogin?.nik || ""
+            ).trim();
+
+            return /^\d{16}$/.test(nikLogin);
+        } catch {
+            return false;
+        }
     });
 
     const [menyimpan, setMenyimpan] = useState(false);
+    const [menyimpanFoto, setMenyimpanFoto] = useState(false);
+
     const [pesan, setPesan] = useState("");
     const [jenisPesan, setJenisPesan] = useState("info");
 
@@ -91,6 +98,7 @@ function ProfilPenerima() {
         }
     }, [akun, nik, navigate]);
 
+    // Mengambil data profil penerima
     useEffect(() => {
         if (!nik || !/^\d{16}$/.test(nik)) {
             return;
@@ -105,7 +113,9 @@ function ProfilPenerima() {
 
                 const response = await fetch(
                     `${API_URL}/penerima/dashboard/${encodeURIComponent(nik)}`,
-                    { signal: controller.signal }
+                    {
+                        signal: controller.signal,
+                    }
                 );
 
                 const hasil = await response.json();
@@ -163,6 +173,7 @@ function ProfilPenerima() {
         };
     }, [fotoPreview]);
 
+    // Mengubah data input profil
     const ubahField = (event) => {
         const { name, value } = event.target;
 
@@ -177,18 +188,21 @@ function ProfilPenerima() {
         }));
     };
 
+    // Mengaktifkan mode edit
     const mulaiEdit = () => {
         setProfilAsli({ ...profil });
         setPesan("");
         setModeEdit(true);
     };
 
+    // Membatalkan perubahan profil
     const batalEdit = () => {
         setProfil({ ...profilAsli });
         setModeEdit(false);
         setPesan("");
     };
 
+    // Menyimpan perubahan data profil
     const simpanProfil = async () => {
         setMenyimpan(true);
         setPesan("");
@@ -307,6 +321,83 @@ function ProfilPenerima() {
         setPesan("");
     };
 
+    // Menyimpan foto profil ke server
+    const simpanFoto = async () => {
+        if (!fileFoto) {
+            setPesan("Silakan pilih foto terlebih dahulu.");
+            setJenisPesan("error");
+            return;
+        }
+
+        const formData = new FormData();
+        formData.append("foto_profil", fileFoto);
+
+        setMenyimpanFoto(true);
+        setPesan("");
+
+        try {
+            const response = await fetch(
+                `${API_URL}/penerima/upload-foto/${encodeURIComponent(nik)}`,
+                {
+                    method: "POST",
+                    body: formData,
+                }
+            );
+
+            const hasil = await response.json();
+
+            if (!response.ok) {
+                throw new Error(
+                    hasil.message || "Gagal menyimpan foto profil."
+                );
+            }
+
+            const fotoBaru = hasil.foto_profil;
+
+            if (!fotoBaru) {
+                throw new Error(
+                    "Server belum mengembalikan alamat foto profil."
+                );
+            }
+
+            setProfil((sebelumnya) => ({
+                ...sebelumnya,
+                foto_profil: fotoBaru,
+            }));
+
+            setProfilAsli((sebelumnya) => ({
+                ...sebelumnya,
+                foto_profil: fotoBaru,
+            }));
+
+            if (fotoPreview) {
+                URL.revokeObjectURL(fotoPreview);
+            }
+
+            setFotoPreview("");
+            setFileFoto(null);
+
+            if (inputFotoRef.current) {
+                inputFotoRef.current.value = "";
+            }
+
+            setPesan(
+                hasil.message || "Foto profil berhasil disimpan."
+            );
+            setJenisPesan("info");
+        } catch (error) {
+            console.error("Gagal menyimpan foto:", error);
+
+            setPesan(
+                error.message || "Tidak dapat menyimpan foto profil."
+            );
+            setJenisPesan("error");
+        } finally {
+            setMenyimpanFoto(false);
+        }
+    };
+
+    // Menampilkan nilai data
     const nilai = (value) => {
         if (
             value === null ||
@@ -319,6 +410,7 @@ function ProfilPenerima() {
         return value;
     };
 
+    // Format tanggal
     const tanggal = (value) => {
         if (!value) return "-";
 
@@ -358,6 +450,7 @@ function ProfilPenerima() {
         { label: "Kelurahan", field: "kelurahan" },
     ];
 
+    // Komponen field profil
     const renderField = (label, field, options = {}) => {
         const {
             tipe = "text",
@@ -475,6 +568,7 @@ function ProfilPenerima() {
                                 onClick={() =>
                                     inputFotoRef.current?.click()
                                 }
+                                disabled={menyimpanFoto}
                             >
                                 <Camera size={15} />
                                 {sumberFoto
@@ -482,19 +576,34 @@ function ProfilPenerima() {
                                     : "Tambah Foto"}
                             </button>
 
+                            {/* PREVIEW DAN TOMBOL SIMPAN FOTO */}
                             {fotoPreview && (
                                 <div className="foto-preview-info">
                                     <span>
                                         Foto baru dipilih. Preview belum tersimpan.
                                     </span>
 
-                                    <button
-                                        type="button"
-                                        onClick={batalkanFoto}
-                                        aria-label="Batalkan foto"
-                                    >
-                                        <X size={15} />
-                                    </button>
+                                    <div className="foto-preview-actions">
+                                        <button
+                                            type="button"
+                                            className="btn-simpan-foto"
+                                            onClick={simpanFoto}
+                                            disabled={menyimpanFoto}
+                                        >
+                                            {menyimpanFoto
+                                                ? "Menyimpan..."
+                                                : "Simpan Foto"}
+                                        </button>
+
+                                        <button
+                                            type="button"
+                                            className="btn-batal-foto"
+                                            onClick={batalkanFoto}
+                                            disabled={menyimpanFoto}
+                                        >
+                                            Batal
+                                        </button>
+                                    </div>
                                 </div>
                             )}
 
