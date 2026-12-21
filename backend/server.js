@@ -657,6 +657,8 @@ app.post("/api/penerima", async (req, res) => {
 ================================================== */
 
 app.post("/api/pemberi", async (req, res) => {
+    let connection;
+
     try {
         const {
             nama_lengkap,
@@ -699,31 +701,6 @@ app.post("/api/pemberi", async (req, res) => {
             });
         }
 
-// ==================================================
-// 3A. CEK EMAIL GANDA
-// Memastikan email belum digunakan oleh penerima
-// maupun pemberi.
-// ==================================================
-
-const [emailTerdaftar] = await db.execute(
-    `SELECT email FROM penerima
-     WHERE LOWER(email) = LOWER(?)
-
-     UNION ALL
-
-     SELECT email FROM pemberi
-     WHERE LOWER(email) = LOWER(?)
-
-     LIMIT 1`,
-    [emailValue, emailValue]
-);
-
-if (emailTerdaftar.length > 0) {
-    return res.status(409).json({
-        message: "Email sudah digunakan. Silakan gunakan email lain."
-    });
-}
-
         // 4. Validasi nomor HP
         if (!/^\d{10,15}$/.test(noHpValue)) {
             return res.status(400).json({
@@ -761,9 +738,21 @@ if (emailTerdaftar.length > 0) {
         // 8. Enkripsi password
         const passwordHash = await bcrypt.hash(password, 10);
 
-        // 9. Simpan data ke tabel pemberi
-        const [hasil] = await db.execute(
+        // 9. Mulai transaksi database
+        connection = await db.getConnection();
+        await connection.beginTransaction();
+
+        // 10. Ambil ID terbesar dan kunci tabel selama transaksi
+        const [idTerakhir] = await connection.query(
+            "SELECT MAX(id_pemberi) AS id_terakhir FROM pemberi FOR UPDATE"
+        );
+
+        const idBaru = Number(idTerakhir[0].id_terakhir || 0) + 1;
+
+        // 11. Simpan data Pemberi
+        await connection.execute(
             `INSERT INTO pemberi (
+                id_pemberi,
                 nama_lengkap,
                 alamat_lengkap,
                 email,
@@ -771,8 +760,9 @@ if (emailTerdaftar.length > 0) {
                 password,
                 nik,
                 npwp
-            ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
             [
+                idBaru,
                 namaValue,
                 alamatValue,
                 emailValue,
@@ -783,19 +773,24 @@ if (emailTerdaftar.length > 0) {
             ]
         );
 
+        await connection.commit();
+
         return res.status(201).json({
             message: "Registrasi akun Muzakki berhasil.",
             akun: {
-                id_pemberi: hasil.insertId,
+                id_pemberi: idBaru,
                 nama_lengkap: namaValue,
                 email: emailValue,
             },
         });
 
     } catch (error) {
+        if (connection) {
+            await connection.rollback();
+        }
+
         console.error("Gagal registrasi Muzakki:", error);
 
-        // Email, nomor HP, NIK, atau NPWP sudah digunakan
         if (error.code === "ER_DUP_ENTRY") {
             return res.status(409).json({
                 message: "Email, nomor HP, NIK, atau NPWP sudah terdaftar.",
@@ -805,9 +800,13 @@ if (emailTerdaftar.length > 0) {
         return res.status(500).json({
             message: "Terjadi kesalahan saat registrasi akun Muzakki.",
         });
+
+    } finally {
+        if (connection) {
+            connection.release();
+        }
     }
 });
-
 
  // ==================================================
 // AMBIL JAWABAN KUESIONER BERDASARKAN NIK
