@@ -5715,29 +5715,73 @@ body {
     background: #fff4e8;
 }
 
+/* =====================================
+   PREVIEW DAN SIMPAN FOTO PROFIL
+===================================== */
+
 .foto-preview-info {
-    width: 100%;
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    margin: 0 0 15px;
-    padding: 9px 11px;
+    flex-direction: column;
+    gap: 12px;
+    width: 100%;
     box-sizing: border-box;
-    border-radius: 7px;
+    padding: 12px;
+    margin: 16px 0;
     background: #fff4e8;
-    color: #96500c;
-    font-size: 11px;
+    border-radius: 10px;
+    color: #9a5b20;
+    font-size: 13px;
 }
 
-.foto-preview-info button {
-    display: grid;
-    place-items: center;
-    padding: 3px;
+.foto-preview-actions {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+/* TOMBOL SIMPAN DAN BATAL */
+
+.btn-simpan-foto,
+.btn-batal-foto {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 9px 16px;
     border: none;
-    background: transparent;
-    color: #96500c;
+    border-radius: 7px;
     cursor: pointer;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    transition: 0.2s ease;
+}
+
+.btn-simpan-foto {
+    background: #d97732;
+    color: #ffffff;
+}
+
+.btn-simpan-foto:hover {
+    background: #bd6427;
+}
+
+.btn-batal-foto {
+    background: #eeeeee;
+    color: #555555;
+}
+
+.btn-batal-foto:hover {
+    background: #dddddd;
+}
+
+/* KONDISI DISABLED */
+
+.btn-simpan-foto:disabled,
+.btn-batal-foto:disabled,
+.btn-foto-profil:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
 }
 
 /* =================================
