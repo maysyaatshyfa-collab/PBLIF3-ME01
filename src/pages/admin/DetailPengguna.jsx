@@ -10,14 +10,9 @@ import {
   ShieldCheck,
   UserCircle,
 } from "lucide-react";
+import "./DetailPengguna.css";
 
-const API_URL = (import.meta.env.VITE_API_URL || "http://localhost:5000/api")
-  .replace(/\/$/, "");
-
-const SERVER_URL = (
-  import.meta.env.VITE_SERVER_URL ||
-  API_URL.replace(/\/api$/, "")
-).replace(/\/$/, "");
+const SERVER_URL = (import.meta.env.VITE_SERVER_URL || "").replace(/\/+$/, "");
 
 function DetailPengguna() {
   const location = useLocation();
@@ -81,7 +76,6 @@ function DetailPengguna() {
     pengguna.status_akun ||
     pengguna.status ||
     pengguna.status_pengguna ||
-    pengguna.status_pengajuan ||
     "-";
 
   const foto =
@@ -106,23 +100,17 @@ function DetailPengguna() {
   };
 
   const getFotoUrl = (value) => {
-    if (!value || typeof value !== "string") return "";
+    if (!value) return "";
 
-    const fotoPath = value.trim();
-
-    if (!fotoPath) return "";
-
-    if (/^https?:\/\//i.test(fotoPath)) {
-      return fotoPath;
+    if (/^https?:\/\//i.test(value)) {
+      return value;
     }
 
-    if (fotoPath.startsWith("data:image/")) {
-      return fotoPath;
+    if (!SERVER_URL) {
+      return "";
     }
 
-    const cleanPath = fotoPath.replace(/^\/+/, "");
-
-    return `${SERVER_URL}/${cleanPath}`;
+    return `${SERVER_URL}/${value.replace(/^\/+/, "")}`;
   };
 
   const informasi = [
@@ -183,7 +171,7 @@ function DetailPengguna() {
 
       <div className="detail-pengguna-grid">
         <div className="detail-pengguna-photo-card">
-          {foto && !fotoError ? (
+          {foto && !fotoError && getFotoUrl(foto) ? (
             <img
               src={getFotoUrl(foto)}
               alt={`Foto ${nama}`}
@@ -198,10 +186,7 @@ function DetailPengguna() {
           )}
 
           <h3>{nama}</h3>
-
-          <span className="detail-pengguna-role">
-            {role}
-          </span>
+          <span className="detail-pengguna-role">{role}</span>
         </div>
 
         <div className="detail-pengguna-info-card">
@@ -222,7 +207,7 @@ function DetailPengguna() {
 
                 <div className="detail-pengguna-info-content">
                   <span>{item.label}</span>
-                  <p>{item.value || "-"}</p>
+                  <p>{item.value}</p>
                 </div>
               </div>
             ))}
