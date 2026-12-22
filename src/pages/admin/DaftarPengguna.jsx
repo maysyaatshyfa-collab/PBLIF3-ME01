@@ -6,6 +6,8 @@ import {
   UserPlus,
   X,
   Eye,
+  UserRound,
+  RefreshCw,
 } from "lucide-react";
 
 const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
@@ -118,7 +120,7 @@ function DaftarPengguna() {
   }, [ambilDataPengguna]);
 
   // =====================================
-  // FILTER DATA
+  // FILTER PENGGUNA
   // =====================================
 
   const penggunaTersaring = useMemo(() => {
@@ -170,7 +172,7 @@ function DaftarPengguna() {
   };
 
   // =====================================
-  // INPUT FORM ADMIN
+  // FORM ADMIN
   // =====================================
 
   const handleChange = (e) => {
@@ -266,7 +268,7 @@ function DaftarPengguna() {
   };
 
   // =====================================
-  // HITUNG STATISTIK
+  // STATISTIK
   // =====================================
 
   const totalMuzakki = pengguna.filter(
@@ -286,74 +288,70 @@ function DaftarPengguna() {
   // =====================================
 
   return (
-    <div className="daftar-pengguna-container">
+    <div className="admin-pengguna">
+
       {/* HEADER */}
-      <div className="daftar-pengguna-header">
-        <div>
-          <h2>Daftar Pengguna</h2>
-          <p>Kelola seluruh pengguna yang terdaftar di ZAKATARA.</p>
-        </div>
+      <div className="pengguna-header">
+        <div className="pengguna-heading-actions">
+          <div>
+            <h1>Daftar Pengguna</h1>
+            <p>
+              Kelola seluruh pengguna yang terdaftar di ZAKATARA.
+            </p>
+          </div>
 
-        <button
-          className="pengguna-tambah-button"
-          onClick={() => {
-            setShowModal(true);
-            setPesanError("");
-            setPesanSukses("");
-          }}
-        >
-          <UserPlus size={18} />
-          Tambah Admin
-        </button>
-      </div>
-
-      {/* RINGKASAN */}
-      <div className="pengguna-summary">
-        <div className="pengguna-summary-icon">
-          <UsersRound size={24} />
-        </div>
-
-        <div>
-          <span>Total Pengguna</span>
-          <h3>{pengguna.length}</h3>
+          <button
+            className="pengguna-tambah-admin"
+            onClick={() => {
+              setShowModal(true);
+              setPesanError("");
+              setPesanSukses("");
+            }}
+          >
+            <UserPlus size={18} />
+            Tambah Admin
+          </button>
         </div>
       </div>
 
-      <div className="pengguna-summary">
-        <div className="pengguna-summary-icon">
-          <UsersRound size={24} />
+      {/* STATISTIK */}
+      <div className="pengguna-statistik">
+        <div className="pengguna-statistik-icon">
+          <UsersRound size={25} color="#e87524" />
         </div>
 
         <div>
-          <span>Muzakki</span>
-          <h3>{totalMuzakki}</h3>
+          <p>Total Pengguna</p>
+          <h2>{pengguna.length}</h2>
+          <span>
+            {totalMuzakki} Muzakki · {totalMustahik} Mustahik · {totalAdmin} Admin
+          </span>
         </div>
       </div>
 
-      <div className="pengguna-summary">
-        <div className="pengguna-summary-icon">
-          <UsersRound size={24} />
-        </div>
-
-        <div>
-          <span>Mustahik</span>
-          <h3>{totalMustahik}</h3>
-        </div>
-      </div>
-
-      <div className="pengguna-summary">
-        <div className="pengguna-summary-icon">
-          <UsersRound size={24} />
-        </div>
-
-        <div>
-          <span>Admin</span>
-          <h3>{totalAdmin}</h3>
-        </div>
-      </div>
-
-      {/* FILTER DAN PENCARIAN */}
+      {/* TOOLBAR */}
       <div className="pengguna-toolbar">
+
+        {/* TAB ROLE */}
+        <div className="pengguna-tabs">
+          {["Semua", "Muzakki", "Mustahik", "Admin"].map((role) => (
+            <button
+              key={role}
+              className={`pengguna-tab ${
+                filterRole === role ? "active" : ""
+              }`}
+              onClick={() => setFilterRole(role)}
+            >
+              {role === "Semua" ? "Semua Pengguna" : role}
+
+              {filterRole === role && (
+                <span className="tab-indicator" />
+              )}
+            </button>
+          ))}
+        </div>
+
+        {/* PENCARIAN */}
         <div className="pengguna-search">
           <Search size={18} />
 
@@ -363,121 +361,159 @@ function DaftarPengguna() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
-        </div>
 
-        <select
-          className="pengguna-filter"
-          value={filterRole}
-          onChange={(e) => setFilterRole(e.target.value)}
-        >
-          <option value="Semua">Semua Pengguna</option>
-          <option value="Muzakki">Muzakki</option>
-          <option value="Mustahik">Mustahik</option>
-          <option value="Admin">Admin</option>
-        </select>
+          {search && (
+            <button
+              type="button"
+              className="pengguna-clear"
+              onClick={() => setSearch("")}
+              title="Hapus pencarian"
+            >
+              <X size={16} />
+            </button>
+          )}
+        </div>
       </div>
 
       {/* TABEL PENGGUNA */}
-      <div className="pengguna-table-wrapper">
-        <table className="pengguna-table">
-          <thead>
-            <tr>
-              <th>No.</th>
-              <th>Nama Pengguna</th>
-              <th>Nomor Telepon</th>
-              <th>Role</th>
-              <th>Tanggal Daftar</th>
-              <th>Aksi</th>
-            </tr>
-          </thead>
+      <div className="pengguna-table-card">
 
-          <tbody>
-            {loading ? (
+        <div className="pengguna-table-heading">
+          <div>
+            <h2>Data Pengguna</h2>
+            <p>Daftar seluruh akun yang terdaftar pada sistem.</p>
+          </div>
+
+          <span className="pengguna-count">
+            {penggunaTersaring.length} Pengguna
+          </span>
+        </div>
+
+        <div className="pengguna-table-wrapper">
+          <table className="pengguna-table">
+            <thead>
               <tr>
-                <td colSpan="6" className="pengguna-table-message">
-                  Memuat data pengguna...
-                </td>
+                <th>No.</th>
+                <th>Nama Pengguna</th>
+                <th>Nomor Telepon</th>
+                <th>Role</th>
+                <th>Tanggal Daftar</th>
+                <th>Aksi</th>
               </tr>
-            ) : error ? (
-              <tr>
-                <td colSpan="6" className="pengguna-table-message">
-                  {error}
-                  <br />
-                  <button onClick={ambilDataPengguna}>
-                    Coba Lagi
-                  </button>
-                </td>
-              </tr>
-            ) : penggunaTersaring.length === 0 ? (
-              <tr>
-                <td colSpan="6" className="pengguna-table-message">
-                  Data pengguna tidak ditemukan.
-                </td>
-              </tr>
-            ) : (
-              penggunaTersaring.map((item, index) => (
-                <tr key={`${item.role}-${item.id || index}`}>
-                  <td>{index + 1}</td>
+            </thead>
 
-                  <td>{item.nama_lengkap}</td>
-
-                  <td>{item.no_hp}</td>
-
-                  <td>
-                    <span
-                      className={`pengguna-role-badge role-${item.role.toLowerCase()}`}
-                    >
-                      {item.role}
-                    </span>
+            <tbody>
+              {loading ? (
+                <tr>
+                  <td colSpan="6" className="pengguna-empty">
+                    <RefreshCw size={22} className="pengguna-empty-icon" />
+                    <strong>Memuat data pengguna...</strong>
                   </td>
+                </tr>
+              ) : error ? (
+                <tr>
+                  <td colSpan="6" className="pengguna-empty">
+                    <strong>Gagal memuat data pengguna</strong>
+                    <p>{error}</p>
 
-                  <td>{formatTanggal(item.created_at)}</td>
-
-                  <td>
-                    <button
-                      className="pengguna-detail-button"
-                      onClick={() => bukaDetail(item)}
-                      title="Lihat detail pengguna"
-                    >
-                      <Eye size={16} />
-                      Detail
+                    <button onClick={ambilDataPengguna}>
+                      Coba Lagi
                     </button>
                   </td>
                 </tr>
-              ))
-            )}
-          </tbody>
-        </table>
+              ) : penggunaTersaring.length === 0 ? (
+                <tr>
+                  <td colSpan="6" className="pengguna-empty">
+                    <UserRound
+                      size={35}
+                      className="pengguna-empty-icon"
+                    />
+                    <strong>Data pengguna tidak ditemukan</strong>
+                    <p>Coba gunakan kata kunci atau filter lainnya.</p>
+                  </td>
+                </tr>
+              ) : (
+                penggunaTersaring.map((item, index) => (
+                  <tr key={`${item.role}-${item.id || index}`}>
+                    <td>{index + 1}</td>
+
+                    <td>
+                      <div className="pengguna-identitas">
+                        <div className="pengguna-avatar">
+                          {(item.nama_lengkap || "P")
+                            .charAt(0)
+                            .toUpperCase()}
+                        </div>
+
+                        <span>{item.nama_lengkap}</span>
+                      </div>
+                    </td>
+
+                    <td>{item.no_hp}</td>
+
+                    <td>
+                      <span
+                        className={`pengguna-role role-${item.role.toLowerCase()}`}
+                      >
+                        {item.role}
+                      </span>
+                    </td>
+
+                    <td>{formatTanggal(item.created_at)}</td>
+
+                    <td>
+                      <button
+                        className="pengguna-detail-button"
+                        onClick={() => bukaDetail(item)}
+                        title="Lihat detail pengguna"
+                      >
+                        <Eye size={15} />
+                        Detail
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       {/* MODAL TAMBAH ADMIN */}
       {showModal && (
         <div
-          className="pengguna-modal-overlay"
+          className="admin-modal-overlay"
           onClick={(e) => {
-            if (e.target === e.currentTarget && !loadingSimpan) {
+            if (
+              e.target === e.currentTarget &&
+              !loadingSimpan
+            ) {
               setShowModal(false);
             }
           }}
         >
-          <div className="pengguna-modal">
-            <div className="pengguna-modal-header">
+          <div className="admin-modal">
+
+            <div className="admin-modal-header">
               <div>
-                <h3>Tambah Admin</h3>
-                <p>Masukkan informasi akun admin baru.</p>
+                <h2>Tambah Admin</h2>
+                <p>
+                  Masukkan informasi akun admin baru.
+                </p>
               </div>
 
               <button
-                className="pengguna-modal-close"
+                type="button"
+                className="admin-modal-close"
                 onClick={() => setShowModal(false)}
                 disabled={loadingSimpan}
               >
-                <X size={20} />
+                <X size={19} />
               </button>
             </div>
 
             <form onSubmit={tambahAdmin}>
-              <div className="pengguna-form-group">
+              <div className="admin-form-group">
                 <label>Nama Lengkap</label>
                 <input
                   type="text"
@@ -488,17 +524,18 @@ function DaftarPengguna() {
                 />
               </div>
 
-              <div className="pengguna-form-group">
+              <div className="admin-form-group">
                 <label>Alamat</label>
                 <textarea
                   name="alamat"
                   value={formAdmin.alamat}
                   onChange={handleChange}
                   placeholder="Masukkan alamat"
+                  rows="3"
                 />
               </div>
 
-              <div className="pengguna-form-group">
+              <div className="admin-form-group">
                 <label>Email</label>
                 <input
                   type="email"
@@ -509,7 +546,7 @@ function DaftarPengguna() {
                 />
               </div>
 
-              <div className="pengguna-form-group">
+              <div className="admin-form-group">
                 <label>Nomor Telepon</label>
                 <input
                   type="text"
@@ -520,7 +557,7 @@ function DaftarPengguna() {
                 />
               </div>
 
-              <div className="pengguna-form-group">
+              <div className="admin-form-group">
                 <label>Password</label>
                 <input
                   type="password"
@@ -531,7 +568,7 @@ function DaftarPengguna() {
                 />
               </div>
 
-              <div className="pengguna-form-group">
+              <div className="admin-form-group">
                 <label>Konfirmasi Password</label>
                 <input
                   type="password"
@@ -543,21 +580,21 @@ function DaftarPengguna() {
               </div>
 
               {pesanError && (
-                <div className="pengguna-form-error">
+                <div className="admin-form-error">
                   {pesanError}
                 </div>
               )}
 
               {pesanSukses && (
-                <div className="pengguna-form-success">
+                <div className="admin-form-success">
                   {pesanSukses}
                 </div>
               )}
 
-              <div className="pengguna-modal-actions">
+              <div className="admin-modal-actions">
                 <button
                   type="button"
-                  className="pengguna-cancel-button"
+                  className="admin-btn-batal"
                   onClick={() => setShowModal(false)}
                   disabled={loadingSimpan}
                 >
@@ -566,7 +603,7 @@ function DaftarPengguna() {
 
                 <button
                   type="submit"
-                  className="pengguna-save-button"
+                  className="admin-btn-simpan"
                   disabled={loadingSimpan}
                 >
                   {loadingSimpan ? "Menyimpan..." : "Simpan Admin"}
