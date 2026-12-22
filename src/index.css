@@ -11586,6 +11586,7 @@ CSS NYA HILDAA
   }
 }
 
+
 /* =====================================
    HALAMAN DAFTAR PENGGUNA
 ===================================== */
@@ -11597,7 +11598,7 @@ CSS NYA HILDAA
   font-family: var(--font-primary, Arial, sans-serif);
 }
 
-/* Header */
+/* HEADER */
 
 .pengguna-header {
   margin-bottom: 25px;
@@ -11618,7 +11619,38 @@ CSS NYA HILDAA
   line-height: 1.6;
 }
 
-/* Kartu total pengguna */
+.pengguna-heading-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+/* TOMBOL TAMBAH ADMIN */
+
+.pengguna-tambah-admin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 16px;
+  border: none;
+  border-radius: 9px;
+  background: #F7941D;
+  color: #111111;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.pengguna-tambah-admin:hover {
+  background: #E68100;
+}
+
+/* KARTU TOTAL PENGGUNA */
 
 .pengguna-statistik {
   display: flex;
@@ -11631,6 +11663,7 @@ CSS NYA HILDAA
   border: 1px solid #e9edf3;
   border-radius: 14px;
   box-shadow: 0 3px 12px rgba(31, 41, 55, 0.04);
+  box-sizing: border-box;
 }
 
 .pengguna-statistik-icon {
@@ -11642,7 +11675,6 @@ CSS NYA HILDAA
   height: 48px;
   background: #fff0df;
   border-radius: 12px;
-  font-size: 22px;
 }
 
 .pengguna-statistik p {
@@ -11663,7 +11695,7 @@ CSS NYA HILDAA
   font-size: 11px;
 }
 
-/* Toolbar dan tab */
+/* TOOLBAR DAN TAB */
 
 .pengguna-toolbar {
   display: flex;
@@ -11677,6 +11709,7 @@ CSS NYA HILDAA
   display: flex;
   align-items: center;
   gap: 24px;
+  flex-wrap: wrap;
 }
 
 .pengguna-tab {
@@ -11711,7 +11744,7 @@ CSS NYA HILDAA
   border-radius: 3px;
 }
 
-/* Pencarian */
+/* PENCARIAN */
 
 .pengguna-search {
   display: flex;
@@ -11724,6 +11757,7 @@ CSS NYA HILDAA
   border: 1px solid #dfe4ec;
   border-radius: 9px;
   transition: border-color 0.2s, box-shadow 0.2s;
+  box-sizing: border-box;
 }
 
 .pengguna-search:focus-within {
@@ -11731,9 +11765,9 @@ CSS NYA HILDAA
   box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.1);
 }
 
-.pengguna-search>span {
+.pengguna-search svg {
+  flex-shrink: 0;
   color: #8993a4;
-  font-size: 23px;
 }
 
 .pengguna-search input {
@@ -11753,11 +11787,13 @@ CSS NYA HILDAA
 }
 
 .pengguna-clear {
-  padding: 2px 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px;
   color: #9ca3af;
   background: transparent;
   border: none;
-  font-size: 20px;
   cursor: pointer;
 }
 
@@ -11765,7 +11801,7 @@ CSS NYA HILDAA
   color: #ea580c;
 }
 
-/* Kartu tabel */
+/* KARTU TABEL */
 
 .pengguna-table-card {
   width: 100%;
@@ -11805,9 +11841,10 @@ CSS NYA HILDAA
   border-radius: 20px;
   font-size: 11px;
   font-weight: 600;
+  white-space: nowrap;
 }
 
-/* Tabel */
+/* TABEL */
 
 .pengguna-table-wrapper {
   width: 100%;
@@ -11853,7 +11890,7 @@ CSS NYA HILDAA
   border-bottom: none;
 }
 
-/* Identitas pengguna */
+/* IDENTITAS PENGGUNA */
 
 .pengguna-identitas {
   display: flex;
@@ -11877,7 +11914,7 @@ CSS NYA HILDAA
   font-weight: 700;
 }
 
-/* Badge role */
+/* BADGE ROLE */
 
 .pengguna-role {
   display: inline-block;
@@ -11902,7 +11939,7 @@ CSS NYA HILDAA
   background: #FFEDD5;
 }
 
-/* Tombol detail */
+/* TOMBOL DETAIL */
 
 .pengguna-detail-button {
   display: inline-flex;
@@ -11926,7 +11963,7 @@ CSS NYA HILDAA
   border-color: #f97316;
 }
 
-/* Data kosong */
+/* DATA KOSONG DAN ERROR */
 
 .pengguna-empty {
   padding: 50px 20px !important;
@@ -11936,9 +11973,8 @@ CSS NYA HILDAA
 
 .pengguna-empty-icon {
   display: block;
-  margin-bottom: 10px;
+  margin: 0 auto 10px;
   color: #c0c7d2;
-  font-size: 30px;
 }
 
 .pengguna-empty strong {
@@ -11964,33 +12000,8 @@ CSS NYA HILDAA
   cursor: pointer;
 }
 
-/* Tombol tambah admin */
-.pengguna-heading-actions {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  flex-wrap: wrap;
-}
+/* MODAL OVERLAY */
 
-.pengguna-tambah-admin {
-  padding: 11px 16px;
-  border: none;
-  border-radius: 9px;
-  background: #F7941D;
-  color: #111111;
-  font: inherit;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color 0.2s ease;
-}
-
-.pengguna-tambah-admin:hover,
-.admin-btn-simpan:hover {
-  background: #E68100;
-}
-
-/* Latar popup */
 .admin-modal-overlay {
   position: fixed;
   inset: 0;
@@ -12003,7 +12014,8 @@ CSS NYA HILDAA
   background: rgba(17, 17, 17, 0.5);
 }
 
-/* Kotak popup */
+/* MODAL */
+
 .admin-modal {
   width: 100%;
   max-width: 520px;
@@ -12011,7 +12023,7 @@ CSS NYA HILDAA
   overflow-y: auto;
   padding: 28px;
   border-radius: 16px;
-  background: #FFFFFF;
+  background: #fff;
   box-shadow: 0 15px 45px rgba(0, 0, 0, 0.18);
   box-sizing: border-box;
 }
@@ -12026,28 +12038,37 @@ CSS NYA HILDAA
 
 .admin-modal-header h2 {
   margin: 0 0 8px;
-  color: #111111;
+  color: #111;
   font-size: 24px;
 }
 
 .admin-modal-header p {
   margin: 0;
-  color: #666666;
+  color: #666;
   font-size: 13px;
   line-height: 1.6;
 }
 
 .admin-modal-close {
+  display: flex;
   flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
   width: 36px;
   height: 36px;
   border: none;
   border-radius: 8px;
-  background: #F5F5F5;
-  color: #444444;
-  font-size: 25px;
+  background: #f5f5f5;
+  color: #444;
   cursor: pointer;
 }
+
+.admin-modal-close:hover {
+  background: #fee7d3;
+  color: #ea580c;
+}
+
+/* FORM */
 
 .admin-form-group {
   margin-bottom: 17px;
@@ -12056,7 +12077,7 @@ CSS NYA HILDAA
 .admin-form-group label {
   display: block;
   margin-bottom: 7px;
-  color: #222222;
+  color: #222;
   font-size: 14px;
   font-weight: 600;
 }
@@ -12066,10 +12087,10 @@ CSS NYA HILDAA
   display: block;
   width: 100%;
   padding: 12px 14px;
-  border: 1px solid #DDDDDD;
+  border: 1px solid #ddd;
   border-radius: 9px;
-  background: #FFFFFF;
-  color: #111111;
+  background: #fff;
+  color: #111;
   font-family: inherit;
   font-size: 14px;
   box-sizing: border-box;
@@ -12082,16 +12103,32 @@ CSS NYA HILDAA
 .admin-form-group input:focus,
 .admin-form-group textarea:focus {
   outline: none;
-  border-color: #F7941D;
+  border-color: #f7941d;
   box-shadow: 0 0 0 3px rgba(247, 148, 29, 0.12);
 }
 
-.admin-form-error {
+/* PESAN FORM */
+
+.admin-form-error,
+.admin-form-success {
   margin: 10px 0;
-  color: #C62828;
+  padding: 11px;
+  border-radius: 8px;
   font-size: 13px;
   line-height: 1.5;
 }
+
+.admin-form-error {
+  color: #c62828;
+  background: #fee2e2;
+}
+
+.admin-form-success {
+  color: #166534;
+  background: #dcfce7;
+}
+
+/* TOMBOL MODAL */
 
 .admin-modal-actions {
   display: flex;
@@ -12111,15 +12148,23 @@ CSS NYA HILDAA
 }
 
 .admin-btn-batal {
-  border: 1px solid #DDDDDD;
-  background: #FFFFFF;
-  color: #333333;
+  border: 1px solid #ddd;
+  background: #fff;
+  color: #333;
+}
+
+.admin-btn-batal:hover {
+  background: #f5f5f5;
 }
 
 .admin-btn-simpan {
   border: none;
-  background: #F7941D;
-  color: #111111;
+  background: #f7941d;
+  color: #111;
+}
+
+.admin-btn-simpan:hover {
+  background: #e68100;
 }
 
 .admin-btn-batal:disabled,
@@ -12128,49 +12173,7 @@ CSS NYA HILDAA
   cursor: not-allowed;
 }
 
-.pengguna-statistik-icon,
-.pengguna-search-icon,
-.pengguna-empty-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.pengguna-empty-icon {
-  margin-bottom: 10px;
-  color: #C0C7D2;
-}
-
-.pengguna-tambah-admin {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-}
-
-.admin-modal-close {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-
-@media (max-width: 600px) {
-  .pengguna-heading-actions {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  .admin-modal {
-    padding: 22px 18px;
-  }
-
-  .admin-modal-actions>button {
-    flex: 1;
-  }
-}
-
-/* Responsif */
+/* RESPONSIVE */
 
 @media (max-width: 768px) {
   .pengguna-header h1 {
@@ -12197,6 +12200,25 @@ CSS NYA HILDAA
   }
 }
 
+@media (max-width: 600px) {
+  .pengguna-heading-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .pengguna-tambah-admin {
+    width: fit-content;
+  }
+
+  .admin-modal {
+    padding: 22px 18px;
+  }
+
+  .admin-modal-actions > button {
+    flex: 1;
+  }
+}
+
 @media (max-width: 480px) {
   .pengguna-statistik {
     max-width: none;
@@ -12204,7 +12226,7 @@ CSS NYA HILDAA
   }
 
   .pengguna-tabs {
-    gap: 20px;
+    gap: 15px;
   }
 
   .pengguna-table-heading {
@@ -12212,6 +12234,236 @@ CSS NYA HILDAA
     flex-direction: column;
   }
 }
+
+
+/* =====================================
+   DETAIL PENGGUNA
+===================================== */
+
+.detail-pengguna-container {
+  width: 100%;
+  padding: 24px;
+}
+
+.detail-pengguna-header {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin-bottom: 24px;
+}
+
+.detail-pengguna-header h2 {
+  margin: 0 0 6px;
+  color: #252525;
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.detail-pengguna-header p {
+  margin: 0;
+  color: #777;
+  font-size: 14px;
+}
+
+.detail-pengguna-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  padding: 9px 14px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  background: #fff;
+  color: #444;
+  font-size: 14px;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.detail-pengguna-back:hover {
+  border-color: #e87524;
+  color: #e87524;
+}
+
+/* LAYOUT DETAIL */
+
+.detail-pengguna-grid {
+  display: grid;
+  grid-template-columns: minmax(220px, 0.8fr) minmax(0, 1.5fr);
+  gap: 24px;
+  align-items: start;
+}
+
+/* FOTO PENGGUNA */
+
+.detail-pengguna-photo-card,
+.detail-pengguna-info-card {
+  overflow: hidden;
+  border: 1px solid #eee;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+
+.detail-pengguna-photo-card {
+  width: 100%;
+  aspect-ratio: 9 / 16;
+  max-height: 650px;
+  background: #f5f5f5;
+}
+
+.detail-pengguna-photo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.detail-pengguna-photo-placeholder {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: #aaa;
+  background: #f5f5f5;
+}
+
+.detail-pengguna-photo-placeholder span {
+  font-size: 14px;
+}
+
+/* INFORMASI PENGGUNA */
+
+.detail-pengguna-info-card {
+  padding: 24px;
+}
+
+.detail-pengguna-info-heading {
+  padding-bottom: 18px;
+  border-bottom: 1px solid #eee;
+}
+
+.detail-pengguna-info-heading h3 {
+  margin: 0 0 6px;
+  color: #292929;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.detail-pengguna-info-heading p {
+  margin: 0;
+  color: #888;
+  font-size: 13px;
+}
+
+.detail-pengguna-info-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.detail-pengguna-info-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 17px 0;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.detail-pengguna-info-item:last-child {
+  border-bottom: none;
+}
+
+/* ICON INFORMASI */
+
+.detail-pengguna-info-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: #fff1e7;
+  color: #e87524;
+}
+
+/* TEKS INFORMASI */
+
+.detail-pengguna-info-content {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.detail-pengguna-info-content span {
+  color: #888;
+  font-size: 12px;
+}
+
+.detail-pengguna-info-content strong {
+  color: #333;
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* DATA TIDAK DITEMUKAN */
+
+.detail-pengguna-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 300px;
+  margin-top: 24px;
+  padding: 30px;
+  border: 1px solid #eee;
+  border-radius: 12px;
+  background: #fff;
+  color: #999;
+  text-align: center;
+}
+
+.detail-pengguna-empty h3 {
+  margin: 0;
+  color: #333;
+  font-size: 18px;
+}
+
+.detail-pengguna-empty p {
+  max-width: 400px;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 768px) {
+  .detail-pengguna-container {
+    padding: 16px;
+  }
+
+  .detail-pengguna-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .detail-pengguna-photo-card {
+    width: 100%;
+    max-width: 320px;
+    margin: 0 auto;
+  }
+
+  .detail-pengguna-info-card {
+    padding: 18px;
+  }
+}
+
 
 /* ================================
 ADMIN - KELOLA KRITERIA
