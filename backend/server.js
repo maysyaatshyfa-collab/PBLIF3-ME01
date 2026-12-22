@@ -6317,45 +6317,43 @@ app.put("/api/pemberi/profil/:id_pemberi", async (req, res) => {
 });
 
 
+
 // ==================================================
 // REKAP DANA ADMIN
 // ==================================================
 
 app.get("/api/admin/rekap-dana", async (req, res) => {
     try {
-        // 1. Rekap pemasukan berdasarkan jenis dana
+        // ==========================================
+        // 1. REKAP PEMASUKAN BERDASARKAN JENIS DANA
+        // ==========================================
+
         const [pemasukanRows] = await db.execute(`
             SELECT
                 jenis_dana,
                 COALESCE(SUM(nominal), 0) AS total
             FROM transaksi_donasi
             WHERE status_pembayaran = 'Success'
-              AND id_event IS NULL
-              AND jenis_dana IN (
-                  'Zakat Penghasilan',
-                  'Zakat Maal',
-                  'Zakat Fitrah'
-              )
             GROUP BY jenis_dana
             ORDER BY jenis_dana ASC
         `);
 
-        // 2. Total pemasukan dan jumlah transaksi
+        // ==========================================
+        // 2. TOTAL SELURUH PEMASUKAN
+        // ==========================================
+
         const [totalPemasukanRows] = await db.execute(`
             SELECT
                 COALESCE(SUM(nominal), 0) AS total_pemasukan,
                 COUNT(*) AS jumlah_transaksi
             FROM transaksi_donasi
             WHERE status_pembayaran = 'Success'
-              AND id_event IS NULL
-              AND jenis_dana IN (
-                  'Zakat Penghasilan',
-                  'Zakat Maal',
-                  'Zakat Fitrah'
-              )
         `);
 
-        // 3. Total penyaluran dana
+        // ==========================================
+        // 3. TOTAL PENYALURAN DANA
+        // ==========================================
+
         const [penyaluranRows] = await db.execute(`
             SELECT
                 COALESCE(SUM(nominal_bantuan), 0) AS total_penyaluran,
@@ -6364,31 +6362,24 @@ app.get("/api/admin/rekap-dana", async (req, res) => {
             FROM distribusi_dana
         `);
 
-        // 4. Konversi hasil database menjadi angka
+        // ==========================================
+        // 4. PERHITUNGAN TOTAL DANA
+        // ==========================================
+
         const totalPemasukan = Number(
-            totalPemasukanRows[0].total_pemasukan || 0
+            totalPemasukanRows[0].total_pemasukan
         );
 
         const totalPenyaluran = Number(
-            penyaluranRows[0].total_penyaluran || 0
+            penyaluranRows[0].total_penyaluran
         );
 
-        const jumlahTransaksi = Number(
-            totalPemasukanRows[0].jumlah_transaksi || 0
-        );
-
-        const jumlahPenyaluran = Number(
-            penyaluranRows[0].jumlah_penyaluran || 0
-        );
-
-        const jumlahPenerima = Number(
-            penyaluranRows[0].jumlah_penerima || 0
-        );
-
-        // 5. Menghitung sisa dana
         const sisaDana = totalPemasukan - totalPenyaluran;
 
-        // 6. Mengirim data ke frontend
+        // ==========================================
+        // 5. RESPONSE DATA REKAP DANA
+        // ==========================================
+
         return res.status(200).json({
             message: "Rekap dana berhasil diambil.",
 
@@ -6396,22 +6387,32 @@ app.get("/api/admin/rekap-dana", async (req, res) => {
                 total_pemasukan: totalPemasukan,
                 total_penyaluran: totalPenyaluran,
                 sisa_dana: sisaDana,
-                jumlah_transaksi: jumlahTransaksi,
-                jumlah_penyaluran: jumlahPenyaluran,
-                jumlah_penerima: jumlahPenerima,
+
+                jumlah_transaksi: Number(
+                    totalPemasukanRows[0].jumlah_transaksi
+                ),
+
+                jumlah_penyaluran: Number(
+                    penyaluranRows[0].jumlah_penyaluran
+                ),
+
+                jumlah_penerima: Number(
+                    penyaluranRows[0].jumlah_penerima
+                ),
             },
 
             pemasukan_per_jenis: pemasukanRows.map((item) => ({
                 jenis_dana: item.jenis_dana,
-                total: Number(item.total || 0),
+                total: Number(item.total),
             })),
         });
 
     } catch (error) {
-        console.error("Gagal mengambil rekap dana:", error);
+        console.error("Error rekap dana admin:", error);
 
         return res.status(500).json({
-            message: "Gagal mengambil rekap dana.",
+            message: "Gagal mengambil data rekap dana.",
+            error: error.message,
         });
     }
 });
