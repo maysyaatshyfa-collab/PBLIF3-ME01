@@ -28,7 +28,7 @@ function RekapDana() {
                 }
 
                 const response = await fetch(
-                    `${API_URL.replace(/\/$/, "")}/api/admin/rekap-dana`
+                    `${API_URL.replace(/\/$/, "")}/admin/rekap-dana`
                 );
 
                 const result = await response.json();
