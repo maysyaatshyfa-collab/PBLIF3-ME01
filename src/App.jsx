@@ -45,6 +45,7 @@ import Beranda from "./pages/admin/Beranda";
 import DaftarPengajuan from "./pages/admin/DaftarPengajuan";
 import DetailPengajuan from "./pages/admin/DetailPengajuan";
 import DaftarPengguna from "./pages/admin/DaftarPengguna";
+import DetailPengguna from "./pages/admin/DetailPengguna";
 import KelolaKriteria from "./pages/admin/KelolaKriteria";
 import FormKriteria from "./pages/admin/FormKriteria";
 import DetailKriteria from "./pages/admin/DetailKriteria";
@@ -67,8 +68,9 @@ function App() {
 
                 {/* LOGIN DAN REGISTRASI */}
                 <Route path="/login" element={<LoginPage />} />
-                <Route path="/lupa-password" element={<LupaPassword />}/>
-                <Route path="/reset-password" element={<ResetPassword />}/>
+                <Route path="/lupa-password" element={<LupaPassword />} />
+                <Route path="/reset-password" element={<ResetPassword />} />
+
                 <Route
                     path="/register/options"
                     element={<RegisterOptionsPage />}
@@ -122,8 +124,8 @@ function App() {
                     />
 
                     <Route
-                       path="/profilpemberi"
-                       element={<ProfilPemberi />}
+                        path="/profilpemberi"
+                        element={<ProfilPemberi />}
                     />
 
                     <Route
@@ -142,8 +144,8 @@ function App() {
                     />
 
                     <Route
-                       path="/pembayaran-berhasil"
-                       element={<PembayaranBerhasil />}
+                        path="/pembayaran-berhasil"
+                        element={<PembayaranBerhasil />}
                     />
 
                     <Route
@@ -192,6 +194,15 @@ function App() {
                     element={
                         <AdminLayout>
                             <DaftarPengguna />
+                        </AdminLayout>
+                    }
+                />
+
+                <Route
+                    path="/admin/pengguna/:id"
+                    element={
+                        <AdminLayout>
+                            <DetailPengguna />
                         </AdminLayout>
                     }
                 />
