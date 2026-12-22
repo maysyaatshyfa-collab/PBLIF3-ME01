@@ -17980,6 +17980,67 @@ ADMIN - KELOLA KEGIATAN (DINAMIS)
   }
 }
 
+/* ==================================================
+   TOMBOL UNDUH REKAP DANA
+================================================== */
+
+.rekap-export {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 20px;
+}
+
+.rekap-export-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    padding: 11px 18px;
+    border: none;
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.2s ease;
+}
+
+.rekap-export-btn span {
+    font-size: 17px;
+}
+
+.rekap-export-btn.excel {
+    background-color: #e8f5ed;
+    color: #168447;
+}
+
+.rekap-export-btn.excel:hover {
+    background-color: #d2eadb;
+}
+
+.rekap-export-btn.pdf {
+    background-color: #fdeaea;
+    color: #dc3545;
+}
+
+.rekap-export-btn.pdf:hover {
+    background-color: #f8d7da;
+}
+
+@media (max-width: 480px) {
+    .rekap-export {
+        justify-content: flex-start;
+        flex-wrap: wrap;
+    }
+
+    .rekap-export-btn {
+        flex: 1;
+        padding: 11px 12px;
+    }
+}
+
 /*baru
 
 /* =====================================
