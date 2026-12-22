@@ -6,9 +6,7 @@ import {
   UserPlus,
   X,
   Eye,
-  UserRound,
 } from "lucide-react";
-import "./DaftarPengguna.css";
 
 const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
 
@@ -16,36 +14,39 @@ function DaftarPengguna() {
   const navigate = useNavigate();
 
   const [pengguna, setPengguna] = useState([]);
-  const [pencarian, setPencarian] = useState("");
-  const [filterRole, setFilterRole] = useState("Semua");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  const [search, setSearch] = useState("");
+  const [filterRole, setFilterRole] = useState("Semua");
+
   const [showModal, setShowModal] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const [loadingSimpan, setLoadingSimpan] = useState(false);
   const [pesanError, setPesanError] = useState("");
   const [pesanSukses, setPesanSukses] = useState("");
 
-  const [form, setForm] = useState({
-    nama: "",
+  const [formAdmin, setFormAdmin] = useState({
+    nama_lengkap: "",
     alamat: "",
     email: "",
-    noHp: "",
+    no_hp: "",
     password: "",
-    konfirmasiPassword: "",
+    konfirmasi_password: "",
   });
 
+  // =====================================
+  // AMBIL DATA PENGGUNA
+  // =====================================
+
   const ambilDataPengguna = useCallback(async () => {
-    if (!API_URL) {
-      setError("URL API belum dikonfigurasi.");
-      setLoading(false);
-      return;
-    }
-
-    setLoading(true);
-    setError("");
-
     try {
+      setLoading(true);
+      setError("");
+
+      if (!API_URL) {
+        throw new Error("VITE_API_URL belum dikonfigurasi.");
+      }
+
       const [resPemberi, resPenerima, resAdmin] = await Promise.all([
         fetch(`${API_URL}/pemberi`),
         fetch(`${API_URL}/penerima`),
@@ -74,36 +75,36 @@ function DaftarPengguna() {
         ? dataAdmin
         : dataAdmin.admins || dataAdmin.admin || [];
 
-      const hasil = [
+      const dataGabungan = [
         ...daftarPemberi.map((item) => ({
           id: item.id_pemberi,
-          nama: item.nama_lengkap || item.nama || "-",
-          noHp: item.no_hp || item.nomor_hp || "-",
-          tanggal: item.created_at || item.tanggal_daftar,
+          nama_lengkap: item.nama_lengkap || "-",
+          no_hp: item.no_hp || "-",
+          created_at: item.created_at,
           role: "Muzakki",
           detail: item,
         })),
 
         ...daftarPenerima.map((item) => ({
           id: item.nik,
-          nama: item.nama_lengkap || item.nama || "-",
-          noHp: item.no_hp || item.nomor_hp || "-",
-          tanggal: item.created_at || item.tanggal_daftar,
+          nama_lengkap: item.nama_lengkap || "-",
+          no_hp: item.no_hp || "-",
+          created_at: item.created_at,
           role: "Mustahik",
           detail: item,
         })),
 
         ...daftarAdmin.map((item) => ({
           id: item.id_admin,
-          nama: item.nama_lengkap || item.nama || "-",
-          noHp: item.no_hp || item.nomor_hp || "-",
-          tanggal: item.created_at || item.tanggal_daftar,
+          nama_lengkap: item.nama_lengkap || "-",
+          no_hp: item.no_hp || "-",
+          created_at: item.created_at,
           role: "Admin",
           detail: item,
         })),
       ];
 
-      setPengguna(hasil);
+      setPengguna(dataGabungan);
     } catch (err) {
       console.error("Gagal mengambil data pengguna:", err);
       setError(err.message || "Terjadi kesalahan saat mengambil data.");
@@ -116,6 +117,31 @@ function DaftarPengguna() {
     ambilDataPengguna();
   }, [ambilDataPengguna]);
 
+  // =====================================
+  // FILTER DATA
+  // =====================================
+
+  const penggunaTersaring = useMemo(() => {
+    return pengguna.filter((item) => {
+      const cocokNama = (item.nama_lengkap || "")
+        .toLowerCase()
+        .includes(search.toLowerCase());
+
+      const cocokTelepon = (item.no_hp || "")
+        .toLowerCase()
+        .includes(search.toLowerCase());
+
+      const cocokRole =
+        filterRole === "Semua" || item.role === filterRole;
+
+      return (cocokNama || cocokTelepon) && cocokRole;
+    });
+  }, [pengguna, search, filterRole]);
+
+  // =====================================
+  // FORMAT TANGGAL
+  // =====================================
+
   const formatTanggal = (tanggal) => {
     if (!tanggal) return "-";
 
@@ -124,128 +150,15 @@ function DaftarPengguna() {
     if (Number.isNaN(date.getTime())) return "-";
 
     return date.toLocaleDateString("id-ID", {
-      day: "2-digit",
+      day: "numeric",
       month: "long",
       year: "numeric",
     });
   };
 
-  const penggunaTersaring = useMemo(() => {
-    return pengguna.filter((item) => {
-      const kataKunci = pencarian.toLowerCase();
-
-      const cocokPencarian =
-        item.nama.toLowerCase().includes(kataKunci) ||
-        String(item.noHp).toLowerCase().includes(kataKunci);
-
-      const cocokRole =
-        filterRole === "Semua" || item.role === filterRole;
-
-      return cocokPencarian && cocokRole;
-    });
-  }, [pengguna, pencarian, filterRole]);
-
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-
-    setForm((prev) => ({
-      ...prev,
-      [name]: value,
-    }));
-  };
-
-  const resetForm = () => {
-    setForm({
-      nama: "",
-      alamat: "",
-      email: "",
-      noHp: "",
-      password: "",
-      konfirmasiPassword: "",
-    });
-
-    setPesanError("");
-    setPesanSukses("");
-  };
-
-  const tutupModal = () => {
-    if (saving) return;
-
-    setShowModal(false);
-    resetForm();
-  };
-
-  const tambahAdmin = async (e) => {
-    e.preventDefault();
-
-    setPesanError("");
-    setPesanSukses("");
-
-    if (
-      !form.nama.trim() ||
-      !form.alamat.trim() ||
-      !form.email.trim() ||
-      !form.noHp.trim() ||
-      !form.password ||
-      !form.konfirmasiPassword
-    ) {
-      setPesanError("Semua kolom wajib diisi.");
-      return;
-    }
-
-    if (form.password.length < 8) {
-      setPesanError("Password minimal 8 karakter.");
-      return;
-    }
-
-    if (form.password !== form.konfirmasiPassword) {
-      setPesanError("Konfirmasi password tidak sesuai.");
-      return;
-    }
-
-    if (!API_URL) {
-      setPesanError("URL API belum dikonfigurasi.");
-      return;
-    }
-
-    setSaving(true);
-
-    try {
-      const response = await fetch(`${API_URL}/admin`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          nama_lengkap: form.nama.trim(),
-          alamat: form.alamat.trim(),
-          email: form.email.trim(),
-          no_hp: form.noHp.trim(),
-          password: form.password,
-        }),
-      });
-
-      const result = await response.json();
-
-      if (!response.ok) {
-        throw new Error(result.message || "Gagal menambahkan admin.");
-      }
-
-      setPesanSukses("Admin berhasil ditambahkan.");
-
-      await ambilDataPengguna();
-
-      setTimeout(() => {
-        setShowModal(false);
-        resetForm();
-      }, 1000);
-    } catch (err) {
-      console.error("Gagal menambahkan admin:", err);
-      setPesanError(err.message || "Terjadi kesalahan.");
-    } finally {
-      setSaving(false);
-    }
-  };
+  // =====================================
+  // BUKA DETAIL PENGGUNA
+  // =====================================
 
   const bukaDetail = (item) => {
     navigate(`/admin/pengguna/${encodeURIComponent(item.id)}`, {
@@ -256,298 +169,407 @@ function DaftarPengguna() {
     });
   };
 
-  return (
-    <div className="admin-pengguna">
-      <div className="pengguna-header">
-        <div className="pengguna-heading-actions">
-          <div>
-            <h1>Daftar Pengguna</h1>
-            <p>Kelola data seluruh pengguna ZAKATARA.</p>
-          </div>
+  // =====================================
+  // INPUT FORM ADMIN
+  // =====================================
 
-          <button
-            type="button"
-            className="pengguna-tambah-admin"
-            onClick={() => {
-              resetForm();
-              setShowModal(true);
-            }}
-          >
-            <UserPlus size={17} />
-            Tambah Admin
-          </button>
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+
+    setFormAdmin((prev) => ({
+      ...prev,
+      [name]: value,
+    }));
+
+    setPesanError("");
+    setPesanSukses("");
+  };
+
+  // =====================================
+  // TAMBAH ADMIN
+  // =====================================
+
+  const tambahAdmin = async (e) => {
+    e.preventDefault();
+
+    setPesanError("");
+    setPesanSukses("");
+
+    if (
+      !formAdmin.nama_lengkap ||
+      !formAdmin.alamat ||
+      !formAdmin.email ||
+      !formAdmin.no_hp ||
+      !formAdmin.password ||
+      !formAdmin.konfirmasi_password
+    ) {
+      setPesanError("Semua kolom wajib diisi.");
+      return;
+    }
+
+    if (formAdmin.password.length < 8) {
+      setPesanError("Password minimal 8 karakter.");
+      return;
+    }
+
+    if (formAdmin.password !== formAdmin.konfirmasi_password) {
+      setPesanError("Konfirmasi password tidak sesuai.");
+      return;
+    }
+
+    try {
+      setLoadingSimpan(true);
+
+      const response = await fetch(`${API_URL}/admin`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          nama_lengkap: formAdmin.nama_lengkap,
+          alamat: formAdmin.alamat,
+          email: formAdmin.email,
+          no_hp: formAdmin.no_hp,
+          password: formAdmin.password,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Gagal menambahkan admin.");
+      }
+
+      setPesanSukses("Admin berhasil ditambahkan.");
+
+      await ambilDataPengguna();
+
+      setFormAdmin({
+        nama_lengkap: "",
+        alamat: "",
+        email: "",
+        no_hp: "",
+        password: "",
+        konfirmasi_password: "",
+      });
+
+      setTimeout(() => {
+        setShowModal(false);
+        setPesanSukses("");
+      }, 1000);
+    } catch (err) {
+      console.error("Gagal menambahkan admin:", err);
+      setPesanError(err.message || "Terjadi kesalahan.");
+    } finally {
+      setLoadingSimpan(false);
+    }
+  };
+
+  // =====================================
+  // HITUNG STATISTIK
+  // =====================================
+
+  const totalMuzakki = pengguna.filter(
+    (item) => item.role === "Muzakki"
+  ).length;
+
+  const totalMustahik = pengguna.filter(
+    (item) => item.role === "Mustahik"
+  ).length;
+
+  const totalAdmin = pengguna.filter(
+    (item) => item.role === "Admin"
+  ).length;
+
+  // =====================================
+  // RENDER
+  // =====================================
+
+  return (
+    <div className="daftar-pengguna-container">
+      {/* HEADER */}
+      <div className="daftar-pengguna-header">
+        <div>
+          <h2>Daftar Pengguna</h2>
+          <p>Kelola seluruh pengguna yang terdaftar di ZAKATARA.</p>
         </div>
+
+        <button
+          className="pengguna-tambah-button"
+          onClick={() => {
+            setShowModal(true);
+            setPesanError("");
+            setPesanSukses("");
+          }}
+        >
+          <UserPlus size={18} />
+          Tambah Admin
+        </button>
       </div>
 
-      <div className="pengguna-statistik">
-        <div className="pengguna-statistik-icon">
-          <UsersRound size={25} color="#c65b10" />
+      {/* RINGKASAN */}
+      <div className="pengguna-summary">
+        <div className="pengguna-summary-icon">
+          <UsersRound size={24} />
         </div>
 
         <div>
-          <p>Total Pengguna</p>
-          <h2>{pengguna.length}</h2>
-          <span>Seluruh akun ZAKATARA</span>
+          <span>Total Pengguna</span>
+          <h3>{pengguna.length}</h3>
         </div>
       </div>
 
-      <div className="pengguna-toolbar">
-        <div className="pengguna-tabs">
-          {["Semua", "Muzakki", "Mustahik", "Admin"].map((role) => (
-            <button
-              key={role}
-              type="button"
-              className={`pengguna-tab ${
-                filterRole === role ? "active" : ""
-              }`}
-              onClick={() => setFilterRole(role)}
-            >
-              {role === "Semua" ? "Semua Pengguna" : role}
-              {filterRole === role && <span className="tab-indicator" />}
-            </button>
-          ))}
+      <div className="pengguna-summary">
+        <div className="pengguna-summary-icon">
+          <UsersRound size={24} />
         </div>
 
+        <div>
+          <span>Muzakki</span>
+          <h3>{totalMuzakki}</h3>
+        </div>
+      </div>
+
+      <div className="pengguna-summary">
+        <div className="pengguna-summary-icon">
+          <UsersRound size={24} />
+        </div>
+
+        <div>
+          <span>Mustahik</span>
+          <h3>{totalMustahik}</h3>
+        </div>
+      </div>
+
+      <div className="pengguna-summary">
+        <div className="pengguna-summary-icon">
+          <UsersRound size={24} />
+        </div>
+
+        <div>
+          <span>Admin</span>
+          <h3>{totalAdmin}</h3>
+        </div>
+      </div>
+
+      {/* FILTER DAN PENCARIAN */}
+      <div className="pengguna-toolbar">
         <div className="pengguna-search">
-          <Search size={17} />
+          <Search size={18} />
+
           <input
             type="text"
-            placeholder="Cari nama atau nomor handphone..."
-            value={pencarian}
-            onChange={(e) => setPencarian(e.target.value)}
+            placeholder="Cari nama atau nomor telepon..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
           />
-
-          {pencarian && (
-            <button
-              type="button"
-              className="pengguna-clear"
-              onClick={() => setPencarian("")}
-              aria-label="Hapus pencarian"
-            >
-              <X size={16} />
-            </button>
-          )}
         </div>
+
+        <select
+          className="pengguna-filter"
+          value={filterRole}
+          onChange={(e) => setFilterRole(e.target.value)}
+        >
+          <option value="Semua">Semua Pengguna</option>
+          <option value="Muzakki">Muzakki</option>
+          <option value="Mustahik">Mustahik</option>
+          <option value="Admin">Admin</option>
+        </select>
       </div>
 
-      <div className="pengguna-table-card">
-        <div className="pengguna-table-heading">
-          <div>
-            <h2>Data Pengguna</h2>
-            <p>Daftar akun pemberi, penerima, dan admin.</p>
-          </div>
+      {/* TABEL PENGGUNA */}
+      <div className="pengguna-table-wrapper">
+        <table className="pengguna-table">
+          <thead>
+            <tr>
+              <th>No.</th>
+              <th>Nama Pengguna</th>
+              <th>Nomor Telepon</th>
+              <th>Role</th>
+              <th>Tanggal Daftar</th>
+              <th>Aksi</th>
+            </tr>
+          </thead>
 
-          <span className="pengguna-count">
-            {penggunaTersaring.length} Pengguna
-          </span>
-        </div>
-
-        <div className="pengguna-table-wrapper">
-          <table className="pengguna-table">
-            <thead>
+          <tbody>
+            {loading ? (
               <tr>
-                <th>No.</th>
-                <th>Nama Pengguna</th>
-                <th>No. HP</th>
-                <th>Tanggal Pendaftaran</th>
-                <th>Peran</th>
-                <th>Aksi</th>
+                <td colSpan="6" className="pengguna-table-message">
+                  Memuat data pengguna...
+                </td>
               </tr>
-            </thead>
+            ) : error ? (
+              <tr>
+                <td colSpan="6" className="pengguna-table-message">
+                  {error}
+                  <br />
+                  <button onClick={ambilDataPengguna}>
+                    Coba Lagi
+                  </button>
+                </td>
+              </tr>
+            ) : penggunaTersaring.length === 0 ? (
+              <tr>
+                <td colSpan="6" className="pengguna-table-message">
+                  Data pengguna tidak ditemukan.
+                </td>
+              </tr>
+            ) : (
+              penggunaTersaring.map((item, index) => (
+                <tr key={`${item.role}-${item.id || index}`}>
+                  <td>{index + 1}</td>
 
-            <tbody>
-              {loading ? (
-                <tr>
-                  <td colSpan="6" className="pengguna-empty">
-                    Memuat data pengguna...
+                  <td>{item.nama_lengkap}</td>
+
+                  <td>{item.no_hp}</td>
+
+                  <td>
+                    <span
+                      className={`pengguna-role-badge role-${item.role.toLowerCase()}`}
+                    >
+                      {item.role}
+                    </span>
                   </td>
-                </tr>
-              ) : error ? (
-                <tr>
-                  <td colSpan="6" className="pengguna-empty">
-                    <UserRound size={30} className="pengguna-empty-icon" />
-                    <strong>Gagal Memuat Data</strong>
-                    <p>{error}</p>
-                    <button type="button" onClick={ambilDataPengguna}>
-                      Coba Lagi
+
+                  <td>{formatTanggal(item.created_at)}</td>
+
+                  <td>
+                    <button
+                      className="pengguna-detail-button"
+                      onClick={() => bukaDetail(item)}
+                      title="Lihat detail pengguna"
+                    >
+                      <Eye size={16} />
+                      Detail
                     </button>
                   </td>
                 </tr>
-              ) : penggunaTersaring.length === 0 ? (
-                <tr>
-                  <td colSpan="6" className="pengguna-empty">
-                    <UserRound size={30} className="pengguna-empty-icon" />
-                    <strong>Data Pengguna Tidak Ditemukan</strong>
-                    <p>Coba gunakan kata kunci atau filter lainnya.</p>
-                  </td>
-                </tr>
-              ) : (
-                penggunaTersaring.map((item, index) => (
-                  <tr key={`${item.role}-${item.id || index}`}>
-                    <td>{index + 1}</td>
-
-                    <td>
-                      <div className="pengguna-identitas">
-                        <div className="pengguna-avatar">
-                          {item.nama.charAt(0).toUpperCase()}
-                        </div>
-                        {item.nama}
-                      </div>
-                    </td>
-
-                    <td>{item.noHp}</td>
-                    <td>{formatTanggal(item.tanggal)}</td>
-
-                    <td>
-                      <span
-                        className={`pengguna-role role-${item.role.toLowerCase()}`}
-                      >
-                        {item.role}
-                      </span>
-                    </td>
-
-                    <td>
-                      <button
-                        type="button"
-                        className="pengguna-detail-button"
-                        onClick={() => bukaDetail(item)}
-                      >
-                        <Eye size={15} />
-                        Detail
-                      </button>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+              ))
+            )}
+          </tbody>
+        </table>
       </div>
 
+      {/* MODAL TAMBAH ADMIN */}
       {showModal && (
         <div
-          className="admin-modal-overlay"
+          className="pengguna-modal-overlay"
           onClick={(e) => {
-            if (e.target === e.currentTarget) tutupModal();
+            if (e.target === e.currentTarget && !loadingSimpan) {
+              setShowModal(false);
+            }
           }}
         >
-          <div className="admin-modal">
-            <div className="admin-modal-header">
+          <div className="pengguna-modal">
+            <div className="pengguna-modal-header">
               <div>
-                <h2>Tambah Admin</h2>
+                <h3>Tambah Admin</h3>
                 <p>Masukkan informasi akun admin baru.</p>
               </div>
 
               <button
-                type="button"
-                className="admin-modal-close"
-                onClick={tutupModal}
-                disabled={saving}
-                aria-label="Tutup"
+                className="pengguna-modal-close"
+                onClick={() => setShowModal(false)}
+                disabled={loadingSimpan}
               >
                 <X size={20} />
               </button>
             </div>
 
             <form onSubmit={tambahAdmin}>
-              <div className="admin-form-group">
-                <label htmlFor="nama">Nama Lengkap</label>
+              <div className="pengguna-form-group">
+                <label>Nama Lengkap</label>
                 <input
-                  id="nama"
-                  name="nama"
                   type="text"
-                  value={form.nama}
+                  name="nama_lengkap"
+                  value={formAdmin.nama_lengkap}
                   onChange={handleChange}
                   placeholder="Masukkan nama lengkap"
                 />
               </div>
 
-              <div className="admin-form-group">
-                <label htmlFor="alamat">Alamat</label>
+              <div className="pengguna-form-group">
+                <label>Alamat</label>
                 <textarea
-                  id="alamat"
                   name="alamat"
-                  value={form.alamat}
+                  value={formAdmin.alamat}
                   onChange={handleChange}
                   placeholder="Masukkan alamat"
-                  rows="3"
                 />
               </div>
 
-              <div className="admin-form-group">
-                <label htmlFor="email">Email</label>
+              <div className="pengguna-form-group">
+                <label>Email</label>
                 <input
-                  id="email"
-                  name="email"
                   type="email"
-                  value={form.email}
+                  name="email"
+                  value={formAdmin.email}
                   onChange={handleChange}
                   placeholder="Masukkan email"
                 />
               </div>
 
-              <div className="admin-form-group">
-                <label htmlFor="noHp">Nomor Handphone</label>
+              <div className="pengguna-form-group">
+                <label>Nomor Telepon</label>
                 <input
-                  id="noHp"
-                  name="noHp"
-                  type="tel"
-                  value={form.noHp}
+                  type="text"
+                  name="no_hp"
+                  value={formAdmin.no_hp}
                   onChange={handleChange}
-                  placeholder="Masukkan nomor handphone"
+                  placeholder="Masukkan nomor telepon"
                 />
               </div>
 
-              <div className="admin-form-group">
-                <label htmlFor="password">Password</label>
+              <div className="pengguna-form-group">
+                <label>Password</label>
                 <input
-                  id="password"
-                  name="password"
                   type="password"
-                  value={form.password}
+                  name="password"
+                  value={formAdmin.password}
                   onChange={handleChange}
                   placeholder="Minimal 8 karakter"
                 />
               </div>
 
-              <div className="admin-form-group">
-                <label htmlFor="konfirmasiPassword">
-                  Konfirmasi Password
-                </label>
+              <div className="pengguna-form-group">
+                <label>Konfirmasi Password</label>
                 <input
-                  id="konfirmasiPassword"
-                  name="konfirmasiPassword"
                   type="password"
-                  value={form.konfirmasiPassword}
+                  name="konfirmasi_password"
+                  value={formAdmin.konfirmasi_password}
                   onChange={handleChange}
                   placeholder="Ulangi password"
                 />
               </div>
 
               {pesanError && (
-                <div className="admin-form-error">{pesanError}</div>
+                <div className="pengguna-form-error">
+                  {pesanError}
+                </div>
               )}
 
               {pesanSukses && (
-                <div className="admin-form-success">{pesanSukses}</div>
+                <div className="pengguna-form-success">
+                  {pesanSukses}
+                </div>
               )}
 
-              <div className="admin-modal-actions">
+              <div className="pengguna-modal-actions">
                 <button
                   type="button"
-                  className="admin-btn-batal"
-                  onClick={tutupModal}
-                  disabled={saving}
+                  className="pengguna-cancel-button"
+                  onClick={() => setShowModal(false)}
+                  disabled={loadingSimpan}
                 >
                   Batal
                 </button>
 
                 <button
                   type="submit"
-                  className="admin-btn-simpan"
-                  disabled={saving}
+                  className="pengguna-save-button"
+                  disabled={loadingSimpan}
                 >
-                  {saving ? "Menyimpan..." : "Simpan Admin"}
+                  {loadingSimpan ? "Menyimpan..." : "Simpan Admin"}
                 </button>
               </div>
             </form>
