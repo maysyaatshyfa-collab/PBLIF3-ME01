@@ -6316,13 +6316,14 @@ app.put("/api/pemberi/profil/:id_pemberi", async (req, res) => {
     }
 });
 
+
 // ==================================================
 // REKAP DANA ADMIN
 // ==================================================
 
 app.get("/api/admin/rekap-dana", async (req, res) => {
     try {
-        // 1. Ambil total pemasukan zakat berdasarkan jenisnya
+        // 1. Rekap pemasukan berdasarkan jenis dana
         const [pemasukanRows] = await db.execute(`
             SELECT
                 jenis_dana,
@@ -6339,7 +6340,7 @@ app.get("/api/admin/rekap-dana", async (req, res) => {
             ORDER BY jenis_dana ASC
         `);
 
-        // 2. Hitung total seluruh pemasukan zakat
+        // 2. Total pemasukan dan jumlah transaksi
         const [totalPemasukanRows] = await db.execute(`
             SELECT
                 COALESCE(SUM(nominal), 0) AS total_pemasukan,
@@ -6354,7 +6355,7 @@ app.get("/api/admin/rekap-dana", async (req, res) => {
               )
         `);
 
-        // 3. Hitung total dana yang sudah disalurkan
+        // 3. Total penyaluran dana
         const [penyaluranRows] = await db.execute(`
             SELECT
                 COALESCE(SUM(nominal_bantuan), 0) AS total_penyaluran,
@@ -6363,18 +6364,31 @@ app.get("/api/admin/rekap-dana", async (req, res) => {
             FROM distribusi_dana
         `);
 
-        // 4. Hitung sisa dana
+        // 4. Konversi hasil database menjadi angka
         const totalPemasukan = Number(
-            totalPemasukanRows[0].total_pemasukan
+            totalPemasukanRows[0].total_pemasukan || 0
         );
 
         const totalPenyaluran = Number(
-            penyaluranRows[0].total_penyaluran
+            penyaluranRows[0].total_penyaluran || 0
         );
 
+        const jumlahTransaksi = Number(
+            totalPemasukanRows[0].jumlah_transaksi || 0
+        );
+
+        const jumlahPenyaluran = Number(
+            penyaluranRows[0].jumlah_penyaluran || 0
+        );
+
+        const jumlahPenerima = Number(
+            penyaluranRows[0].jumlah_penerima || 0
+        );
+
+        // 5. Menghitung sisa dana
         const sisaDana = totalPemasukan - totalPenyaluran;
 
-        // 5. Kirim hasil rekap ke frontend
+        // 6. Mengirim data ke frontend
         return res.status(200).json({
             message: "Rekap dana berhasil diambil.",
 
@@ -6382,35 +6396,25 @@ app.get("/api/admin/rekap-dana", async (req, res) => {
                 total_pemasukan: totalPemasukan,
                 total_penyaluran: totalPenyaluran,
                 sisa_dana: sisaDana,
-                jumlah_transaksi: Number(
-                    totalPemasukanRows[0].jumlah_transaksi
-                ),
-                jumlah_penyaluran: Number(
-                    penyaluranRows[0].jumlah_penyaluran
-                ),
-                jumlah_penerima: Number(
-                    penyaluranRows[0].jumlah_penerima
-                ),
+                jumlah_transaksi: jumlahTransaksi,
+                jumlah_penyaluran: jumlahPenyaluran,
+                jumlah_penerima: jumlahPenerima,
             },
 
             pemasukan_per_jenis: pemasukanRows.map((item) => ({
                 jenis_dana: item.jenis_dana,
-                total: Number(item.total),
+                total: Number(item.total || 0),
             })),
         });
 
     } catch (error) {
-        console.error(
-            "Gagal mengambil rekap dana:",
-            error.message
-        );
+        console.error("Gagal mengambil rekap dana:", error);
 
         return res.status(500).json({
             message: "Gagal mengambil rekap dana.",
         });
     }
 });
-
 
 /* ==================================================
    CACHE DATA WILAYAH INDONESIA
