@@ -1,6 +1,5 @@
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import {
-  ArrowLeft,
   UserRound,
   Mail,
   Phone,
@@ -12,7 +11,6 @@ import {
 
 function DetailPengguna() {
   const location = useLocation();
-  const navigate = useNavigate();
 
   const pengguna = location.state?.pengguna;
   const role = location.state?.role || "Pengguna";
@@ -21,20 +19,17 @@ function DetailPengguna() {
   if (!pengguna) {
     return (
       <div className="detail-pengguna-container">
-        <button
-          className="detail-pengguna-back"
-          onClick={() => navigate(-1)}
-        >
-          <ArrowLeft size={18} />
-          Kembali
-        </button>
+        <div className="detail-pengguna-header">
+          <h2>Detail Pengguna</h2>
+          <p>Informasi lengkap mengenai data pengguna ZAKATARA.</p>
+        </div>
 
         <div className="detail-pengguna-empty">
           <UserCircle size={55} />
           <h3>Data Pengguna Tidak Ditemukan</h3>
           <p>
-            Data pengguna tidak tersedia. Silakan kembali ke halaman daftar
-            pengguna.
+            Data pengguna tidak tersedia.
+            Silakan periksa kembali data pengguna.
           </p>
         </div>
       </div>
@@ -117,24 +112,18 @@ function DetailPengguna() {
 
   return (
     <div className="detail-pengguna-container">
+
       {/* HEADER */}
       <div className="detail-pengguna-header">
-        <button
-          className="detail-pengguna-back"
-          onClick={() => navigate(-1)}
-        >
-          <ArrowLeft size={18} />
-          Kembali
-        </button>
-
-        <div>
-          <h2>Detail Pengguna</h2>
-          <p>Informasi lengkap mengenai data pengguna ZAKATARA.</p>
-        </div>
+        <h2>Detail Pengguna</h2>
+        <p>
+          Informasi lengkap mengenai data pengguna ZAKATARA.
+        </p>
       </div>
 
       {/* KONTEN DETAIL */}
       <div className="detail-pengguna-grid">
+
         {/* FOTO PENGGUNA */}
         <div className="detail-pengguna-photo-card">
           {fotoUrl ? (
@@ -156,18 +145,19 @@ function DetailPengguna() {
 
         {/* INFORMASI PENGGUNA */}
         <div className="detail-pengguna-info-card">
+
           <div className="detail-pengguna-info-heading">
             <h3>Informasi Pengguna</h3>
             <p>Berikut merupakan informasi akun pengguna.</p>
           </div>
 
           <div className="detail-pengguna-info-list">
+
             {/* NAMA */}
             <div className="detail-pengguna-info-item">
               <div className="detail-pengguna-info-icon">
                 <UserRound size={20} />
               </div>
-
               <div className="detail-pengguna-info-content">
                 <span>Nama Lengkap</span>
                 <strong>{nama}</strong>
@@ -179,7 +169,6 @@ function DetailPengguna() {
               <div className="detail-pengguna-info-icon">
                 <Mail size={20} />
               </div>
-
               <div className="detail-pengguna-info-content">
                 <span>Email</span>
                 <strong>{email}</strong>
@@ -191,7 +180,6 @@ function DetailPengguna() {
               <div className="detail-pengguna-info-icon">
                 <Phone size={20} />
               </div>
-
               <div className="detail-pengguna-info-content">
                 <span>Nomor Telepon</span>
                 <strong>{telepon}</strong>
@@ -203,7 +191,6 @@ function DetailPengguna() {
               <div className="detail-pengguna-info-icon">
                 <MapPin size={20} />
               </div>
-
               <div className="detail-pengguna-info-content">
                 <span>Alamat</span>
                 <strong>{alamat}</strong>
@@ -215,7 +202,6 @@ function DetailPengguna() {
               <div className="detail-pengguna-info-icon">
                 <CalendarDays size={20} />
               </div>
-
               <div className="detail-pengguna-info-content">
                 <span>Tanggal Terdaftar</span>
                 <strong>{formatTanggal(tanggalDaftar)}</strong>
@@ -227,7 +213,6 @@ function DetailPengguna() {
               <div className="detail-pengguna-info-icon">
                 <ShieldCheck size={20} />
               </div>
-
               <div className="detail-pengguna-info-content">
                 <span>Role Pengguna</span>
                 <strong>{role}</strong>
@@ -239,12 +224,12 @@ function DetailPengguna() {
               <div className="detail-pengguna-info-icon">
                 <ShieldCheck size={20} />
               </div>
-
               <div className="detail-pengguna-info-content">
                 <span>Status Akun</span>
                 <strong>{status}</strong>
               </div>
             </div>
+
           </div>
         </div>
       </div>
