@@ -5,9 +5,11 @@ import {
     Pencil,
     UserRound,
     MapPin,
-    Camera,
     X,
+    Check,
+    ZoomIn,
 } from "lucide-react";
+import Cropper from "react-easy-crop";
 import { useNavigate } from "react-router-dom";
 
 const API_URL = import.meta.env.VITE_API_URL;
@@ -21,6 +23,61 @@ const profilAwal = {
     nik: "",
     npwp: "",
     foto_profil: "",
+};
+
+// Mengubah gambar hasil crop menjadi file.
+const buatFotoCrop = (imageSrc, pixelCrop) => {
+    return new Promise((resolve, reject) => {
+        const image = new Image();
+
+        image.onload = () => {
+            const canvas = document.createElement("canvas");
+            const context = canvas.getContext("2d");
+
+            if (!context) {
+                reject(new Error("Browser tidak mendukung pemrosesan foto."));
+                return;
+            }
+
+            canvas.width = pixelCrop.width;
+            canvas.height = pixelCrop.height;
+
+            context.drawImage(
+                image,
+                pixelCrop.x,
+                pixelCrop.y,
+                pixelCrop.width,
+                pixelCrop.height,
+                0,
+                0,
+                pixelCrop.width,
+                pixelCrop.height
+            );
+
+            canvas.toBlob(
+                (blob) => {
+                    if (!blob) {
+                        reject(new Error("Gagal memproses foto."));
+                        return;
+                    }
+
+                    resolve(
+                        new File([blob], "foto-profil.jpg", {
+                            type: "image/jpeg",
+                        })
+                    );
+                },
+                "image/jpeg",
+                0.92
+            );
+        };
+
+        image.onerror = () => reject(
+            new Error("Gambar tidak dapat diproses.")
+        );
+
+        image.src = imageSrc;
+    });
 };
 
 function ambilAkunSession() {
@@ -38,7 +95,6 @@ function ProfilPemberi() {
     const [akun] = useState(ambilAkunSession);
     const dataAkun = akun?.akun || akun || {};
 
-    // Identitas harus menggunakan ID pemberi.
     const idPemberi =
         dataAkun.id_pemberi ||
         dataAkun.idPemberi ||
@@ -54,18 +110,17 @@ function ProfilPemberi() {
     const [lihatNIK, setLihatNIK] = useState(false);
     const [tab, setTab] = useState("data");
 
-    const [fotoFile, setFotoFile] = useState(null);
-    const [fotoPreview, setFotoPreview] = useState("");
+    // State untuk editor crop foto.
+    const [gambarCrop, setGambarCrop] = useState("");
+    const [posisiCrop, setPosisiCrop] = useState({
+        x: 0,
+        y: 0,
+    });
+    const [zoomCrop, setZoomCrop] = useState(1);
+    const [areaCrop, setAreaCrop] = useState(null);
 
     const [pesan, setPesan] = useState("");
     const [jenisPesan, setJenisPesan] = useState("info");
-
-    // Membersihkan URL preview foto.
-    useEffect(() => {
-        if (!fotoPreview) return;
-
-        return () => URL.revokeObjectURL(fotoPreview);
-    }, [fotoPreview]);
 
     // Periksa akun login.
     useEffect(() => {
@@ -151,9 +206,12 @@ function ProfilPemberi() {
         }));
     };
 
-    // Memilih foto profil.
+    // Membuka foto yang dipilih ke editor crop.
     const pilihFoto = (e) => {
         const file = e.target.files?.[0];
+
+        // Kosongkan input agar file yang sama bisa dipilih kembali.
+        e.target.value = "";
 
         if (!file) return;
 
@@ -165,38 +223,46 @@ function ProfilPemberi() {
         if (!formatDiizinkan.includes(file.type)) {
             setPesan("Format foto harus JPG, JPEG, atau PNG.");
             setJenisPesan("error");
-            e.target.value = "";
             return;
         }
 
         if (file.size > 5 * 1024 * 1024) {
             setPesan("Ukuran foto maksimal 5 MB.");
             setJenisPesan("error");
-            e.target.value = "";
             return;
         }
 
-        setFotoFile(file);
-        setFotoPreview(URL.createObjectURL(file));
-        setPesan("");
-        setJenisPesan("info");
+        const reader = new FileReader();
+
+        reader.onload = () => {
+            setGambarCrop(reader.result);
+            setPosisiCrop({ x: 0, y: 0 });
+            setZoomCrop(1);
+            setAreaCrop(null);
+            setPesan("");
+        };
+
+        reader.onerror = () => {
+            setPesan("Gagal membaca foto dari perangkat.");
+            setJenisPesan("error");
+        };
+
+        reader.readAsDataURL(file);
     };
 
-    // Membatalkan pemilihan foto.
-    const batalPilihFoto = () => {
-        setFotoFile(null);
-        setFotoPreview("");
+    // Menutup editor crop tanpa mengubah foto profil.
+    const tutupCrop = () => {
+        if (mengupload) return;
 
-        if (inputFotoRef.current) {
-            inputFotoRef.current.value = "";
-        }
-
-        setPesan("");
+        setGambarCrop("");
+        setPosisiCrop({ x: 0, y: 0 });
+        setZoomCrop(1);
+        setAreaCrop(null);
     };
 
-    // Mengunggah foto profil.
-    const simpanFoto = async () => {
-        if (mengupload || !fotoFile) return;
+    // Mengunggah hasil crop ke server.
+    const konfirmasiCrop = async () => {
+        if (mengupload || !gambarCrop || !areaCrop) return;
 
         if (!idPemberi) {
             setPesan("ID pemberi tidak ditemukan.");
@@ -208,9 +274,13 @@ function ProfilPemberi() {
         setPesan("");
 
         try {
-            const formData = new FormData();
+            const fileHasilCrop = await buatFotoCrop(
+                gambarCrop,
+                areaCrop
+            );
 
-            formData.append("foto_profil", fotoFile);
+            const formData = new FormData();
+            formData.append("foto_profil", fileHasilCrop);
 
             const response = await fetch(
                 `${API_URL}/pemberi/upload-foto/${encodeURIComponent(idPemberi)}`,
@@ -230,7 +300,7 @@ function ProfilPemberi() {
 
             if (!hasil.foto_profil) {
                 throw new Error(
-                    "Foto berhasil diproses, tetapi alamat foto tidak ditemukan."
+                    "Alamat foto tidak ditemukan dari server."
                 );
             }
 
@@ -242,19 +312,19 @@ function ProfilPemberi() {
             setProfil(dataTerbaru);
             setProfilAsli(dataTerbaru);
 
-            setFotoFile(null);
-            setFotoPreview("");
-
-            if (inputFotoRef.current) {
-                inputFotoRef.current.value = "";
-            }
+            setGambarCrop("");
+            setPosisiCrop({ x: 0, y: 0 });
+            setZoomCrop(1);
+            setAreaCrop(null);
 
             setPesan(
                 hasil.message || "Foto profil berhasil diperbarui."
             );
             setJenisPesan("info");
         } catch (error) {
-            setPesan(error.message || "Gagal mengunggah foto profil.");
+            setPesan(
+                error.message || "Gagal mengunggah foto profil."
+            );
             setJenisPesan("error");
         } finally {
             setMengupload(false);
@@ -401,8 +471,14 @@ function ProfilPemberi() {
         </div>
     );
 
-    const fotoAktif =
-        fotoPreview || profil.foto_profil || "";
+    const fotoAktif = profil.foto_profil || "";
+
+    // Klik foto untuk membuka pemilih gambar.
+    const bukaPemilihFoto = () => {
+        if (!mengupload) {
+            inputFotoRef.current?.click();
+        }
+    };
 
     return (
         <div className="profil-pemberi-layout">
@@ -460,18 +536,34 @@ function ProfilPemberi() {
                         {/* KARTU IDENTITAS */}
                         <article className="profil-pemberi-identitas">
 
-                            <div className="profil-pemberi-avatar besar">
-                                {fotoAktif ? (
-                                    <img
-                                        src={fotoAktif}
-                                        alt="Foto profil pemberi"
-                                    />
-                                ) : (
-                                    <UserRound size={54} />
-                                )}
-                            </div>
+                            {/* Klik foto untuk mengganti foto profil */}
+                            <button
+                                type="button"
+                                className="profil-avatar-klik"
+                                onClick={bukaPemilihFoto}
+                                disabled={mengupload}
+                                aria-label="Ganti foto profil"
+                                title="Klik untuk mengganti foto profil"
+                            >
+                                <div className="profil-pemberi-avatar besar">
+                                    {fotoAktif ? (
+                                        <img
+                                            src={fotoAktif}
+                                            alt="Foto profil pemberi"
+                                        />
+                                    ) : (
+                                        <UserRound size={54} />
+                                    )}
+                                </div>
 
-                            {/* UPLOAD FOTO */}
+                                <span className="profil-avatar-overlay">
+                                    <span className="profil-avatar-camera">
+                                        <ZoomIn size={17} />
+                                    </span>
+                                    <span>Ubah foto</span>
+                                </span>
+                            </button>
+
                             <input
                                 type="file"
                                 ref={inputFotoRef}
@@ -479,45 +571,6 @@ function ProfilPemberi() {
                                 onChange={pilihFoto}
                                 hidden
                             />
-
-                            <div className="profil-foto-actions">
-                                <button
-                                    type="button"
-                                    className="btn-foto-profil"
-                                    onClick={() =>
-                                        inputFotoRef.current?.click()
-                                    }
-                                    disabled={mengupload}
-                                >
-                                    <Camera size={15} />
-                                    Ganti Foto
-                                </button>
-
-                                {fotoFile && (
-                                    <>
-                                        <button
-                                            type="button"
-                                            className="btn-simpan-foto"
-                                            onClick={simpanFoto}
-                                            disabled={mengupload}
-                                        >
-                                            {mengupload
-                                                ? "Mengunggah..."
-                                                : "Simpan Foto"}
-                                        </button>
-
-                                        <button
-                                            type="button"
-                                            className="btn-batal-foto"
-                                            onClick={batalPilihFoto}
-                                            disabled={mengupload}
-                                        >
-                                            <X size={14} />
-                                            Batal
-                                        </button>
-                                    </>
-                                )}
-                            </div>
 
                             <h2>{nilai(profil.nama_lengkap)}</h2>
 
@@ -642,7 +695,7 @@ function ProfilPemberi() {
                                 )}
                             </div>
 
-                            {/* TOMBOL EDIT */}
+                            {/* TOMBOL EDIT DATA */}
                             <div className="profil-pemberi-actions">
                                 {modeEdit ? (
                                     <>
@@ -681,6 +734,106 @@ function ProfilPemberi() {
                     </section>
                 )}
             </main>
+
+            {/* MODAL CROP FOTO */}
+            {gambarCrop && (
+                <div
+                    className="crop-foto-overlay"
+                    onMouseDown={(e) => {
+                        if (e.target === e.currentTarget) {
+                            tutupCrop();
+                        }
+                    }}
+                >
+                    <div
+                        className="crop-foto-modal"
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="crop-foto-title"
+                    >
+                        <div className="crop-foto-header">
+                            <div>
+                                <h3 id="crop-foto-title">
+                                    Atur Foto Profil
+                                </h3>
+                                <p>
+                                    Geser dan atur ukuran foto sesuai keinginan.
+                                </p>
+                            </div>
+
+                            <button
+                                type="button"
+                                className="crop-foto-tutup"
+                                onClick={tutupCrop}
+                                disabled={mengupload}
+                                aria-label="Tutup editor foto"
+                            >
+                                <X size={20} />
+                            </button>
+                        </div>
+
+                        <div className="crop-foto-area">
+                            <Cropper
+                                image={gambarCrop}
+                                crop={posisiCrop}
+                                zoom={zoomCrop}
+                                aspect={1}
+                                cropShape="round"
+                                showGrid={false}
+                                onCropChange={setPosisiCrop}
+                                onZoomChange={setZoomCrop}
+                                onCropComplete={(_, croppedPixels) => {
+                                    setAreaCrop(croppedPixels);
+                                }}
+                            />
+                        </div>
+
+                        <div className="crop-foto-zoom">
+                            <ZoomIn size={17} />
+                            <span>Perbesar foto</span>
+
+                            <input
+                                type="range"
+                                min={1}
+                                max={3}
+                                step={0.1}
+                                value={zoomCrop}
+                                onChange={(e) =>
+                                    setZoomCrop(Number(e.target.value))
+                                }
+                                disabled={mengupload}
+                            />
+                        </div>
+
+                        <div className="crop-foto-footer">
+                            <button
+                                type="button"
+                                className="crop-btn-batal"
+                                onClick={tutupCrop}
+                                disabled={mengupload}
+                            >
+                                Batal
+                            </button>
+
+                            <button
+                                type="button"
+                                className="crop-btn-ok"
+                                onClick={konfirmasiCrop}
+                                disabled={mengupload || !areaCrop}
+                            >
+                                {mengupload ? (
+                                    "Mengunggah..."
+                                ) : (
+                                    <>
+                                        <Check size={17} />
+                                        OK
+                                    </>
+                                )}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }
