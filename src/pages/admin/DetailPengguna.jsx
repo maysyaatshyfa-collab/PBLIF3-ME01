@@ -15,10 +15,18 @@ function DetailPengguna() {
   const pengguna = location.state?.pengguna;
   const role = location.state?.role || "Pengguna";
 
-  // Menentukan jenis pengguna
   const isMuzakki = role.toLowerCase() === "muzakki";
 
-  // Jika data tidak ditemukan
+  // URL server backend
+  const API_URL = (
+    import.meta.env.VITE_API_URL || ""
+  ).replace(/\/+$/, "");
+
+  const SERVER_URL = (
+    import.meta.env.VITE_SERVER_URL ||
+    API_URL.replace(/\/api$/, "")
+  ).replace(/\/+$/, "");
+
   if (!pengguna) {
     return (
       <div className="detail-pengguna-container">
@@ -39,7 +47,7 @@ function DetailPengguna() {
     );
   }
 
-  // Mengambil data pengguna
+  // DATA PENGGUNA
   const nama =
     pengguna.nama_lengkap ||
     pengguna.nama ||
@@ -56,9 +64,9 @@ function DetailPengguna() {
     "-";
 
   const alamat =
+    pengguna.alamat_lengkap ||
     pengguna.alamat ||
     pengguna.address ||
-    pengguna.alamat_lengkap ||
     "-";
 
   const tanggalDaftar =
@@ -72,14 +80,29 @@ function DetailPengguna() {
     pengguna.status_pengguna ||
     "-";
 
+  // FOTO PROFIL
   const foto =
     pengguna.foto_profil ||
     pengguna.foto ||
     pengguna.foto_pengguna ||
     pengguna.profile_picture ||
-    pengguna.avatar;
+    pengguna.avatar ||
+    "";
 
-  // Format tanggal
+  const getFotoUrl = (value) => {
+    if (!value) return "";
+
+    if (/^https?:\/\//i.test(value)) {
+      return value;
+    }
+
+    if (!SERVER_URL) return "";
+
+    return `${SERVER_URL}/${String(value).replace(/^\/+/, "")}`;
+  };
+
+  const fotoUrl = getFotoUrl(foto);
+
   const formatTanggal = (tanggal) => {
     if (!tanggal) return "-";
 
@@ -93,25 +116,6 @@ function DetailPengguna() {
       year: "numeric",
     });
   };
-
-  // URL foto profil
-  const SERVER_URL = (
-    import.meta.env.VITE_SERVER_URL || ""
-  ).replace(/\/+$/, "");
-
-  const getFotoUrl = (value) => {
-    if (!value) return "";
-
-    if (/^https?:\/\//i.test(value)) {
-      return value;
-    }
-
-    if (!SERVER_URL) return "";
-
-    return `${SERVER_URL}/${value.replace(/^\/+/, "")}`;
-  };
-
-  const fotoUrl = getFotoUrl(foto);
 
   return (
     <div className="detail-pengguna-container">
@@ -129,6 +133,7 @@ function DetailPengguna() {
 
         {/* FOTO PENGGUNA */}
         <div className="detail-pengguna-photo-card">
+
           {fotoUrl ? (
             <img
               src={fotoUrl}
@@ -136,14 +141,29 @@ function DetailPengguna() {
               className="detail-pengguna-photo"
               onError={(e) => {
                 e.currentTarget.style.display = "none";
+
+                const placeholder =
+                  e.currentTarget.parentElement.querySelector(
+                    ".detail-pengguna-photo-placeholder"
+                  );
+
+                if (placeholder) {
+                  placeholder.style.display = "flex";
+                }
               }}
             />
-          ) : (
-            <div className="detail-pengguna-photo-placeholder">
-              <UserCircle size={65} />
-              <span>Foto belum tersedia</span>
-            </div>
-          )}
+          ) : null}
+
+          <div
+            className="detail-pengguna-photo-placeholder"
+            style={{
+              display: fotoUrl ? "none" : "flex",
+            }}
+          >
+            <UserCircle size={65} />
+            <span>Foto belum tersedia</span>
+          </div>
+
         </div>
 
         {/* INFORMASI PENGGUNA */}
@@ -161,6 +181,7 @@ function DetailPengguna() {
               <div className="detail-pengguna-info-icon">
                 <UserRound size={20} />
               </div>
+
               <div className="detail-pengguna-info-content">
                 <span>Nama Lengkap</span>
                 <strong>{nama}</strong>
@@ -172,6 +193,7 @@ function DetailPengguna() {
               <div className="detail-pengguna-info-icon">
                 <Mail size={20} />
               </div>
+
               <div className="detail-pengguna-info-content">
                 <span>Email</span>
                 <strong>{email}</strong>
@@ -183,18 +205,20 @@ function DetailPengguna() {
               <div className="detail-pengguna-info-icon">
                 <Phone size={20} />
               </div>
+
               <div className="detail-pengguna-info-content">
                 <span>Nomor Telepon</span>
                 <strong>{telepon}</strong>
               </div>
             </div>
 
-            {/* ALAMAT - KHUSUS MUSTAHIK */}
+            {/* ALAMAT KHUSUS MUSTAHIK */}
             {!isMuzakki && (
               <div className="detail-pengguna-info-item">
                 <div className="detail-pengguna-info-icon">
                   <MapPin size={20} />
                 </div>
+
                 <div className="detail-pengguna-info-content">
                   <span>Alamat</span>
                   <strong>{alamat}</strong>
@@ -207,6 +231,7 @@ function DetailPengguna() {
               <div className="detail-pengguna-info-icon">
                 <CalendarDays size={20} />
               </div>
+
               <div className="detail-pengguna-info-content">
                 <span>Tanggal Terdaftar</span>
                 <strong>{formatTanggal(tanggalDaftar)}</strong>
@@ -218,18 +243,20 @@ function DetailPengguna() {
               <div className="detail-pengguna-info-icon">
                 <ShieldCheck size={20} />
               </div>
+
               <div className="detail-pengguna-info-content">
                 <span>Role Pengguna</span>
                 <strong>{role}</strong>
               </div>
             </div>
 
-            {/* STATUS - KHUSUS MUSTAHIK */}
+            {/* STATUS KHUSUS MUSTAHIK */}
             {!isMuzakki && (
               <div className="detail-pengguna-info-item">
                 <div className="detail-pengguna-info-icon">
                   <ShieldCheck size={20} />
                 </div>
+
                 <div className="detail-pengguna-info-content">
                   <span>Status Akun</span>
                   <strong>{status}</strong>
