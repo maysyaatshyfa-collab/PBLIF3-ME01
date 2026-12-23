@@ -6241,6 +6241,7 @@ body {
 
 
 
+
 /* =====================================
    HALAMAN PROFIL PEMBERI
 ===================================== */
@@ -6742,7 +6743,7 @@ body {
 .crop-foto-overlay {
   position: fixed;
   inset: 0;
-  z-index: 9999;
+  z-index: 99999;
   display: flex;
   justify-content: center;
   align-items: center;
@@ -6752,13 +6753,16 @@ body {
 }
 
 .crop-foto-modal {
+  position: relative;
+  z-index: 100000;
   width: 100%;
   max-width: 440px;
+  max-height: calc(100vh - 40px);
   padding: 22px;
   border-radius: 16px;
   background: #fff;
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25);
-  overflow: hidden;
+  overflow-y: auto;
 }
 
 .crop-foto-header {
@@ -6799,14 +6803,26 @@ body {
   background: #e6eaf0;
 }
 
+/* AREA GAMBAR CROP */
+
 .crop-foto-area {
   position: relative;
   width: 100%;
   height: 330px;
+  min-height: 250px;
   overflow: hidden;
   border-radius: 10px;
   background: #171717;
 }
+
+/* PASTIKAN CROPper MEMENUHI AREA */
+
+.crop-foto-area > div {
+  position: absolute;
+  inset: 0;
+}
+
+/* ZOOM FOTO */
 
 .crop-foto-zoom {
   display: flex;
@@ -6827,6 +6843,8 @@ body {
   accent-color: #f4770b;
   cursor: pointer;
 }
+
+/* TOMBOL MODAL */
 
 .crop-foto-footer {
   display: flex;
@@ -6998,12 +7016,14 @@ body {
   }
 
   .crop-foto-modal {
+    max-height: calc(100vh - 24px);
     padding: 17px;
     border-radius: 13px;
   }
 
   .crop-foto-area {
     height: min(75vw, 310px);
+    min-height: 230px;
   }
 
   .crop-foto-header h3 {
@@ -7017,8 +7037,11 @@ body {
   .crop-foto-zoom input {
     flex-basis: 100%;
   }
-}
 
+  .crop-foto-footer button {
+    flex: 1;
+  }
+}
 
 /* =========================================
    KEGIATAN DAN PROGRAM
