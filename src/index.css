@@ -6240,6 +6240,7 @@ body {
 
 
 
+
 /* =====================================
    HALAMAN PROFIL PEMBERI
 ===================================== */
@@ -6385,69 +6386,68 @@ body {
 }
 
 /* =====================================
-   TOMBOL UPLOAD FOTO
+   FOTO PROFIL BISA DIKLIK
 ===================================== */
 
-.profil-foto-actions {
+.profil-avatar-klik {
+  position: relative;
+  display: block;
+  width: 124px;
+  height: 124px;
+  margin: 4px auto 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.profil-avatar-klik .profil-pemberi-avatar.besar {
+  width: 116px;
+  height: 116px;
+  min-width: 116px;
+  margin: 4px;
+  transition: filter 0.2s ease;
+}
+
+.profil-avatar-klik:hover .profil-pemberi-avatar.besar {
+  filter: brightness(0.65);
+}
+
+.profil-avatar-overlay {
+  position: absolute;
+  inset: 4px;
   display: flex;
   flex-direction: column;
-  justify-content: center;
   align-items: center;
-  gap: 9px;
-  width: 100%;
-  margin: 0 0 22px;
-}
-
-.profil-pemberi-identitas .profil-foto-actions button {
-  display: inline-flex;
   justify-content: center;
-  align-items: center;
-  gap: 8px;
-  width: 180px;
-  min-height: 39px;
-  padding: 9px 13px;
-  border-radius: 8px;
-  font-family: inherit;
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background 0.2s ease, border-color 0.2s ease;
-}
-
-.profil-pemberi-identitas .btn-foto-profil {
-  border: 1px solid #f4770b;
-  background: #fff7f0;
-  color: #ed7108;
-}
-
-.profil-pemberi-identitas .btn-foto-profil:hover {
-  background: #ffead8;
-}
-
-.profil-pemberi-identitas .btn-simpan-foto {
-  border: 1px solid #f4770b;
-  background: #f4770b;
+  gap: 5px;
+  border-radius: 50%;
   color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  pointer-events: none;
 }
 
-.profil-pemberi-identitas .btn-simpan-foto:hover {
-  background: #df6806;
+.profil-avatar-klik:hover .profil-avatar-overlay {
+  opacity: 1;
 }
 
-.profil-pemberi-identitas .btn-batal-foto {
-  border: 1px solid #dce3ed;
-  background: #fff;
-  color: #64748b;
+.profil-avatar-camera {
+  display: grid;
+  place-items: center;
 }
 
-.profil-pemberi-identitas .btn-batal-foto:hover {
-  background: #f3f5f8;
+.profil-avatar-klik:focus-visible {
+  outline: 3px solid #f4770b;
+  outline-offset: 4px;
 }
 
-.profil-pemberi-identitas .profil-foto-actions button:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
+.profil-avatar-klik:disabled {
+  cursor: wait;
 }
 
 /* =====================================
@@ -6736,6 +6736,149 @@ body {
 }
 
 /* =====================================
+   MODAL CROP FOTO PROFIL
+===================================== */
+
+.crop-foto-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+  background: rgba(15, 23, 42, 0.72);
+  backdrop-filter: blur(4px);
+}
+
+.crop-foto-modal {
+  width: 100%;
+  max-width: 440px;
+  padding: 22px;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25);
+  overflow: hidden;
+}
+
+.crop-foto-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 15px;
+  margin-bottom: 18px;
+}
+
+.crop-foto-header h3 {
+  margin: 0 0 6px;
+  color: #26354e;
+  font-size: 18px;
+}
+
+.crop-foto-header p {
+  margin: 0;
+  color: #8993a3;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.crop-foto-tutup {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 50%;
+  background: #f1f3f6;
+  color: #64748b;
+  cursor: pointer;
+}
+
+.crop-foto-tutup:hover {
+  background: #e6eaf0;
+}
+
+.crop-foto-area {
+  position: relative;
+  width: 100%;
+  height: 330px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #171717;
+}
+
+.crop-foto-zoom {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 20px;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.crop-foto-zoom span {
+  white-space: nowrap;
+}
+
+.crop-foto-zoom input {
+  flex: 1;
+  min-width: 0;
+  accent-color: #f4770b;
+  cursor: pointer;
+}
+
+.crop-foto-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 22px;
+  padding-top: 17px;
+  border-top: 1px solid #edf0f5;
+}
+
+.crop-foto-footer button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  min-width: 95px;
+  min-height: 39px;
+  padding: 9px 16px;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.crop-btn-batal {
+  border: 1px solid #dce3ed;
+  background: #fff;
+  color: #64748b;
+}
+
+.crop-btn-batal:hover {
+  background: #f4f6f9;
+}
+
+.crop-btn-ok {
+  border: 1px solid #f4770b;
+  background: #f4770b;
+  color: #fff;
+}
+
+.crop-btn-ok:hover {
+  background: #df6806;
+}
+
+.crop-foto-footer button:disabled,
+.crop-foto-tutup:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* =====================================
    RESPONSIVE TABLET
 ===================================== */
 
@@ -6829,15 +6972,15 @@ body {
     padding: 24px 16px;
   }
 
-  .profil-pemberi-avatar.besar {
-    width: 105px;
-    height: 105px;
-    min-width: 105px;
+  .profil-avatar-klik {
+    width: 124px;
+    height: 124px;
   }
 
-  .profil-pemberi-identitas .profil-foto-actions button {
-    width: 100%;
-    max-width: 220px;
+  .profil-avatar-klik .profil-pemberi-avatar.besar {
+    width: 116px;
+    height: 116px;
+    min-width: 116px;
   }
 
   .profil-pemberi-tabs {
@@ -6845,11 +6988,37 @@ body {
   }
 }
 
-.profil-foto-actions {
-  outline: 3px solid red !important;
-  flex-direction: column !important;
-  align-items: center !important;
+/* =====================================
+   RESPONSIVE MODAL CROP
+===================================== */
+
+@media (max-width: 500px) {
+  .crop-foto-overlay {
+    padding: 12px;
+  }
+
+  .crop-foto-modal {
+    padding: 17px;
+    border-radius: 13px;
+  }
+
+  .crop-foto-area {
+    height: min(75vw, 310px);
+  }
+
+  .crop-foto-header h3 {
+    font-size: 16px;
+  }
+
+  .crop-foto-zoom {
+    flex-wrap: wrap;
+  }
+
+  .crop-foto-zoom input {
+    flex-basis: 100%;
+  }
 }
+
 
 /* =========================================
    KEGIATAN DAN PROGRAM
