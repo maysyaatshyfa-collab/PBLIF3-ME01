@@ -98,7 +98,9 @@ const buatFotoCrop = (imageSrc, pixelCrop) => {
 
 function ambilAkunSession() {
     try {
-        return JSON.parse(sessionStorage.getItem("akun") || "null");
+        return JSON.parse(
+            sessionStorage.getItem("akun") || "null"
+        );
     } catch {
         return null;
     }
@@ -182,12 +184,15 @@ function ProfilPemberi() {
 
                 if (!response.ok) {
                     throw new Error(
-                        hasil.message || "Gagal mengambil data profil."
+                        hasil.message ||
+                        "Gagal mengambil data profil."
                     );
                 }
 
                 if (!hasil.pemberi) {
-                    throw new Error("Data pemberi tidak ditemukan.");
+                    throw new Error(
+                        "Data pemberi tidak ditemukan."
+                    );
                 }
 
                 const data = {
@@ -197,6 +202,7 @@ function ProfilPemberi() {
 
                 setProfil(data);
                 setProfilAsli(data);
+
             } catch (error) {
                 if (error.name !== "AbortError") {
                     setPesan(
@@ -226,7 +232,7 @@ function ProfilPemberi() {
         }));
     };
 
-    // Membuka foto yang dipilih ke editor crop.
+    // Membuka foto ke editor crop.
     const pilihFoto = (e) => {
         const file = e.target.files?.[0];
 
@@ -240,7 +246,9 @@ function ProfilPemberi() {
         ];
 
         if (!formatDiizinkan.includes(file.type)) {
-            setPesan("Format foto harus JPG, JPEG, atau PNG.");
+            setPesan(
+                "Format foto harus JPG, JPEG, atau PNG."
+            );
             setJenisPesan("error");
             return;
         }
@@ -262,7 +270,9 @@ function ProfilPemberi() {
         };
 
         reader.onerror = () => {
-            setPesan("Gagal membaca foto dari perangkat.");
+            setPesan(
+                "Gagal membaca foto dari perangkat."
+            );
             setJenisPesan("error");
         };
 
@@ -279,9 +289,11 @@ function ProfilPemberi() {
         setAreaCrop(null);
     };
 
-    // Mengunggah hasil crop ke server.
+    // Upload hasil crop menggunakan Rapidfile.
     const konfirmasiCrop = async () => {
-        if (mengupload || !gambarCrop || !areaCrop) return;
+        if (mengupload || !gambarCrop || !areaCrop) {
+            return;
+        }
 
         if (!idPemberi) {
             setPesan("ID pemberi tidak ditemukan.");
@@ -293,58 +305,132 @@ function ProfilPemberi() {
         setPesan("");
 
         try {
+            // 1. Membuat file hasil crop.
             const fileHasilCrop = await buatFotoCrop(
                 gambarCrop,
                 areaCrop
             );
 
-            const formData = new FormData();
-            formData.append("foto_profil", fileHasilCrop);
-
-            const response = await fetch(
-                `${API_URL}/pemberi/upload-foto/${encodeURIComponent(idPemberi)}`,
+            // 2. Meminta URL upload dari backend.
+            const responseUpload = await fetch(
+                `${API_URL}/pemberi/create-upload/${encodeURIComponent(idPemberi)}`,
                 {
                     method: "POST",
-                    body: formData,
+                    headers: {
+                        "Content-Type": "application/json",
+                    },
+                    body: JSON.stringify({
+                        name: fileHasilCrop.name,
+                        size: fileHasilCrop.size,
+                        type: fileHasilCrop.type,
+                    }),
                 }
             );
 
-            const hasil = await response.json();
+            const hasilUpload = await responseUpload.json();
 
-            if (!response.ok) {
+            if (!responseUpload.ok) {
                 throw new Error(
-                    hasil.message || "Gagal mengunggah foto profil."
+                    hasilUpload.message ||
+                    "Gagal menyiapkan upload foto."
                 );
             }
 
-            if (!hasil.foto_profil) {
+            if (!hasilUpload.upload?.url) {
                 throw new Error(
-                    "Alamat foto tidak ditemukan dari server."
+                    "URL upload Rapidfile tidak tersedia."
                 );
             }
 
+            // 3. Mengirim file langsung ke Rapidfile.
+            const responseRapidfile = await fetch(
+                hasilUpload.upload.url,
+                {
+                    method: "PUT",
+                    headers: {
+                        "Content-Type": fileHasilCrop.type,
+                    },
+                    body: fileHasilCrop,
+                }
+            );
+
+            if (!responseRapidfile.ok) {
+                throw new Error(
+                    "Gagal mengunggah foto ke Rapidfile."
+                );
+            }
+
+            const hasilRapidfile =
+                await responseRapidfile.json();
+
+            const urlFoto = hasilRapidfile.file?.url;
+
+            if (
+                hasilRapidfile.file?.status !== "ready" ||
+                !urlFoto
+            ) {
+                throw new Error(
+                    "Foto gagal diproses oleh Rapidfile."
+                );
+            }
+
+            // 4. Simpan URL foto ke database.
+            const responseSimpan = await fetch(
+                `${API_URL}/pemberi/save-foto/${encodeURIComponent(idPemberi)}`,
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                    },
+                    body: JSON.stringify({
+                        foto_profil: urlFoto,
+                    }),
+                }
+            );
+
+            const hasilSimpan = await responseSimpan.json();
+
+            if (!responseSimpan.ok) {
+                throw new Error(
+                    hasilSimpan.message ||
+                    "Gagal menyimpan foto profil."
+                );
+            }
+
+            // 5. Perbarui tampilan foto.
             const dataTerbaru = {
                 ...profil,
-                foto_profil: hasil.foto_profil,
+                foto_profil:
+                    hasilSimpan.foto_profil || urlFoto,
             };
 
             setProfil(dataTerbaru);
             setProfilAsli(dataTerbaru);
 
+            // Tutup editor crop.
             setGambarCrop("");
             setPosisiCrop({ x: 0, y: 0 });
             setZoomCrop(1);
             setAreaCrop(null);
 
             setPesan(
-                hasil.message || "Foto profil berhasil diperbarui."
+                hasilSimpan.message ||
+                "Foto profil berhasil diperbarui."
             );
             setJenisPesan("info");
+
         } catch (error) {
+            console.error(
+                "Gagal mengunggah foto pemberi:",
+                error
+            );
+
             setPesan(
-                error.message || "Gagal mengunggah foto profil."
+                error.message ||
+                "Gagal mengunggah foto profil."
             );
             setJenisPesan("error");
+
         } finally {
             setMengupload(false);
         }
@@ -414,7 +500,8 @@ function ProfilPemberi() {
 
             if (!response.ok) {
                 throw new Error(
-                    hasil.message || "Gagal menyimpan perubahan profil."
+                    hasil.message ||
+                    "Gagal menyimpan perubahan profil."
                 );
             }
 
@@ -428,7 +515,8 @@ function ProfilPemberi() {
             setModeEdit(false);
 
             setPesan(
-                hasil.message || "Profil berhasil diperbarui."
+                hasil.message ||
+                "Profil berhasil diperbarui."
             );
             setJenisPesan("info");
 
@@ -455,11 +543,14 @@ function ProfilPemberi() {
                 "akun",
                 JSON.stringify(akunTerbaru)
             );
+
         } catch (error) {
             setPesan(
-                error.message || "Gagal menyimpan profil."
+                error.message ||
+                "Gagal menyimpan profil."
             );
             setJenisPesan("error");
+
         } finally {
             setMenyimpan(false);
         }
@@ -495,7 +586,6 @@ function ProfilPemberi() {
     const fotoAktif = profil.foto_profil || "";
     const fotoUrl = getFotoUrl(fotoAktif);
 
-    // Klik foto untuk membuka pemilih gambar.
     const bukaPemilihFoto = () => {
         if (!mengupload) {
             inputFotoRef.current?.click();
@@ -510,7 +600,9 @@ function ProfilPemberi() {
                 <header className="profil-pemberi-header">
                     <div>
                         <h1>Profil Pemberi</h1>
-                        <p>Kelola informasi data diri Anda.</p>
+                        <p>
+                            Kelola informasi data diri Anda.
+                        </p>
                     </div>
 
                     <div className="profil-pemberi-akun">
@@ -543,7 +635,9 @@ function ProfilPemberi() {
                 {pesan && (
                     <div
                         className={`profil-pemberi-pesan ${
-                            jenisPesan === "error" ? "error" : ""
+                            jenisPesan === "error"
+                                ? "error"
+                                : ""
                         }`}
                         role="status"
                     >
@@ -657,7 +751,9 @@ function ProfilPemberi() {
                             <div className="profil-pemberi-tabs">
                                 <button
                                     type="button"
-                                    className={tab === "data" ? "aktif" : ""}
+                                    className={
+                                        tab === "data" ? "aktif" : ""
+                                    }
                                     onClick={() => setTab("data")}
                                 >
                                     Data Diri
@@ -665,7 +761,9 @@ function ProfilPemberi() {
 
                                 <button
                                     type="button"
-                                    className={tab === "alamat" ? "aktif" : ""}
+                                    className={
+                                        tab === "alamat" ? "aktif" : ""
+                                    }
                                     onClick={() => setTab("alamat")}
                                 >
                                     Alamat
@@ -823,7 +921,9 @@ function ProfilPemberi() {
                                 step={0.1}
                                 value={zoomCrop}
                                 onChange={(e) =>
-                                    setZoomCrop(Number(e.target.value))
+                                    setZoomCrop(
+                                        Number(e.target.value)
+                                    )
                                 }
                                 disabled={mengupload}
                             />
