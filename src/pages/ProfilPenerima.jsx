@@ -1,3 +1,4 @@
+
 import { useEffect, useRef, useState } from "react";
 import {
     Eye,
@@ -148,6 +149,7 @@ function ProfilPenerima() {
         dataAkun?.id || dataAkun?.nik || ""
     ).trim();
 
+    // Validasi akun login
     useEffect(() => {
         if (!akun || !/^[0-9]{16}$/.test(nik)) {
             navigate("/login", { replace: true });
@@ -192,6 +194,7 @@ function ProfilPenerima() {
 
                 setProfil(data);
                 setProfilAsli(data);
+
             } catch (error) {
                 if (error.name !== "AbortError") {
                     setPesan(
@@ -295,11 +298,13 @@ function ProfilPenerima() {
             setModeEdit(false);
             setPesan(hasil.message || "Profil berhasil diperbarui.");
             setJenisPesan("info");
+
         } catch (error) {
             setPesan(
                 error.message || "Tidak dapat terhubung ke server."
             );
             setJenisPesan("error");
+
         } finally {
             setMenyimpan(false);
         }
@@ -355,7 +360,7 @@ function ProfilPenerima() {
         setAreaCrop(null);
     };
 
-    // Upload foto ke Rapidfile dan simpan URL ke database
+    // Upload foto hasil crop ke Rapidfile dan simpan URL ke database
     const simpanFoto = async () => {
         if (!gambarCrop || !areaCrop || menyimpanFoto) return;
 
@@ -417,7 +422,6 @@ function ProfilPenerima() {
             }
 
             const hasilRapidfile = await responseRapidfile.json();
-
             const urlFoto = hasilRapidfile.file?.url;
 
             if (
@@ -475,14 +479,19 @@ function ProfilPenerima() {
                 hasilSimpan.message ||
                 "Foto profil berhasil diperbarui."
             );
+
             setJenisPesan("info");
+
         } catch (error) {
             console.error("Gagal menyimpan foto:", error);
 
             setPesan(
-                error.message || "Tidak dapat menyimpan foto profil."
+                error.message ||
+                "Tidak dapat menyimpan foto profil."
             );
+
             setJenisPesan("error");
+
         } finally {
             setMenyimpanFoto(false);
         }
