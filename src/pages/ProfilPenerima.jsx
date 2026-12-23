@@ -7,11 +7,15 @@ import {
     MapPin,
     Camera,
     X,
+    Check,
+    ZoomIn,
 } from "lucide-react";
+import Cropper from "react-easy-crop";
 import { useNavigate } from "react-router-dom";
 import SidebarPenerima from "../components/SidebarPenerima";
 
-const API_URL = import.meta.env.VITE_API_URL;
+const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
+const SERVER_URL = API_URL.replace(/\/api\/?$/, "");
 
 const profilAwal = {
     nik: "",
@@ -36,6 +40,61 @@ const profilAwal = {
     status_pengajuan: "",
     golongan_mustahik: "",
     foto_profil: "",
+};
+
+// Memproses foto sesuai area crop yang dipilih
+const buatFotoCrop = (imageSrc, pixelCrop) => {
+    return new Promise((resolve, reject) => {
+        const image = new Image();
+
+        image.onload = () => {
+            const canvas = document.createElement("canvas");
+            const context = canvas.getContext("2d");
+
+            if (!context) {
+                reject(new Error("Browser tidak mendukung pemrosesan foto."));
+                return;
+            }
+
+            canvas.width = pixelCrop.width;
+            canvas.height = pixelCrop.height;
+
+            context.drawImage(
+                image,
+                pixelCrop.x,
+                pixelCrop.y,
+                pixelCrop.width,
+                pixelCrop.height,
+                0,
+                0,
+                pixelCrop.width,
+                pixelCrop.height
+            );
+
+            canvas.toBlob(
+                (blob) => {
+                    if (!blob) {
+                        reject(new Error("Gagal memproses foto."));
+                        return;
+                    }
+
+                    resolve(
+                        new File([blob], "foto-profil.jpg", {
+                            type: "image/jpeg",
+                        })
+                    );
+                },
+                "image/jpeg",
+                0.92
+            );
+        };
+
+        image.onerror = () => {
+            reject(new Error("Gambar tidak dapat diproses."));
+        };
+
+        image.src = imageSrc;
+    });
 };
 
 function ProfilPenerima() {
@@ -82,9 +141,11 @@ function ProfilPenerima() {
     const [profil, setProfil] = useState(profilAwal);
     const [profilAsli, setProfilAsli] = useState(profilAwal);
 
-    // State foto profil
-    const [fotoPreview, setFotoPreview] = useState("");
-    const [fileFoto, setFileFoto] = useState(null);
+    // State untuk crop foto profil
+    const [gambarCrop, setGambarCrop] = useState("");
+    const [posisiCrop, setPosisiCrop] = useState({ x: 0, y: 0 });
+    const [zoomCrop, setZoomCrop] = useState(1);
+    const [areaCrop, setAreaCrop] = useState(null);
 
     const dataAkun = akun?.akun || akun;
 
@@ -163,15 +224,6 @@ function ProfilPenerima() {
 
         return () => controller.abort();
     }, [nik]);
-
-    // Membersihkan URL preview ketika komponen dilepas
-    useEffect(() => {
-        return () => {
-            if (fotoPreview) {
-                URL.revokeObjectURL(fotoPreview);
-            }
-        };
-    }, [fotoPreview]);
 
     // Mengubah data input profil
     const ubahField = (event) => {
@@ -269,9 +321,12 @@ function ProfilPenerima() {
         }
     };
 
-    // Memilih foto profil dari perangkat
+    // Memilih foto dari perangkat dan membuka cropper
     const pilihFoto = (event) => {
         const file = event.target.files?.[0];
+
+        // Mengosongkan input agar file yang sama bisa dipilih kembali
+        event.target.value = "";
 
         if (!file) return;
 
@@ -281,61 +336,63 @@ function ProfilPenerima() {
         ];
 
         if (!formatDiizinkan.includes(file.type)) {
-            setPesan(
-                "Format foto harus JPG, JPEG, atau PNG."
-            );
+            setPesan("Format foto harus JPG, JPEG, atau PNG.");
             setJenisPesan("error");
-            event.target.value = "";
             return;
         }
 
         if (file.size > 5 * 1024 * 1024) {
             setPesan("Ukuran foto maksimal 5 MB.");
             setJenisPesan("error");
-            event.target.value = "";
             return;
         }
 
-        if (fotoPreview) {
-            URL.revokeObjectURL(fotoPreview);
-        }
+        const reader = new FileReader();
 
-        setFileFoto(file);
-        setFotoPreview(URL.createObjectURL(file));
-        setPesan("");
-    };
+        reader.onload = () => {
+            setGambarCrop(reader.result);
+            setPosisiCrop({ x: 0, y: 0 });
+            setZoomCrop(1);
+            setAreaCrop(null);
+            setPesan("");
+        };
 
-    // Membatalkan foto yang sudah dipilih
-    const batalkanFoto = () => {
-        if (fotoPreview) {
-            URL.revokeObjectURL(fotoPreview);
-        }
-
-        setFotoPreview("");
-        setFileFoto(null);
-
-        if (inputFotoRef.current) {
-            inputFotoRef.current.value = "";
-        }
-
-        setPesan("");
-    };
-
-    // Menyimpan foto profil ke server
-    const simpanFoto = async () => {
-        if (!fileFoto) {
-            setPesan("Silakan pilih foto terlebih dahulu.");
+        reader.onerror = () => {
+            setPesan("Gagal membaca foto dari perangkat.");
             setJenisPesan("error");
+        };
+
+        reader.readAsDataURL(file);
+    };
+
+    // Menutup cropper tanpa menyimpan
+    const tutupCrop = () => {
+        if (menyimpanFoto) return;
+
+        setGambarCrop("");
+        setPosisiCrop({ x: 0, y: 0 });
+        setZoomCrop(1);
+        setAreaCrop(null);
+    };
+
+    // Menyimpan foto yang sudah di-crop
+    const simpanFoto = async () => {
+        if (!gambarCrop || !areaCrop || menyimpanFoto) {
             return;
         }
-
-        const formData = new FormData();
-        formData.append("foto_profil", fileFoto);
 
         setMenyimpanFoto(true);
         setPesan("");
 
         try {
+            const fileHasilCrop = await buatFotoCrop(
+                gambarCrop,
+                areaCrop
+            );
+
+            const formData = new FormData();
+            formData.append("foto_profil", fileHasilCrop);
+
             const response = await fetch(
                 `${API_URL}/penerima/upload-foto/${encodeURIComponent(nik)}`,
                 {
@@ -352,9 +409,7 @@ function ProfilPenerima() {
                 );
             }
 
-            const fotoBaru = hasil.foto_profil;
-
-            if (!fotoBaru) {
+            if (!hasil.foto_profil) {
                 throw new Error(
                     "Server belum mengembalikan alamat foto profil."
                 );
@@ -362,27 +417,22 @@ function ProfilPenerima() {
 
             setProfil((sebelumnya) => ({
                 ...sebelumnya,
-                foto_profil: fotoBaru,
+                foto_profil: hasil.foto_profil,
             }));
 
             setProfilAsli((sebelumnya) => ({
                 ...sebelumnya,
-                foto_profil: fotoBaru,
+                foto_profil: hasil.foto_profil,
             }));
 
-            if (fotoPreview) {
-                URL.revokeObjectURL(fotoPreview);
-            }
-
-            setFotoPreview("");
-            setFileFoto(null);
-
-            if (inputFotoRef.current) {
-                inputFotoRef.current.value = "";
-            }
+            // Tutup cropper setelah foto berhasil tersimpan
+            setGambarCrop("");
+            setPosisiCrop({ x: 0, y: 0 });
+            setZoomCrop(1);
+            setAreaCrop(null);
 
             setPesan(
-                hasil.message || "Foto profil berhasil disimpan."
+                hasil.message || "Foto profil berhasil diperbarui."
             );
             setJenisPesan("info");
         } catch (error) {
@@ -484,8 +534,14 @@ function ProfilPenerima() {
         );
     };
 
-    const sumberFoto =
-        fotoPreview || profil.foto_profil || "";
+    // Alamat foto profil
+    const sumberFoto = profil.foto_profil || "";
+
+    const fotoUrl = sumberFoto
+        ? /^https?:\/\//i.test(sumberFoto)
+            ? sumberFoto
+            : `${SERVER_URL}/${sumberFoto.replace(/^\/+/, "")}`
+        : "";
 
     return (
         <div className="profil-penerima-layout">
@@ -502,9 +558,9 @@ function ProfilPenerima() {
 
                     <div className="profil-penerima-akun">
                         <div className="profil-penerima-avatar kecil">
-                            {sumberFoto ? (
+                            {fotoUrl ? (
                                 <img
-                                    src={sumberFoto}
+                                    src={fotoUrl}
                                     alt="Foto profil penerima"
                                 />
                             ) : (
@@ -544,9 +600,9 @@ function ProfilPenerima() {
                     <section className="profil-penerima-grid">
                         <article className="profil-penerima-identitas">
                             <div className="profil-penerima-avatar besar">
-                                {sumberFoto ? (
+                                {fotoUrl ? (
                                     <img
-                                        src={sumberFoto}
+                                        src={fotoUrl}
                                         alt="Foto profil penerima"
                                     />
                                 ) : (
@@ -571,41 +627,8 @@ function ProfilPenerima() {
                                 disabled={menyimpanFoto}
                             >
                                 <Camera size={15} />
-                                {sumberFoto
-                                    ? "Ubah Foto"
-                                    : "Tambah Foto"}
+                                {fotoUrl ? "Ubah Foto" : "Tambah Foto"}
                             </button>
-
-                            {/* PREVIEW DAN TOMBOL SIMPAN FOTO */}
-                            {fotoPreview && (
-                                <div className="foto-preview-info">
-                                    <span>
-                                        Foto baru dipilih. Preview belum tersimpan.
-                                    </span>
-
-                                    <div className="foto-preview-actions">
-                                        <button
-                                            type="button"
-                                            className="btn-simpan-foto"
-                                            onClick={simpanFoto}
-                                            disabled={menyimpanFoto}
-                                        >
-                                            {menyimpanFoto
-                                                ? "Menyimpan..."
-                                                : "Simpan Foto"}
-                                        </button>
-
-                                        <button
-                                            type="button"
-                                            className="btn-batal-foto"
-                                            onClick={batalkanFoto}
-                                            disabled={menyimpanFoto}
-                                        >
-                                            Batal
-                                        </button>
-                                    </div>
-                                </div>
-                            )}
 
                             <h2>
                                 {nilai(profil.nama_lengkap)}
@@ -849,6 +872,106 @@ function ProfilPenerima() {
                     </section>
                 )}
             </main>
+
+            {/* MODAL CROP FOTO PROFIL */}
+            {gambarCrop && (
+                <div
+                    className="crop-foto-overlay"
+                    onMouseDown={(event) => {
+                        if (event.target === event.currentTarget) {
+                            tutupCrop();
+                        }
+                    }}
+                >
+                    <div
+                        className="crop-foto-modal"
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="judul-crop-foto"
+                    >
+                        <div className="crop-foto-header">
+                            <div>
+                                <h3 id="judul-crop-foto">
+                                    Atur Foto Profil
+                                </h3>
+                                <p>
+                                    Geser dan atur ukuran foto sesuai keinginan.
+                                </p>
+                            </div>
+
+                            <button
+                                type="button"
+                                className="crop-foto-tutup"
+                                onClick={tutupCrop}
+                                disabled={menyimpanFoto}
+                                aria-label="Tutup crop foto"
+                            >
+                                <X size={20} />
+                            </button>
+                        </div>
+
+                        <div className="crop-foto-area">
+                            <Cropper
+                                image={gambarCrop}
+                                crop={posisiCrop}
+                                zoom={zoomCrop}
+                                aspect={1}
+                                cropShape="round"
+                                showGrid={false}
+                                onCropChange={setPosisiCrop}
+                                onZoomChange={setZoomCrop}
+                                onCropComplete={(_, croppedPixels) =>
+                                    setAreaCrop(croppedPixels)
+                                }
+                            />
+                        </div>
+
+                        <div className="crop-foto-zoom">
+                            <ZoomIn size={17} />
+                            <span>Perbesar foto</span>
+
+                            <input
+                                type="range"
+                                min={1}
+                                max={3}
+                                step={0.1}
+                                value={zoomCrop}
+                                onChange={(event) =>
+                                    setZoomCrop(Number(event.target.value))
+                                }
+                                disabled={menyimpanFoto}
+                            />
+                        </div>
+
+                        <div className="crop-foto-footer">
+                            <button
+                                type="button"
+                                className="crop-btn-batal"
+                                onClick={tutupCrop}
+                                disabled={menyimpanFoto}
+                            >
+                                Batal
+                            </button>
+
+                            <button
+                                type="button"
+                                className="crop-btn-ok"
+                                onClick={simpanFoto}
+                                disabled={menyimpanFoto || !areaCrop}
+                            >
+                                {menyimpanFoto ? (
+                                    "Mengunggah..."
+                                ) : (
+                                    <>
+                                        <Check size={17} />
+                                        OK
+                                    </>
+                                )}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }
