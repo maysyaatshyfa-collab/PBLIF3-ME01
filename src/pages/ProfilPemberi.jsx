@@ -12,7 +12,21 @@ import {
 import Cropper from "react-easy-crop";
 import { useNavigate } from "react-router-dom";
 
-const API_URL = import.meta.env.VITE_API_URL;
+const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
+
+// Mengambil alamat server tanpa akhiran /api.
+const SERVER_URL = API_URL.replace(/\/api$/, "");
+
+// Mengubah alamat foto menjadi URL lengkap.
+const getFotoUrl = (foto) => {
+    if (!foto) return "";
+
+    if (/^https?:\/\//i.test(foto)) {
+        return foto;
+    }
+
+    return `${SERVER_URL}/${foto.replace(/^\/+/, "")}`;
+};
 
 const profilAwal = {
     id_pemberi: "",
@@ -35,7 +49,9 @@ const buatFotoCrop = (imageSrc, pixelCrop) => {
             const context = canvas.getContext("2d");
 
             if (!context) {
-                reject(new Error("Browser tidak mendukung pemrosesan foto."));
+                reject(
+                    new Error("Browser tidak mendukung pemrosesan foto.")
+                );
                 return;
             }
 
@@ -72,9 +88,9 @@ const buatFotoCrop = (imageSrc, pixelCrop) => {
             );
         };
 
-        image.onerror = () => reject(
-            new Error("Gambar tidak dapat diproses.")
-        );
+        image.onerror = () => {
+            reject(new Error("Gambar tidak dapat diproses."));
+        };
 
         image.src = imageSrc;
     });
@@ -110,7 +126,7 @@ function ProfilPemberi() {
     const [lihatNIK, setLihatNIK] = useState(false);
     const [tab, setTab] = useState("data");
 
-    // State untuk editor crop foto.
+    // State editor crop foto.
     const [gambarCrop, setGambarCrop] = useState("");
     const [posisiCrop, setPosisiCrop] = useState({
         x: 0,
@@ -157,7 +173,9 @@ function ProfilPemberi() {
 
                 const response = await fetch(
                     `${API_URL}/pemberi/dashboard/${encodeURIComponent(idPemberi)}`,
-                    { signal: controller.signal }
+                    {
+                        signal: controller.signal,
+                    }
                 );
 
                 const hasil = await response.json();
@@ -181,7 +199,9 @@ function ProfilPemberi() {
                 setProfilAsli(data);
             } catch (error) {
                 if (error.name !== "AbortError") {
-                    setPesan(error.message || "Gagal mengambil profil.");
+                    setPesan(
+                        error.message || "Gagal mengambil profil."
+                    );
                     setJenisPesan("error");
                 }
             } finally {
@@ -210,7 +230,6 @@ function ProfilPemberi() {
     const pilihFoto = (e) => {
         const file = e.target.files?.[0];
 
-        // Kosongkan input agar file yang sama bisa dipilih kembali.
         e.target.value = "";
 
         if (!file) return;
@@ -250,7 +269,7 @@ function ProfilPemberi() {
         reader.readAsDataURL(file);
     };
 
-    // Menutup editor crop tanpa mengubah foto profil.
+    // Menutup editor crop.
     const tutupCrop = () => {
         if (mengupload) return;
 
@@ -360,7 +379,9 @@ function ProfilPemberi() {
             !profil.email?.trim() ||
             !profil.no_hp?.trim()
         ) {
-            setPesan("Nama lengkap, email, dan nomor HP wajib diisi.");
+            setPesan(
+                "Nama lengkap, email, dan nomor HP wajib diisi."
+            );
             setJenisPesan("error");
             return;
         }
@@ -472,6 +493,7 @@ function ProfilPemberi() {
     );
 
     const fotoAktif = profil.foto_profil || "";
+    const fotoUrl = getFotoUrl(fotoAktif);
 
     // Klik foto untuk membuka pemilih gambar.
     const bukaPemilihFoto = () => {
@@ -493,10 +515,13 @@ function ProfilPemberi() {
 
                     <div className="profil-pemberi-akun">
                         <div className="profil-pemberi-avatar kecil">
-                            {fotoAktif ? (
+                            {fotoUrl ? (
                                 <img
-                                    src={fotoAktif}
+                                    src={fotoUrl}
                                     alt="Foto profil pemberi"
+                                    onError={(e) => {
+                                        e.currentTarget.style.display = "none";
+                                    }}
                                 />
                             ) : (
                                 <UserRound size={22} />
@@ -536,7 +561,6 @@ function ProfilPemberi() {
                         {/* KARTU IDENTITAS */}
                         <article className="profil-pemberi-identitas">
 
-                            {/* Klik foto untuk mengganti foto profil */}
                             <button
                                 type="button"
                                 className="profil-avatar-klik"
@@ -546,9 +570,9 @@ function ProfilPemberi() {
                                 title="Klik untuk mengganti foto profil"
                             >
                                 <div className="profil-pemberi-avatar besar">
-                                    {fotoAktif ? (
+                                    {fotoUrl ? (
                                         <img
-                                            src={fotoAktif}
+                                            src={fotoUrl}
                                             alt="Foto profil pemberi"
                                         />
                                     ) : (
