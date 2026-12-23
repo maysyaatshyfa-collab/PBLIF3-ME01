@@ -6792,6 +6792,204 @@ body {
   }
 }
 
+
+/* =====================================
+  FOTO PROFIL PEMBERI
+===================================== */
+
+/* Foto profil utama */
+.profil-pemberi-avatar.besar {
+    width: 116px;
+    height: 116px;
+    min-width: 116px;
+    margin: 4px auto 18px;
+    overflow: hidden;
+    border-radius: 50%;
+    background: #eef1f6;
+    border: 4px solid #fff;
+    outline: 2px solid #ffe2ca;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+}
+
+.profil-pemberi-avatar.besar img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+    border-radius: 50%;
+}
+
+/* Foto profil kecil di header */
+.profil-pemberi-avatar.kecil {
+    width: 42px;
+    height: 42px;
+    min-width: 42px;
+    overflow: hidden;
+    border-radius: 50%;
+}
+
+.profil-pemberi-avatar.kecil img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 50%;
+}
+
+/* Kartu identitas */
+.profil-pemberi-identitas {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 30px 25px;
+    min-width: 0;
+}
+
+/* Tombol upload foto */
+.profil-foto-actions {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    width: 100%;
+    margin: 0 0 22px;
+}
+
+.btn-foto-profil,
+.btn-simpan-foto,
+.btn-batal-foto {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    gap: 7px;
+    min-height: 40px;
+    padding: 9px 13px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.btn-foto-profil {
+    border: 1px solid #f4770b;
+    background: #fff;
+    color: #f4770b;
+}
+
+.btn-foto-profil:hover {
+    background: #fff3e8;
+}
+
+.btn-simpan-foto {
+    border: 1px solid #f4770b;
+    background: #f4770b;
+    color: #fff;
+}
+
+.btn-simpan-foto:hover {
+    background: #df6806;
+}
+
+.btn-batal-foto {
+    border: 1px solid #e1e5eb;
+    background: #f5f6f8;
+    color: #596579;
+}
+
+.btn-batal-foto:hover {
+    background: #e9edf2;
+}
+
+.btn-foto-profil:disabled,
+.btn-simpan-foto:disabled,
+.btn-batal-foto:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+/* Nama pemberi */
+.profil-pemberi-identitas h2 {
+    margin: 0 0 10px;
+    color: #1c2b45;
+    font-size: 20px;
+    font-weight: 700;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+/* Status akun */
+.profil-pemberi-status {
+    padding: 7px 13px;
+    margin-bottom: 3px;
+    border-radius: 20px;
+    background: #e1f8eb;
+    color: #159653;
+    font-size: 11px;
+}
+
+/* Informasi singkat */
+.profil-pemberi-info-singkat {
+    width: 100%;
+    margin-top: 25px;
+    padding-top: 20px;
+    border-top: 1px solid #edf0f5;
+}
+
+.profil-nik-value {
+    min-width: 0;
+}
+
+.profil-nik-value span,
+.profil-detail-mini strong {
+    overflow-wrap: anywhere;
+}
+
+/* Layout kartu */
+.profil-pemberi-grid {
+    grid-template-columns: minmax(280px, 0.8fr) minmax(0, 1.55fr);
+    gap: 22px;
+    align-items: stretch;
+}
+
+.profil-pemberi-detail {
+    min-width: 0;
+}
+
+/* Responsif */
+@media (max-width: 900px) {
+    .profil-pemberi-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .profil-pemberi-identitas {
+        padding: 28px 22px;
+    }
+
+    .profil-pemberi-info-singkat {
+        max-width: 450px;
+    }
+}
+
+@media (max-width: 500px) {
+    .profil-foto-actions {
+        gap: 7px;
+    }
+
+    .btn-foto-profil,
+    .btn-simpan-foto,
+    .btn-batal-foto {
+        padding: 9px 10px;
+        font-size: 11px;
+    }
+
+    .profil-pemberi-identitas h2 {
+        font-size: 18px;
+    }
+}
+
 /* =========================================
    KEGIATAN DAN PROGRAM
 ========================================= */
