@@ -6239,6 +6239,7 @@ body {
 
 
 
+
 /* =====================================
    HALAMAN PROFIL PEMBERI
 ===================================== */
@@ -6252,16 +6253,23 @@ body {
   box-sizing: border-box;
 }
 
+.profil-pemberi-layout *,
+.profil-pemberi-layout *::before,
+.profil-pemberi-layout *::after {
+  box-sizing: border-box;
+}
+
 .profil-pemberi-main {
   width: 100%;
   max-width: 100%;
   min-width: 0;
   margin: 0;
   padding: 32px 30px;
-  box-sizing: border-box;
 }
 
-/* HEADER */
+/* =====================================
+   HEADER
+===================================== */
 
 .profil-pemberi-header {
   display: flex;
@@ -6288,6 +6296,7 @@ body {
   display: flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
 }
 
 .profil-pemberi-akun strong,
@@ -6296,6 +6305,7 @@ body {
 }
 
 .profil-pemberi-akun strong {
+  color: #26354e;
   font-size: 12px;
 }
 
@@ -6305,18 +6315,21 @@ body {
   font-size: 11px;
 }
 
-/* GRID UTAMA */
+/* =====================================
+   GRID UTAMA
+===================================== */
 
 .profil-pemberi-grid {
   display: grid;
   grid-template-columns: minmax(260px, 0.8fr) minmax(0, 1.7fr);
   gap: 22px;
-  align-items: start;
+  align-items: stretch;
 }
 
 .profil-pemberi-identitas,
 .profil-pemberi-detail,
 .profil-pemberi-card {
+  min-width: 0;
   background: #fff;
   border: 1px solid #e8edf4;
   border-radius: 14px;
@@ -6331,7 +6344,7 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 28px 24px;
+  padding: 30px 24px;
 }
 
 /* FOTO PROFIL */
@@ -6347,109 +6360,105 @@ body {
 }
 
 .profil-pemberi-avatar img {
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center;
   border-radius: 50%;
 }
 
 .profil-pemberi-avatar.besar {
   width: 116px;
   height: 116px;
-  margin: 0 auto 15px;
+  min-width: 116px;
+  margin: 4px auto 20px;
   border: 4px solid #fff;
   outline: 2px solid #ffe1c6;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
 }
 
 .profil-pemberi-avatar.kecil {
   width: 42px;
   height: 42px;
+  min-width: 42px;
 }
 
-/* AREA UPLOAD FOTO */
+/* =====================================
+   TOMBOL UPLOAD FOTO
+===================================== */
 
-.profil-pemberi-upload {
+.profil-foto-actions {
   display: flex;
   flex-direction: column;
+  justify-content: center;
   align-items: center;
-  width: 100%;
   gap: 9px;
-  margin-bottom: 18px;
-}
-
-.profil-pemberi-upload p {
-  margin: 0;
-  color: #8a94a5;
-  font-size: 11px;
-  text-align: center;
-}
-
-.profil-pemberi-upload-actions {
-  display: flex;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 8px;
   width: 100%;
+  margin: 0 0 22px;
 }
 
-.btn-foto-profil,
-.btn-foto-simpan,
-.btn-foto-batal {
+.profil-pemberi-identitas .profil-foto-actions button {
   display: inline-flex;
-  align-items: center;
   justify-content: center;
-  gap: 7px;
-  min-height: 35px;
-  padding: 8px 13px;
-  border-radius: 7px;
-  font-size: 11px;
+  align-items: center;
+  gap: 8px;
+  width: 180px;
+  min-height: 39px;
+  padding: 9px 13px;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 12px;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
-  transition: 0.2s ease;
+  transition: background 0.2s ease, border-color 0.2s ease;
 }
 
-.btn-foto-profil {
+.profil-pemberi-identitas .btn-foto-profil {
   border: 1px solid #f4770b;
   background: #fff7f0;
   color: #ed7108;
 }
 
-.btn-foto-profil:hover {
+.profil-pemberi-identitas .btn-foto-profil:hover {
   background: #ffead8;
 }
 
-.btn-foto-simpan {
-  border: 1px solid #ed7108;
+.profil-pemberi-identitas .btn-simpan-foto {
+  border: 1px solid #f4770b;
   background: #f4770b;
   color: #fff;
 }
 
-.btn-foto-simpan:hover {
+.profil-pemberi-identitas .btn-simpan-foto:hover {
   background: #df6806;
 }
 
-.btn-foto-batal {
+.profil-pemberi-identitas .btn-batal-foto {
   border: 1px solid #dce3ed;
   background: #fff;
   color: #64748b;
 }
 
-.btn-foto-batal:hover {
-  background: #f5f7fa;
+.profil-pemberi-identitas .btn-batal-foto:hover {
+  background: #f3f5f8;
 }
 
-.profil-pemberi-upload button:disabled {
+.profil-pemberi-identitas .profil-foto-actions button:disabled {
   opacity: 0.6;
   cursor: not-allowed;
 }
 
-/* NAMA DAN STATUS */
+/* =====================================
+   NAMA DAN STATUS
+===================================== */
 
 .profil-pemberi-identitas h2 {
+  width: 100%;
   margin: 0 0 10px;
   color: #24334d;
-  font-size: 17px;
+  font-size: 19px;
   font-weight: 700;
   text-align: center;
   overflow-wrap: anywhere;
@@ -6457,29 +6466,33 @@ body {
 
 .profil-pemberi-status {
   display: inline-flex;
+  justify-content: center;
   align-items: center;
   gap: 7px;
-  padding: 6px 12px;
+  padding: 7px 13px;
   border-radius: 20px;
   background: #e5f8ed;
   color: #159653;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
 }
 
 .status-dot {
   width: 6px;
   height: 6px;
+  flex-shrink: 0;
   border-radius: 50%;
   background: #159653;
 }
 
-/* INFORMASI SINGKAT */
+/* =====================================
+   INFORMASI SINGKAT
+===================================== */
 
 .profil-pemberi-info-singkat {
   width: 100%;
   margin-top: 25px;
-  padding-top: 19px;
+  padding-top: 20px;
   border-top: 1px solid #edf0f5;
 }
 
@@ -6496,16 +6509,22 @@ body {
   justify-content: space-between;
   align-items: center;
   gap: 8px;
+  min-width: 0;
   margin-bottom: 20px;
   color: #334663;
   font-size: 12px;
   font-weight: 600;
 }
 
+.profil-nik-value span {
+  overflow-wrap: anywhere;
+}
+
 .profil-nik-value button {
   display: grid;
   place-items: center;
-  padding: 4px;
+  flex-shrink: 0;
+  padding: 5px;
   border: 0;
   border-radius: 5px;
   background: transparent;
@@ -6534,7 +6553,6 @@ body {
 ===================================== */
 
 .profil-pemberi-detail {
-  min-width: 0;
   padding: 0 25px 24px;
 }
 
@@ -6550,6 +6568,7 @@ body {
   border: 0;
   background: transparent;
   color: #8490a2;
+  font-family: inherit;
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
@@ -6580,7 +6599,9 @@ body {
   min-height: 260px;
 }
 
-/* FIELD */
+/* =====================================
+   FIELD DATA
+===================================== */
 
 .profil-field {
   display: grid;
@@ -6600,6 +6621,7 @@ body {
 }
 
 .profil-field > span {
+  min-width: 0;
   color: #334663;
   font-size: 12px;
   overflow-wrap: anywhere;
@@ -6608,17 +6630,18 @@ body {
 .profil-field input,
 .profil-field select,
 .profil-field textarea {
+  display: block;
   width: 100%;
   min-width: 0;
   padding: 10px 12px;
   border: 1px solid #dce3ed;
   border-radius: 7px;
-  box-sizing: border-box;
-  color: #334663;
-  background: #fff;
-  font: inherit;
-  font-size: 12px;
   outline: none;
+  background: #fff;
+  color: #334663;
+  font-family: inherit;
+  font-size: 12px;
+  box-sizing: border-box;
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
@@ -6629,7 +6652,13 @@ body {
   box-shadow: 0 0 0 3px rgba(244, 119, 11, 0.1);
 }
 
-/* TOMBOL SIMPAN PROFIL */
+.profil-field textarea {
+  resize: vertical;
+}
+
+/* =====================================
+   TOMBOL EDIT PROFIL
+===================================== */
 
 .profil-pemberi-actions {
   display: flex;
@@ -6642,15 +6671,17 @@ body {
 .btn-profil-ubah,
 .btn-profil-batal {
   display: inline-flex;
-  align-items: center;
   justify-content: center;
+  align-items: center;
   gap: 7px;
+  min-height: 39px;
   padding: 10px 16px;
   border-radius: 7px;
+  font-family: inherit;
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  transition: 0.2s ease;
+  transition: background 0.2s ease;
 }
 
 .btn-profil-ubah {
@@ -6671,6 +6702,12 @@ body {
 
 .btn-profil-batal:hover {
   background: #f5f7fa;
+}
+
+.btn-profil-ubah:disabled,
+.btn-profil-batal:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 /* =====================================
@@ -6712,11 +6749,15 @@ body {
   }
 
   .profil-pemberi-identitas {
-    padding: 25px;
+    padding: 28px 24px;
   }
 
   .profil-pemberi-info-singkat {
     max-width: 450px;
+  }
+
+  .profil-pemberi-detail {
+    padding: 0 22px 22px;
   }
 }
 
@@ -6728,7 +6769,7 @@ body {
   .profil-pemberi-main {
     width: 100%;
     min-width: 0;
-    margin-left: 0;
+    margin: 0;
     padding: 75px 16px 20px;
   }
 
@@ -6740,6 +6781,11 @@ body {
 
   .profil-pemberi-header h1 {
     font-size: 22px;
+  }
+
+  .profil-pemberi-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
   }
 
   .profil-pemberi-detail {
@@ -6769,6 +6815,10 @@ body {
   }
 }
 
+/* =====================================
+   RESPONSIVE HP KECIL
+===================================== */
+
 @media (max-width: 400px) {
   .profil-pemberi-main {
     padding-right: 12px;
@@ -6776,218 +6826,23 @@ body {
   }
 
   .profil-pemberi-identitas {
-    padding: 22px 16px;
+    padding: 24px 16px;
   }
 
-  .profil-pemberi-upload-actions {
-    flex-direction: column;
+  .profil-pemberi-avatar.besar {
+    width: 105px;
+    height: 105px;
+    min-width: 105px;
   }
 
-  .profil-pemberi-upload-actions button {
+  .profil-pemberi-identitas .profil-foto-actions button {
     width: 100%;
+    max-width: 220px;
   }
 
   .profil-pemberi-tabs {
     gap: 10px;
   }
-}
-
-
-/* =====================================
-  FOTO PROFIL PEMBERI
-===================================== */
-
-/* Foto profil utama */
-.profil-pemberi-avatar.besar {
-    width: 116px;
-    height: 116px;
-    min-width: 116px;
-    margin: 4px auto 18px;
-    overflow: hidden;
-    border-radius: 50%;
-    background: #eef1f6;
-    border: 4px solid #fff;
-    outline: 2px solid #ffe2ca;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
-}
-
-.profil-pemberi-avatar.besar img {
-    display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    object-position: center;
-    border-radius: 50%;
-}
-
-/* Foto profil kecil di header */
-.profil-pemberi-avatar.kecil {
-    width: 42px;
-    height: 42px;
-    min-width: 42px;
-    overflow: hidden;
-    border-radius: 50%;
-}
-
-.profil-pemberi-avatar.kecil img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    border-radius: 50%;
-}
-
-/* Kartu identitas */
-.profil-pemberi-identitas {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    padding: 30px 25px;
-    min-width: 0;
-}
-
-/* Tombol upload foto */
-.profil-foto-actions {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
-    width: 100%;
-    margin: 0 0 22px;
-}
-
-.btn-foto-profil,
-.btn-simpan-foto,
-.btn-batal-foto {
-    display: inline-flex;
-    justify-content: center;
-    align-items: center;
-    gap: 7px;
-    min-height: 40px;
-    padding: 9px 13px;
-    border-radius: 8px;
-    font-size: 12px;
-    font-weight: 600;
-    white-space: nowrap;
-    cursor: pointer;
-    transition: all 0.2s ease;
-}
-
-.btn-foto-profil {
-    border: 1px solid #f4770b;
-    background: #fff;
-    color: #f4770b;
-}
-
-.btn-foto-profil:hover {
-    background: #fff3e8;
-}
-
-.btn-simpan-foto {
-    border: 1px solid #f4770b;
-    background: #f4770b;
-    color: #fff;
-}
-
-.btn-simpan-foto:hover {
-    background: #df6806;
-}
-
-.btn-batal-foto {
-    border: 1px solid #e1e5eb;
-    background: #f5f6f8;
-    color: #596579;
-}
-
-.btn-batal-foto:hover {
-    background: #e9edf2;
-}
-
-.btn-foto-profil:disabled,
-.btn-simpan-foto:disabled,
-.btn-batal-foto:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-}
-
-/* Nama pemberi */
-.profil-pemberi-identitas h2 {
-    margin: 0 0 10px;
-    color: #1c2b45;
-    font-size: 20px;
-    font-weight: 700;
-    text-align: center;
-    overflow-wrap: anywhere;
-}
-
-/* Status akun */
-.profil-pemberi-status {
-    padding: 7px 13px;
-    margin-bottom: 3px;
-    border-radius: 20px;
-    background: #e1f8eb;
-    color: #159653;
-    font-size: 11px;
-}
-
-/* Informasi singkat */
-.profil-pemberi-info-singkat {
-    width: 100%;
-    margin-top: 25px;
-    padding-top: 20px;
-    border-top: 1px solid #edf0f5;
-}
-
-.profil-nik-value {
-    min-width: 0;
-}
-
-.profil-nik-value span,
-.profil-detail-mini strong {
-    overflow-wrap: anywhere;
-}
-
-/* Layout kartu */
-.profil-pemberi-grid {
-    grid-template-columns: minmax(280px, 0.8fr) minmax(0, 1.55fr);
-    gap: 22px;
-    align-items: stretch;
-}
-
-.profil-pemberi-detail {
-    min-width: 0;
-}
-
-/* Responsif */
-@media (max-width: 900px) {
-    .profil-pemberi-grid {
-        grid-template-columns: 1fr;
-    }
-
-    .profil-pemberi-identitas {
-        padding: 28px 22px;
-    }
-
-    .profil-pemberi-info-singkat {
-        max-width: 450px;
-    }
-}
-
-@media (max-width: 500px) {
-    .profil-foto-actions {
-        gap: 7px;
-    }
-
-    .btn-foto-profil,
-    .btn-simpan-foto,
-    .btn-batal-foto {
-        padding: 9px 10px;
-        font-size: 11px;
-    }
-
-    .profil-pemberi-identitas h2 {
-        font-size: 18px;
-    }
 }
 
 /* =========================================
