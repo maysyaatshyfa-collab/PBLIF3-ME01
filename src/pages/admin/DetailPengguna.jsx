@@ -15,6 +15,9 @@ function DetailPengguna() {
   const pengguna = location.state?.pengguna;
   const role = location.state?.role || "Pengguna";
 
+  // Menentukan jenis pengguna
+  const isMuzakki = role.toLowerCase() === "muzakki";
+
   // Jika data tidak ditemukan
   if (!pengguna) {
     return (
@@ -186,16 +189,18 @@ function DetailPengguna() {
               </div>
             </div>
 
-            {/* ALAMAT */}
-            <div className="detail-pengguna-info-item">
-              <div className="detail-pengguna-info-icon">
-                <MapPin size={20} />
+            {/* ALAMAT - KHUSUS MUSTAHIK */}
+            {!isMuzakki && (
+              <div className="detail-pengguna-info-item">
+                <div className="detail-pengguna-info-icon">
+                  <MapPin size={20} />
+                </div>
+                <div className="detail-pengguna-info-content">
+                  <span>Alamat</span>
+                  <strong>{alamat}</strong>
+                </div>
               </div>
-              <div className="detail-pengguna-info-content">
-                <span>Alamat</span>
-                <strong>{alamat}</strong>
-              </div>
-            </div>
+            )}
 
             {/* TANGGAL DAFTAR */}
             <div className="detail-pengguna-info-item">
@@ -219,16 +224,18 @@ function DetailPengguna() {
               </div>
             </div>
 
-            {/* STATUS */}
-            <div className="detail-pengguna-info-item">
-              <div className="detail-pengguna-info-icon">
-                <ShieldCheck size={20} />
+            {/* STATUS - KHUSUS MUSTAHIK */}
+            {!isMuzakki && (
+              <div className="detail-pengguna-info-item">
+                <div className="detail-pengguna-info-icon">
+                  <ShieldCheck size={20} />
+                </div>
+                <div className="detail-pengguna-info-content">
+                  <span>Status Akun</span>
+                  <strong>{status}</strong>
+                </div>
               </div>
-              <div className="detail-pengguna-info-content">
-                <span>Status Akun</span>
-                <strong>{status}</strong>
-              </div>
-            </div>
+            )}
 
           </div>
         </div>
