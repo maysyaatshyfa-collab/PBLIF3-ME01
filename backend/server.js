@@ -6355,7 +6355,66 @@ app.put("/api/pemberi/profil/:id_pemberi", async (req, res) => {
     }
 });
 
+// ==================================================
+// UPLOAD FOTO PROFIL PEMBERI
+// ==================================================
 
+app.post(
+    "/api/pemberi/upload-foto/:id_pemberi",
+    uploadFotoProfil.single("foto_profil"),
+    async (req, res) => {
+        try {
+            const idPemberi = Number(req.params.id_pemberi);
+
+            if (!Number.isInteger(idPemberi) || idPemberi <= 0) {
+                return res.status(400).json({
+                    message: "ID pemberi tidak valid."
+                });
+            }
+
+            if (!req.file) {
+                return res.status(400).json({
+                    message: "Foto profil belum dipilih."
+                });
+            }
+
+            const [cek] = await db.execute(
+                `SELECT id_pemberi
+                 FROM pemberi
+                 WHERE id_pemberi = ?
+                 LIMIT 1`,
+                [idPemberi]
+            );
+
+            if (cek.length === 0) {
+                return res.status(404).json({
+                    message: "Data pemberi tidak ditemukan."
+                });
+            }
+
+            const fotoProfil = `/uploads/foto-profil/${req.file.filename}`;
+
+            await db.execute(
+                `UPDATE pemberi
+                 SET foto_profil = ?
+                 WHERE id_pemberi = ?`,
+                [fotoProfil, idPemberi]
+            );
+
+            return res.status(200).json({
+                message: "Foto profil berhasil diperbarui.",
+                foto_profil: fotoProfil
+            });
+
+        } catch (error) {
+            console.error("Gagal upload foto profil pemberi:", error);
+
+            return res.status(500).json({
+                message: "Gagal mengunggah foto profil."
+            });
+        }
+    }
+);
 
 // ==================================================
 // REKAP DANA ADMIN
