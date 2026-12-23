@@ -6519,66 +6519,168 @@ app.put("/api/pemberi/profil/:id_pemberi", async (req, res) => {
     }
 });
 
+
 // ==================================================
-// UPLOAD FOTO PROFIL PEMBERI
+// MEMBUAT SIGNED UPLOAD URL RAPIDFILE - PEMBERI
 // ==================================================
 
-app.post(
-    "/api/pemberi/upload-foto/:id_pemberi",
-    uploadFotoProfil.single("foto_profil"),
-    async (req, res) => {
-        try {
-            const idPemberi = Number(req.params.id_pemberi);
+app.post("/api/pemberi/create-upload/:id_pemberi", async (req, res) => {
+    try {
+        const idPemberi = Number(req.params.id_pemberi);
+        const { name, size, type } = req.body;
 
-            if (!Number.isInteger(idPemberi) || idPemberi <= 0) {
-                return res.status(400).json({
-                    message: "ID pemberi tidak valid."
-                });
-            }
-
-            if (!req.file) {
-                return res.status(400).json({
-                    message: "Foto profil belum dipilih."
-                });
-            }
-
-            const [cek] = await db.execute(
-                `SELECT id_pemberi
-                 FROM pemberi
-                 WHERE id_pemberi = ?
-                 LIMIT 1`,
-                [idPemberi]
-            );
-
-            if (cek.length === 0) {
-                return res.status(404).json({
-                    message: "Data pemberi tidak ditemukan."
-                });
-            }
-
-            const fotoProfil = `/uploads/foto-profil/${req.file.filename}`;
-
-            await db.execute(
-                `UPDATE pemberi
-                 SET foto_profil = ?
-                 WHERE id_pemberi = ?`,
-                [fotoProfil, idPemberi]
-            );
-
-            return res.status(200).json({
-                message: "Foto profil berhasil diperbarui.",
-                foto_profil: fotoProfil
-            });
-
-        } catch (error) {
-            console.error("Gagal upload foto profil pemberi:", error);
-
-            return res.status(500).json({
-                message: "Gagal mengunggah foto profil."
+        if (!Number.isInteger(idPemberi) || idPemberi <= 0) {
+            return res.status(400).json({
+                message: "ID pemberi tidak valid."
             });
         }
+
+        if (!name || !Number.isInteger(size) || size <= 0 || size > 5 * 1024 * 1024) {
+            return res.status(400).json({
+                message: "Ukuran foto maksimal 5 MB."
+            });
+        }
+
+        if (!["image/jpeg", "image/png"].includes(type)) {
+            return res.status(400).json({
+                message: "Format foto harus JPG atau PNG."
+            });
+        }
+
+        if (!process.env.RAPIDFILE_SECRET_KEY) {
+            return res.status(500).json({
+                message: "Konfigurasi Rapidfile belum tersedia."
+            });
+        }
+
+        const [pemberi] = await db.execute(
+            `SELECT id_pemberi
+             FROM pemberi
+             WHERE id_pemberi = ?
+             LIMIT 1`,
+            [idPemberi]
+        );
+
+        if (pemberi.length === 0) {
+            return res.status(404).json({
+                message: "Data pemberi tidak ditemukan."
+            });
+        }
+
+        const rapidResponse = await fetch(
+            "https://api.rapidfile.cc/v1/uploads",
+            {
+                method: "POST",
+                headers: {
+                    Authorization: `Bearer ${process.env.RAPIDFILE_SECRET_KEY}`,
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    name: `foto-pemberi-${idPemberi}-${Date.now()}`,
+                    size,
+                    type,
+                    acl: "public",
+                    metadata: {
+                        id_pemberi: idPemberi,
+                        jenis: "foto_profil_pemberi"
+                    }
+                })
+            }
+        );
+
+        const hasil = await rapidResponse.json();
+
+        if (!rapidResponse.ok || !hasil.upload?.url) {
+            console.error("Rapidfile create upload error:", hasil);
+
+            return res.status(rapidResponse.status || 500).json({
+                message: hasil.error || "Gagal membuat URL upload Rapidfile."
+            });
+        }
+
+        return res.status(200).json({
+            message: "URL upload berhasil dibuat.",
+            upload: hasil.upload
+        });
+
+    } catch (error) {
+        console.error("Gagal membuat upload Rapidfile pemberi:", error);
+
+        return res.status(500).json({
+            message: "Terjadi kesalahan saat menyiapkan upload foto."
+        });
     }
-);
+});
+
+
+// ==================================================
+// SIMPAN URL FOTO RAPIDFILE KE DATABASE PEMBERI
+// ==================================================
+
+app.post("/api/pemberi/save-foto/:id_pemberi", async (req, res) => {
+    try {
+        const idPemberi = Number(req.params.id_pemberi);
+        const { foto_profil } = req.body;
+
+        if (!Number.isInteger(idPemberi) || idPemberi <= 0) {
+            return res.status(400).json({
+                message: "ID pemberi tidak valid."
+            });
+        }
+
+        let urlFoto;
+
+        try {
+            urlFoto = new URL(foto_profil);
+        } catch {
+            return res.status(400).json({
+                message: "URL foto tidak valid."
+            });
+        }
+
+        if (
+            urlFoto.protocol !== "https:" ||
+            urlFoto.hostname !== "cdn.rapidfile.cc"
+        ) {
+            return res.status(400).json({
+                message: "URL foto bukan berasal dari CDN Rapidfile."
+            });
+        }
+
+        const [pemberi] = await db.execute(
+            `SELECT id_pemberi
+             FROM pemberi
+             WHERE id_pemberi = ?
+             LIMIT 1`,
+            [idPemberi]
+        );
+
+        if (pemberi.length === 0) {
+            return res.status(404).json({
+                message: "Data pemberi tidak ditemukan."
+            });
+        }
+
+        await db.execute(
+            `UPDATE pemberi
+             SET foto_profil = ?
+             WHERE id_pemberi = ?`,
+            [urlFoto.toString(), idPemberi]
+        );
+
+        return res.status(200).json({
+            message: "Foto profil berhasil disimpan.",
+            foto_profil: urlFoto.toString()
+        });
+
+    } catch (error) {
+        console.error("Gagal menyimpan URL foto pemberi:", error);
+
+        return res.status(500).json({
+            message: "Gagal menyimpan foto profil."
+        });
+    }
+});
 
 // ==================================================
 // REKAP DANA ADMIN
