@@ -2781,98 +2781,163 @@ app.put("/api/penerima/profil/:nik", async (req, res) => {
     }
 });
 
+
 // ==================================================
-// UPLOAD FOTO PROFIL PENERIMA
+// MEMBUAT SIGNED UPLOAD URL RAPIDFILE - PENERIMA
 // ==================================================
 
-app.post(
-    "/api/penerima/upload-foto/:nik",
-    uploadFotoProfil.single("foto_profil"),
-    async (req, res) => {
-        try {
-            const nik = String(req.params.nik || "").trim();
+app.post("/api/penerima/create-upload/:nik", async (req, res) => {
+    try {
+        const nik = String(req.params.nik || "").trim();
+        const { name, size, type } = req.body;
 
-            if (!/^\d{16}$/.test(nik)) {
-                if (req.file) await hapusFile(req.file.path);
-
-                return res.status(400).json({
-                    message: "NIK penerima tidak valid."
-                });
-            }
-
-            if (!req.file) {
-                return res.status(400).json({
-                    message: "Foto profil belum dipilih."
-                });
-            }
-
-            // Cek data penerima dan foto lama
-            const [cek] = await db.execute(
-                `SELECT nik, foto_profil
-                 FROM penerima
-                 WHERE nik = ?
-                 LIMIT 1`,
-                [nik]
-            );
-
-            if (cek.length === 0) {
-                await hapusFile(req.file.path);
-
-                return res.status(404).json({
-                    message: "Data penerima tidak ditemukan."
-                });
-            }
-
-            // Simpan alamat foto baru
-            const fotoProfil =
-                `/uploads/foto-profil/${req.file.filename}`;
-
-            await db.execute(
-                `UPDATE penerima
-                 SET foto_profil = ?
-                 WHERE nik = ?`,
-                [fotoProfil, nik]
-            );
-
-            // Hapus foto lama jika berasal dari folder foto profil
-            const fotoLama = cek[0].foto_profil;
-
-            if (
-                fotoLama &&
-                fotoLama.startsWith("/uploads/foto-profil/")
-            ) {
-                const namaFileLama = path.basename(fotoLama);
-                const jalurFileLama = path.join(
-                    folderFotoProfil,
-                    namaFileLama
-                );
-
-                if (jalurFileLama !== req.file.path) {
-                    await hapusFile(jalurFileLama);
-                }
-            }
-
-            return res.status(200).json({
-                message: "Foto profil penerima berhasil diperbarui.",
-                foto_profil: fotoProfil
-            });
-
-        } catch (error) {
-            console.error(
-                "Gagal upload foto profil penerima:",
-                error
-            );
-
-            if (req.file) {
-                await hapusFile(req.file.path);
-            }
-
-            return res.status(500).json({
-                message: "Gagal mengunggah foto profil penerima."
+        if (!/^\d{16}$/.test(nik)) {
+            return res.status(400).json({
+                message: "NIK penerima tidak valid."
             });
         }
+
+        if (!name || !Number.isInteger(size) || size <= 0 || size > 5 * 1024 * 1024) {
+            return res.status(400).json({
+                message: "Ukuran foto maksimal 5 MB."
+            });
+        }
+
+        if (!["image/jpeg", "image/png"].includes(type)) {
+            return res.status(400).json({
+                message: "Format foto harus JPG atau PNG."
+            });
+        }
+
+        if (!process.env.RAPIDFILE_SECRET_KEY) {
+            return res.status(500).json({
+                message: "Konfigurasi Rapidfile belum tersedia."
+            });
+        }
+
+        const [penerima] = await db.execute(
+            "SELECT nik FROM penerima WHERE nik = ? LIMIT 1",
+            [nik]
+        );
+
+        if (penerima.length === 0) {
+            return res.status(404).json({
+                message: "Data penerima tidak ditemukan."
+            });
+        }
+
+        const rapidResponse = await fetch(
+            "https://api.rapidfile.cc/v1/uploads",
+            {
+                method: "POST",
+                headers: {
+                    Authorization: `Bearer ${process.env.RAPIDFILE_SECRET_KEY}`,
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    name: `foto-penerima-${nik}-${Date.now()}.jpg`,
+                    size,
+                    type,
+                    acl: "public",
+                    metadata: {
+                        nik,
+                        jenis: "foto_profil_penerima"
+                    }
+                })
+            }
+        );
+
+        const hasil = await rapidResponse.json();
+
+        if (!rapidResponse.ok || !hasil.upload?.url) {
+            console.error("Rapidfile create upload error:", hasil);
+
+            return res.status(rapidResponse.status || 500).json({
+                message: hasil.error || "Gagal membuat URL upload Rapidfile."
+            });
+        }
+
+        return res.status(200).json({
+            message: "URL upload berhasil dibuat.",
+            upload: hasil.upload
+        });
+
+    } catch (error) {
+        console.error("Gagal membuat upload Rapidfile:", error);
+
+        return res.status(500).json({
+            message: "Terjadi kesalahan saat menyiapkan upload foto."
+        });
     }
-);
+});
+
+
+// ==================================================
+// SIMPAN URL FOTO RAPIDFILE KE DATABASE PENERIMA
+// ==================================================
+
+app.post("/api/penerima/save-foto/:nik", async (req, res) => {
+    try {
+        const nik = String(req.params.nik || "").trim();
+        const { foto_profil } = req.body;
+
+        if (!/^\d{16}$/.test(nik)) {
+            return res.status(400).json({
+                message: "NIK penerima tidak valid."
+            });
+        }
+
+        let urlFoto;
+
+        try {
+            urlFoto = new URL(foto_profil);
+        } catch {
+            return res.status(400).json({
+                message: "URL foto tidak valid."
+            });
+        }
+
+        if (
+            urlFoto.protocol !== "https:" ||
+            urlFoto.hostname !== "cdn.rapidfile.cc"
+        ) {
+            return res.status(400).json({
+                message: "URL foto bukan berasal dari CDN Rapidfile."
+            });
+        }
+
+        const [penerima] = await db.execute(
+            "SELECT nik FROM penerima WHERE nik = ? LIMIT 1",
+            [nik]
+        );
+
+        if (penerima.length === 0) {
+            return res.status(404).json({
+                message: "Data penerima tidak ditemukan."
+            });
+        }
+
+        await db.execute(
+            `UPDATE penerima
+             SET foto_profil = ?
+             WHERE nik = ?`,
+            [urlFoto.toString(), nik]
+        );
+
+        return res.status(200).json({
+            message: "Foto profil berhasil disimpan.",
+            foto_profil: urlFoto.toString()
+        });
+
+    } catch (error) {
+        console.error("Gagal menyimpan URL foto penerima:", error);
+
+        return res.status(500).json({
+            message: "Gagal menyimpan foto profil."
+        });
+    }
+});
+
 /* ==================================================
    DASHBOARD PENERIMA
 ================================================== */
