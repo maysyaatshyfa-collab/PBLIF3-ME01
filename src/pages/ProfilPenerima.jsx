@@ -103,9 +103,7 @@ function ProfilPenerima() {
 
     const [akun] = useState(() => {
         try {
-            return JSON.parse(
-                sessionStorage.getItem("akun") || "null"
-            );
+            return JSON.parse(sessionStorage.getItem("akun") || "null");
         } catch {
             return null;
         }
@@ -117,10 +115,7 @@ function ProfilPenerima() {
 
     const [memuat, setMemuat] = useState(() => {
         try {
-            const data = JSON.parse(
-                sessionStorage.getItem("akun") || "null"
-            );
-
+            const data = JSON.parse(sessionStorage.getItem("akun") || "null");
             const akunLogin = data?.akun || data;
             const nikLogin = String(
                 akunLogin?.id || akunLogin?.nik || ""
@@ -141,7 +136,7 @@ function ProfilPenerima() {
     const [profil, setProfil] = useState(profilAwal);
     const [profilAsli, setProfilAsli] = useState(profilAwal);
 
-    // State untuk crop foto profil
+    // State crop foto
     const [gambarCrop, setGambarCrop] = useState("");
     const [posisiCrop, setPosisiCrop] = useState({ x: 0, y: 0 });
     const [zoomCrop, setZoomCrop] = useState(1);
@@ -161,9 +156,7 @@ function ProfilPenerima() {
 
     // Mengambil data profil penerima
     useEffect(() => {
-        if (!nik || !/^\d{16}$/.test(nik)) {
-            return;
-        }
+        if (!nik || !/^\d{16}$/.test(nik)) return;
 
         const controller = new AbortController();
 
@@ -174,9 +167,7 @@ function ProfilPenerima() {
 
                 const response = await fetch(
                     `${API_URL}/penerima/dashboard/${encodeURIComponent(nik)}`,
-                    {
-                        signal: controller.signal,
-                    }
+                    { signal: controller.signal }
                 );
 
                 const hasil = await response.json();
@@ -188,18 +179,14 @@ function ProfilPenerima() {
                 }
 
                 if (!hasil.penerima) {
-                    throw new Error(
-                        "Data profil penerima tidak ditemukan."
-                    );
+                    throw new Error("Data profil penerima tidak ditemukan.");
                 }
 
                 const data = {
                     ...profilAwal,
                     ...hasil.penerima,
                     tanggal_lahir: hasil.penerima.tanggal_lahir
-                        ? String(
-                            hasil.penerima.tanggal_lahir
-                        ).slice(0, 10)
+                        ? String(hasil.penerima.tanggal_lahir).slice(0, 10)
                         : "",
                 };
 
@@ -208,8 +195,7 @@ function ProfilPenerima() {
             } catch (error) {
                 if (error.name !== "AbortError") {
                     setPesan(
-                        error.message ||
-                        "Tidak dapat terhubung ke server."
+                        error.message || "Tidak dapat terhubung ke server."
                     );
                     setJenisPesan("error");
                 }
@@ -307,9 +293,7 @@ function ProfilPenerima() {
             }));
 
             setModeEdit(false);
-            setPesan(
-                hasil.message || "Profil berhasil diperbarui."
-            );
+            setPesan(hasil.message || "Profil berhasil diperbarui.");
             setJenisPesan("info");
         } catch (error) {
             setPesan(
@@ -325,15 +309,11 @@ function ProfilPenerima() {
     const pilihFoto = (event) => {
         const file = event.target.files?.[0];
 
-        // Mengosongkan input agar file yang sama bisa dipilih kembali
         event.target.value = "";
 
         if (!file) return;
 
-        const formatDiizinkan = [
-            "image/jpeg",
-            "image/png",
-        ];
+        const formatDiizinkan = ["image/jpeg", "image/png"];
 
         if (!formatDiizinkan.includes(file.type)) {
             setPesan("Format foto harus JPG, JPEG, atau PNG.");
@@ -365,7 +345,7 @@ function ProfilPenerima() {
         reader.readAsDataURL(file);
     };
 
-    // Menutup cropper tanpa menyimpan
+    // Menutup cropper
     const tutupCrop = () => {
         if (menyimpanFoto) return;
 
@@ -375,64 +355,125 @@ function ProfilPenerima() {
         setAreaCrop(null);
     };
 
-    // Menyimpan foto yang sudah di-crop
+    // Upload foto ke Rapidfile dan simpan URL ke database
     const simpanFoto = async () => {
-        if (!gambarCrop || !areaCrop || menyimpanFoto) {
-            return;
-        }
+        if (!gambarCrop || !areaCrop || menyimpanFoto) return;
 
         setMenyimpanFoto(true);
         setPesan("");
 
         try {
+            // 1. Memproses hasil crop
             const fileHasilCrop = await buatFotoCrop(
                 gambarCrop,
                 areaCrop
             );
 
-            const formData = new FormData();
-            formData.append("foto_profil", fileHasilCrop);
-
-            const response = await fetch(
-                `${API_URL}/penerima/upload-foto/${encodeURIComponent(nik)}`,
+            // 2. Meminta URL upload dari backend
+            const responseUpload = await fetch(
+                `${API_URL}/penerima/create-upload/${encodeURIComponent(nik)}`,
                 {
                     method: "POST",
-                    body: formData,
+                    headers: {
+                        "Content-Type": "application/json",
+                    },
+                    body: JSON.stringify({
+                        name: `foto-penerima-${nik}.jpg`,
+                        size: fileHasilCrop.size,
+                        type: fileHasilCrop.type,
+                    }),
                 }
             );
 
-            const hasil = await response.json();
+            const hasilUpload = await responseUpload.json();
 
-            if (!response.ok) {
+            if (!responseUpload.ok) {
                 throw new Error(
-                    hasil.message || "Gagal menyimpan foto profil."
+                    hasilUpload.message ||
+                    "Gagal mendapatkan alamat upload foto."
                 );
             }
 
-            if (!hasil.foto_profil) {
+            if (!hasilUpload.upload?.url) {
                 throw new Error(
-                    "Server belum mengembalikan alamat foto profil."
+                    "URL upload Rapidfile tidak tersedia."
                 );
             }
 
+            // 3. Mengirim file langsung ke Rapidfile
+            const responseRapidfile = await fetch(
+                hasilUpload.upload.url,
+                {
+                    method: "PUT",
+                    headers: {
+                        "Content-Type": fileHasilCrop.type,
+                    },
+                    body: fileHasilCrop,
+                }
+            );
+
+            if (!responseRapidfile.ok) {
+                throw new Error("Gagal mengunggah foto ke Rapidfile.");
+            }
+
+            const hasilRapidfile = await responseRapidfile.json();
+
+            const urlFoto = hasilRapidfile.file?.url;
+
+            if (
+                hasilRapidfile.file?.status !== "ready" ||
+                !urlFoto
+            ) {
+                throw new Error(
+                    "Foto belum berhasil diproses oleh Rapidfile."
+                );
+            }
+
+            // 4. Menyimpan URL foto ke database
+            const responseSimpan = await fetch(
+                `${API_URL}/penerima/save-foto/${encodeURIComponent(nik)}`,
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                    },
+                    body: JSON.stringify({
+                        foto_profil: urlFoto,
+                    }),
+                }
+            );
+
+            const hasilSimpan = await responseSimpan.json();
+
+            if (!responseSimpan.ok) {
+                throw new Error(
+                    hasilSimpan.message ||
+                    "Gagal menyimpan alamat foto ke database."
+                );
+            }
+
+            const fotoTersimpan =
+                hasilSimpan.foto_profil || urlFoto;
+
+            // 5. Memperbarui tampilan profil
             setProfil((sebelumnya) => ({
                 ...sebelumnya,
-                foto_profil: hasil.foto_profil,
+                foto_profil: fotoTersimpan,
             }));
 
             setProfilAsli((sebelumnya) => ({
                 ...sebelumnya,
-                foto_profil: hasil.foto_profil,
+                foto_profil: fotoTersimpan,
             }));
 
-            // Tutup cropper setelah foto berhasil tersimpan
             setGambarCrop("");
             setPosisiCrop({ x: 0, y: 0 });
             setZoomCrop(1);
             setAreaCrop(null);
 
             setPesan(
-                hasil.message || "Foto profil berhasil diperbarui."
+                hasilSimpan.message ||
+                "Foto profil berhasil diperbarui."
             );
             setJenisPesan("info");
         } catch (error) {
@@ -467,10 +508,7 @@ function ProfilPenerima() {
         const teks = String(value).slice(0, 10);
         const bagian = teks.split("-");
 
-        if (
-            bagian.length !== 3 ||
-            bagian[0].length !== 4
-        ) {
+        if (bagian.length !== 3 || bagian[0].length !== 4) {
             return value;
         }
 
@@ -482,9 +520,7 @@ function ProfilPenerima() {
             Number(hari)
         );
 
-        if (Number.isNaN(date.getTime())) {
-            return value;
-        }
+        if (Number.isNaN(date.getTime())) return value;
 
         return date.toLocaleDateString("id-ID", {
             day: "2-digit",
@@ -582,9 +618,7 @@ function ProfilPenerima() {
                 {pesan && (
                     <div
                         className={`profil-penerima-pesan ${
-                            jenisPesan === "error"
-                                ? "error"
-                                : ""
+                            jenisPesan === "error" ? "error" : ""
                         }`}
                         role="status"
                     >
@@ -630,9 +664,7 @@ function ProfilPenerima() {
                                 {fotoUrl ? "Ubah Foto" : "Tambah Foto"}
                             </button>
 
-                            <h2>
-                                {nilai(profil.nama_lengkap)}
-                            </h2>
+                            <h2>{nilai(profil.nama_lengkap)}</h2>
 
                             <span className="profil-penerima-status">
                                 <span className="status-dot" />
@@ -704,9 +736,7 @@ function ProfilPenerima() {
                             <div className="profil-penerima-tabs">
                                 <button
                                     type="button"
-                                    className={
-                                        tab === "data" ? "aktif" : ""
-                                    }
+                                    className={tab === "data" ? "aktif" : ""}
                                     onClick={() => setTab("data")}
                                 >
                                     Data Diri
@@ -714,9 +744,7 @@ function ProfilPenerima() {
 
                                 <button
                                     type="button"
-                                    className={
-                                        tab === "alamat" ? "aktif" : ""
-                                    }
+                                    className={tab === "alamat" ? "aktif" : ""}
                                     onClick={() => setTab("alamat")}
                                 >
                                     Alamat
@@ -726,11 +754,9 @@ function ProfilPenerima() {
                             <div className="profil-penerima-fields">
                                 {tab === "data" ? (
                                     <>
-                                        {renderField(
-                                            "NIK",
-                                            "nik",
-                                            { edit: false }
-                                        )}
+                                        {renderField("NIK", "nik", {
+                                            edit: false,
+                                        })}
 
                                         {renderField(
                                             "Nama Lengkap",
@@ -749,9 +775,7 @@ function ProfilPenerima() {
                                         )}
 
                                         <div className="profil-field">
-                                            <label>
-                                                Jenis Kelamin
-                                            </label>
+                                            <label>Jenis Kelamin</label>
 
                                             {modeEdit ? (
                                                 <select
@@ -780,11 +804,9 @@ function ProfilPenerima() {
 
                                         {renderField("No. HP", "no_hp")}
 
-                                        {renderField(
-                                            "Email",
-                                            "email",
-                                            { tipe: "email" }
-                                        )}
+                                        {renderField("Email", "email", {
+                                            tipe: "email",
+                                        })}
 
                                         {renderField(
                                             "Pekerjaan",
