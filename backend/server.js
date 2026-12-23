@@ -2781,7 +2781,98 @@ app.put("/api/penerima/profil/:nik", async (req, res) => {
     }
 });
 
+// ==================================================
+// UPLOAD FOTO PROFIL PENERIMA
+// ==================================================
 
+app.post(
+    "/api/penerima/upload-foto/:nik",
+    uploadFotoProfil.single("foto_profil"),
+    async (req, res) => {
+        try {
+            const nik = String(req.params.nik || "").trim();
+
+            if (!/^\d{16}$/.test(nik)) {
+                if (req.file) await hapusFile(req.file.path);
+
+                return res.status(400).json({
+                    message: "NIK penerima tidak valid."
+                });
+            }
+
+            if (!req.file) {
+                return res.status(400).json({
+                    message: "Foto profil belum dipilih."
+                });
+            }
+
+            // Cek data penerima dan foto lama
+            const [cek] = await db.execute(
+                `SELECT nik, foto_profil
+                 FROM penerima
+                 WHERE nik = ?
+                 LIMIT 1`,
+                [nik]
+            );
+
+            if (cek.length === 0) {
+                await hapusFile(req.file.path);
+
+                return res.status(404).json({
+                    message: "Data penerima tidak ditemukan."
+                });
+            }
+
+            // Simpan alamat foto baru
+            const fotoProfil =
+                `/uploads/foto-profil/${req.file.filename}`;
+
+            await db.execute(
+                `UPDATE penerima
+                 SET foto_profil = ?
+                 WHERE nik = ?`,
+                [fotoProfil, nik]
+            );
+
+            // Hapus foto lama jika berasal dari folder foto profil
+            const fotoLama = cek[0].foto_profil;
+
+            if (
+                fotoLama &&
+                fotoLama.startsWith("/uploads/foto-profil/")
+            ) {
+                const namaFileLama = path.basename(fotoLama);
+                const jalurFileLama = path.join(
+                    folderFotoProfil,
+                    namaFileLama
+                );
+
+                if (jalurFileLama !== req.file.path) {
+                    await hapusFile(jalurFileLama);
+                }
+            }
+
+            return res.status(200).json({
+                message: "Foto profil penerima berhasil diperbarui.",
+                foto_profil: fotoProfil
+            });
+
+        } catch (error) {
+            console.error(
+                "Gagal upload foto profil penerima:",
+                error
+            );
+
+            if (req.file) {
+                await hapusFile(req.file.path);
+            }
+
+            return res.status(500).json({
+                message: "Gagal mengunggah foto profil penerima."
+            });
+        }
+    }
+);
 /* ==================================================
    DASHBOARD PENERIMA
 ================================================== */
@@ -2816,6 +2907,7 @@ app.get("/api/penerima/dashboard/:nik", async (req, res) => {
               status_pernikahan,
               jumlah_tanggungan,
               pekerjaan,
+              foto_profil,
               status_akun,
               status_pengajuan,
               created_at,
