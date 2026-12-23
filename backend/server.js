@@ -4605,6 +4605,7 @@ app.get(
 );
 
 
+
 /* ================================================
    DAFTAR PENERIMA YANG SUDAH DIVERIFIKASI
 ================================================ */
@@ -4624,6 +4625,7 @@ app.get("/api/penerima", async (req, res) => {
                 kecamatan,
                 kelurahan,
                 alamat_lengkap,
+                foto_profil,
                 status_akun,
                 status_pengajuan,
                 golongan_mustahik,
@@ -4650,6 +4652,7 @@ app.get("/api/penerima", async (req, res) => {
         });
     }
 });
+
 
 // ================================================
 // PENYALURAN DANA
@@ -4936,9 +4939,11 @@ app.post("/api/admin/penyaluran/massal", async (req, res) => {
     }
 });
 
+
 // ================================================
 // DAFTAR PEMBERI ZAKAT
 // ================================================
+
 app.get("/api/pemberi", async (req, res) => {
     try {
         const [rows] = await db.execute(`
@@ -4947,6 +4952,7 @@ app.get("/api/pemberi", async (req, res) => {
                 nama_lengkap,
                 email,
                 no_hp,
+                foto_profil,
                 created_at
             FROM pemberi
             ORDER BY created_at DESC
@@ -4968,6 +4974,7 @@ app.get("/api/pemberi", async (req, res) => {
         });
     }
 });
+
 
 
 // ================================================
