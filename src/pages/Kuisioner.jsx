@@ -6,6 +6,7 @@ import Footer from "../components/Footer";
 
 const API_URL = import.meta.env.VITE_API_URL;
 const QUESTIONS_PER_PAGE = 5;
+const NIK_STORAGE_KEY = "zakatara_nik_penerima";
 
 async function readResponse(response, actionName) {
     const responseText = await response.text();
@@ -91,8 +92,6 @@ function parseOptions(options) {
     return Array.isArray(options) ? options : [];
 }
 
-// Menentukan apakah jawaban membutuhkan/menampilkan upload bukti.
-// Upload hanya muncul pada jawaban yang menunjukkan bukti tersedia atau relevan.
 function jawabanMemerlukanBukti(question, answer) {
     if (
         !question ||
@@ -120,7 +119,13 @@ function Kuisioner() {
     const navigate = useNavigate();
     const location = useLocation();
 
-    const nikPenerima = location.state?.nik;
+    // Ambil NIK dari navigasi atau localStorage.
+    // localStorage menjadi cadangan ketika halaman di-refresh.
+    const nikPenerima = String(
+        location.state?.nik ||
+        localStorage.getItem(NIK_STORAGE_KEY) ||
+        ""
+    ).trim();
 
     const [step, setStep] = useState("screening");
 
@@ -136,6 +141,20 @@ function Kuisioner() {
     const [errorMessage, setErrorMessage] = useState("");
     const [isLoadingQuestions, setIsLoadingQuestions] = useState(true);
     const [isSubmitting, setIsSubmitting] = useState(false);
+
+    // ==================================================
+    // MENYIMPAN NIK DARI LOCATION STATE KE LOCAL STORAGE
+    // ==================================================
+
+    useEffect(() => {
+        if (location.state?.nik) {
+            const nik = String(location.state.nik).trim();
+
+            if (nik) {
+                localStorage.setItem(NIK_STORAGE_KEY, nik);
+            }
+        }
+    }, [location.state]);
 
     // ==================================================
     // MENGAMBIL PERTANYAAN SCREENING
@@ -373,8 +392,6 @@ function Kuisioner() {
             (item) => item.id === questionId
         );
 
-        // Hapus file lama jika jawaban berubah menjadi pilihan
-        // yang tidak memerlukan atau tidak menampilkan bukti.
         if (!jawabanMemerlukanBukti(question, value)) {
             setEvidence((previous) => {
                 const updated = { ...previous };
@@ -660,7 +677,10 @@ function Kuisioner() {
                 evaluasiData
             );
 
-            // 4. ARAHKAN KE HALAMAN PENGAJUAN
+            // 4. HAPUS NIK SETELAH SELURUH PROSES BERHASIL
+            localStorage.removeItem(NIK_STORAGE_KEY);
+
+            // 5. ARAHKAN KE HALAMAN PENGAJUAN
             navigate(
                 `/pengajuan/${encodeURIComponent(tokenPengajuan)}`
             );
