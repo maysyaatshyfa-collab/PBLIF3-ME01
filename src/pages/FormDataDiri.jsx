@@ -3,64 +3,31 @@ import { useNavigate } from "react-router-dom";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
 
-// ==================================================
-// 1. KONFIGURASI API
-// ==================================================
-
-// API backend ZAKATARA untuk menyimpan data penerima
-// sekaligus mengambil data wilayah Indonesia.
 const API_URL =
     import.meta.env.VITE_API_URL ||
     "https://pblif3-me01.enzonic.dev/api";
 
-// ==================================================
-// 2. KOMPONEN FORM DATA DIRI
-// ==================================================
-
 function FormDataDiri() {
     const navigate = useNavigate();
 
-    // Menyimpan pesan validasi setiap kolom.
     const [errors, setErrors] = useState({});
-
-    // Mengatur status proses penyimpanan data.
     const [isSubmitting, setIsSubmitting] = useState(false);
 
-    // ==================================================
-    // 3. STATE DATA WILAYAH
-    // ==================================================
-
-    // Menyimpan daftar provinsi.
     const [provinces, setProvinces] = useState([]);
-
-    // Menyimpan daftar kabupaten/kota.
     const [regencies, setRegencies] = useState([]);
-
-    // Menyimpan daftar kecamatan.
     const [districts, setDistricts] = useState([]);
-
-    // Menyimpan daftar kelurahan/desa.
     const [villages, setVillages] = useState([]);
 
-    // Menyimpan kode wilayah yang dipilih pengguna.
     const [provinceCode, setProvinceCode] = useState("");
     const [regencyCode, setRegencyCode] = useState("");
     const [districtCode, setDistrictCode] = useState("");
-
-    // Menyimpan nama kelurahan/desa yang dipilih.
     const [villageName, setVillageName] = useState("");
 
-    // Mengatur status loading setiap dropdown.
     const [loadingProvince, setLoadingProvince] = useState(false);
     const [loadingRegency, setLoadingRegency] = useState(false);
     const [loadingDistrict, setLoadingDistrict] = useState(false);
     const [loadingVillage, setLoadingVillage] = useState(false);
 
-    // ==================================================
-    // 4. FUNGSI MENGAMBIL DATA WILAYAH
-    // ==================================================
-
-    // Mengambil data wilayah melalui backend Enzonic.
     const fetchWilayah = async (url) => {
         const response = await fetch(url);
 
@@ -69,13 +36,8 @@ function FormDataDiri() {
         }
 
         const result = await response.json();
-
         return result.data || [];
     };
-
-    // ==================================================
-    // 5. MENGAMBIL SELURUH DATA PROVINSI
-    // ==================================================
 
     useEffect(() => {
         let isMounted = true;
@@ -84,24 +46,16 @@ function FormDataDiri() {
             setLoadingProvince(true);
 
             try {
-                // Mengambil daftar provinsi dari backend ZAKATARA.
                 const data = await fetchWilayah(
                     `${API_URL}/wilayah/provinces`
                 );
 
-                if (isMounted) {
-                    setProvinces(data);
-                }
+                if (isMounted) setProvinces(data);
             } catch (error) {
                 console.error("Gagal mengambil provinsi:", error);
-
-                if (isMounted) {
-                    setProvinces([]);
-                }
+                if (isMounted) setProvinces([]);
             } finally {
-                if (isMounted) {
-                    setLoadingProvince(false);
-                }
+                if (isMounted) setLoadingProvince(false);
             }
         };
 
@@ -111,10 +65,6 @@ function FormDataDiri() {
             isMounted = false;
         };
     }, []);
-
-    // ==================================================
-    // 6. MENGAMBIL KABUPATEN/KOTA BERDASARKAN PROVINSI
-    // ==================================================
 
     useEffect(() => {
         let isMounted = true;
@@ -128,27 +78,16 @@ function FormDataDiri() {
             setLoadingRegency(true);
 
             try {
-                // Mengambil kabupaten/kota berdasarkan kode provinsi.
                 const data = await fetchWilayah(
                     `${API_URL}/wilayah/regencies/${provinceCode}`
                 );
 
-                if (isMounted) {
-                    setRegencies(data);
-                }
+                if (isMounted) setRegencies(data);
             } catch (error) {
-                console.error(
-                    "Gagal mengambil kabupaten/kota:",
-                    error
-                );
-
-                if (isMounted) {
-                    setRegencies([]);
-                }
+                console.error("Gagal mengambil kabupaten/kota:", error);
+                if (isMounted) setRegencies([]);
             } finally {
-                if (isMounted) {
-                    setLoadingRegency(false);
-                }
+                if (isMounted) setLoadingRegency(false);
             }
         };
 
@@ -158,10 +97,6 @@ function FormDataDiri() {
             isMounted = false;
         };
     }, [provinceCode]);
-
-    // ==================================================
-    // 7. MENGAMBIL KECAMATAN BERDASARKAN KABUPATEN/KOTA
-    // ==================================================
 
     useEffect(() => {
         let isMounted = true;
@@ -175,24 +110,16 @@ function FormDataDiri() {
             setLoadingDistrict(true);
 
             try {
-                // Mengambil kecamatan berdasarkan kode kabupaten/kota.
                 const data = await fetchWilayah(
                     `${API_URL}/wilayah/districts/${regencyCode}`
                 );
 
-                if (isMounted) {
-                    setDistricts(data);
-                }
+                if (isMounted) setDistricts(data);
             } catch (error) {
                 console.error("Gagal mengambil kecamatan:", error);
-
-                if (isMounted) {
-                    setDistricts([]);
-                }
+                if (isMounted) setDistricts([]);
             } finally {
-                if (isMounted) {
-                    setLoadingDistrict(false);
-                }
+                if (isMounted) setLoadingDistrict(false);
             }
         };
 
@@ -202,10 +129,6 @@ function FormDataDiri() {
             isMounted = false;
         };
     }, [regencyCode]);
-
-    // ==================================================
-    // 8. MENGAMBIL KELURAHAN/DESA BERDASARKAN KECAMATAN
-    // ==================================================
 
     useEffect(() => {
         let isMounted = true;
@@ -219,27 +142,16 @@ function FormDataDiri() {
             setLoadingVillage(true);
 
             try {
-                // Mengambil kelurahan/desa berdasarkan kode kecamatan.
                 const data = await fetchWilayah(
                     `${API_URL}/wilayah/villages/${districtCode}`
                 );
 
-                if (isMounted) {
-                    setVillages(data);
-                }
+                if (isMounted) setVillages(data);
             } catch (error) {
-                console.error(
-                    "Gagal mengambil kelurahan/desa:",
-                    error
-                );
-
-                if (isMounted) {
-                    setVillages([]);
-                }
+                console.error("Gagal mengambil kelurahan/desa:", error);
+                if (isMounted) setVillages([]);
             } finally {
-                if (isMounted) {
-                    setLoadingVillage(false);
-                }
+                if (isMounted) setLoadingVillage(false);
             }
         };
 
@@ -250,16 +162,10 @@ function FormDataDiri() {
         };
     }, [districtCode]);
 
-    // ==================================================
-    // 9. MENGATUR PERUBAHAN PILIHAN PROVINSI
-    // ==================================================
-
     const handleProvinceChange = (e) => {
         const code = e.target.value;
 
         setProvinceCode(code);
-
-        // Mengosongkan pilihan wilayah di bawah provinsi.
         setRegencyCode("");
         setDistrictCode("");
         setVillageName("");
@@ -268,7 +174,6 @@ function FormDataDiri() {
         setDistricts([]);
         setVillages([]);
 
-        // Menghapus pesan validasi wilayah.
         setErrors((prev) => ({
             ...prev,
             provinsi: "",
@@ -278,16 +183,10 @@ function FormDataDiri() {
         }));
     };
 
-    // ==================================================
-    // 10. MENGATUR PERUBAHAN KABUPATEN/KOTA
-    // ==================================================
-
     const handleRegencyChange = (e) => {
         const code = e.target.value;
 
         setRegencyCode(code);
-
-        // Mengosongkan pilihan kecamatan dan kelurahan sebelumnya.
         setDistrictCode("");
         setVillageName("");
 
@@ -302,16 +201,10 @@ function FormDataDiri() {
         }));
     };
 
-    // ==================================================
-    // 11. MENGATUR PERUBAHAN KECAMATAN
-    // ==================================================
-
     const handleDistrictChange = (e) => {
         const code = e.target.value;
 
         setDistrictCode(code);
-
-        // Mengosongkan pilihan kelurahan sebelumnya.
         setVillageName("");
         setVillages([]);
 
@@ -322,10 +215,6 @@ function FormDataDiri() {
         }));
     };
 
-    // ==================================================
-    // 12. MENGATUR PERUBAHAN KELURAHAN/DESA
-    // ==================================================
-
     const handleVillageChange = (e) => {
         setVillageName(e.target.value);
 
@@ -334,10 +223,6 @@ function FormDataDiri() {
             kelurahan: ""
         }));
     };
-
-    // ==================================================
-    // 13. MENGATUR PERUBAHAN INPUT
-    // ==================================================
 
     const handleChange = (e) => {
         const { name } = e.target;
@@ -350,36 +235,22 @@ function FormDataDiri() {
         }
     };
 
-    // ==================================================
-    // 14. VALIDASI FORM DATA DIRI
-    // ==================================================
-
     const validateForm = (form) => {
         const newErrors = {};
-
         const formData = new FormData(form);
         const data = Object.fromEntries(formData.entries());
 
-        // Mengubah kode wilayah menjadi nama wilayah.
-        // Nama wilayah yang dikirim akan disimpan ke database.
         data.provinsi =
-            provinces.find(
-                (item) => item.code === provinceCode
-            )?.name || "";
+            provinces.find((item) => item.code === provinceCode)?.name || "";
 
         data.kota =
-            regencies.find(
-                (item) => item.code === regencyCode
-            )?.name || "";
+            regencies.find((item) => item.code === regencyCode)?.name || "";
 
         data.kecamatan =
-            districts.find(
-                (item) => item.code === districtCode
-            )?.name || "";
+            districts.find((item) => item.code === districtCode)?.name || "";
 
         data.kelurahan = villageName;
 
-        // Daftar kolom yang wajib diisi.
         const requiredFields = {
             nama_lengkap: "Nama lengkap",
             nik: "NIK",
@@ -398,14 +269,12 @@ function FormDataDiri() {
             pekerjaan: "Pekerjaan"
         };
 
-        // Memeriksa setiap kolom wajib.
         Object.entries(requiredFields).forEach(([field, label]) => {
             if (!String(data[field] || "").trim()) {
                 newErrors[field] = `${label} wajib diisi`;
             }
         });
 
-        // Memeriksa format email apabila email diisi.
         if (
             data.email &&
             !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)
@@ -413,12 +282,10 @@ function FormDataDiri() {
             newErrors.email = "Format email tidak valid";
         }
 
-        // Memeriksa panjang password minimal 8 karakter.
         if (data.password && data.password.length < 8) {
             newErrors.password = "Password minimal 8 karakter";
         }
 
-        // Memeriksa kesesuaian password dan konfirmasi password.
         if (
             data.konfirmasi_password &&
             data.password !== data.konfirmasi_password
@@ -427,7 +294,6 @@ function FormDataDiri() {
                 "Password dan konfirmasi password tidak cocok";
         }
 
-        // Memeriksa jumlah tanggungan tidak boleh negatif.
         if (
             data.jumlah_tanggungan &&
             Number(data.jumlah_tanggungan) < 0
@@ -439,21 +305,15 @@ function FormDataDiri() {
         return { newErrors, data };
     };
 
-    // ==================================================
-    // 15. PROSES SIMPAN DATA PENERIMA
-    // ==================================================
-
+    // SIMPAN DATA PENERIMA
     const handleSubmit = async (e) => {
         e.preventDefault();
 
         const form = e.currentTarget;
-
-        // Menjalankan validasi sebelum data dikirim.
         const { newErrors, data } = validateForm(form);
 
         setErrors(newErrors);
 
-        // Menghentikan proses apabila masih ada kesalahan.
         if (Object.keys(newErrors).length > 0) {
             const firstError = form.querySelector(
                 `[name="${Object.keys(newErrors)[0]}"]`
@@ -472,7 +332,6 @@ function FormDataDiri() {
         setIsSubmitting(true);
 
         try {
-            // Mengirim data penerima ke backend ZAKATARA.
             const response = await fetch(`${API_URL}/penerima`, {
                 method: "POST",
                 headers: {
@@ -488,19 +347,32 @@ function FormDataDiri() {
                 return;
             }
 
-            // Menampilkan pesan apabila data berhasil disimpan.
+            const nikTersimpan = String(data.nik || "").trim();
+
+            if (!nikTersimpan) {
+                throw new Error(
+                    "NIK tidak ditemukan setelah menyimpan data diri."
+                );
+            }
+
+            localStorage.setItem(
+                "zakatara_nik_penerima",
+                nikTersimpan
+            );
+
             alert(result.message || "Data berhasil disimpan.");
 
-            // Mengarahkan pengguna ke halaman kuesioner.
             navigate("/kuisioner", {
                 state: {
-                    nik: data.nik
+                    nik: nikTersimpan
                 }
             });
+
         } catch (error) {
             console.error("Gagal mengirim data:", error);
 
             alert(
+                error.message ||
                 "Backend tidak dapat dihubungi. Pastikan server berjalan."
             );
         } finally {
@@ -508,11 +380,6 @@ function FormDataDiri() {
         }
     };
 
-    // ==================================================
-    // 16. KOMPONEN PESAN VALIDASI
-    // ==================================================
-
-    // Menampilkan pesan kesalahan di bawah kolom.
     const renderError = (field) => {
         return errors[field] ? (
             <small className="form-error">
@@ -521,13 +388,8 @@ function FormDataDiri() {
         ) : null;
     };
 
-    // Mengatur class merah ketika kolom mengalami kesalahan.
     const errorClass = (field) =>
         errors[field] ? "input-error" : "";
-
-    // ==================================================
-    // 17. TAMPILAN FORM DATA DIRI
-    // ==================================================
 
     return (
         <div className="form-page">
@@ -535,7 +397,6 @@ function FormDataDiri() {
 
             <div className="form-content">
                 <div className="form-card">
-
                     <h1>Form Data Diri</h1>
 
                     <p className="form-description">
@@ -544,21 +405,12 @@ function FormDataDiri() {
                     </p>
 
                     <form onSubmit={handleSubmit} noValidate>
-
-                        {/* =================================
-                            IDENTITAS
-                        ================================= */}
-
                         <div className="form-section">
                             <h2>Identitas</h2>
 
                             <div className="form-grid">
-
                                 <div className="form-group">
-                                    <label htmlFor="nama">
-                                        Nama Lengkap
-                                    </label>
-
+                                    <label htmlFor="nama">Nama Lengkap</label>
                                     <input
                                         type="text"
                                         id="nama"
@@ -568,15 +420,11 @@ function FormDataDiri() {
                                         onChange={handleChange}
                                         required
                                     />
-
                                     {renderError("nama_lengkap")}
                                 </div>
 
                                 <div className="form-group">
-                                    <label htmlFor="nik">
-                                        NIK
-                                    </label>
-
+                                    <label htmlFor="nik">NIK</label>
                                     <input
                                         type="text"
                                         id="nik"
@@ -586,15 +434,11 @@ function FormDataDiri() {
                                         onChange={handleChange}
                                         required
                                     />
-
                                     {renderError("nik")}
                                 </div>
 
                                 <div className="form-group">
-                                    <label htmlFor="tempatlahir">
-                                        Tempat Lahir
-                                    </label>
-
+                                    <label htmlFor="tempatlahir">Tempat Lahir</label>
                                     <input
                                         type="text"
                                         id="tempatlahir"
@@ -604,15 +448,11 @@ function FormDataDiri() {
                                         onChange={handleChange}
                                         required
                                     />
-
                                     {renderError("tempat_lahir")}
                                 </div>
 
                                 <div className="form-group">
-                                    <label htmlFor="tanggallahir">
-                                        Tanggal Lahir
-                                    </label>
-
+                                    <label htmlFor="tanggallahir">Tanggal Lahir</label>
                                     <input
                                         type="date"
                                         id="tanggallahir"
@@ -621,15 +461,11 @@ function FormDataDiri() {
                                         onChange={handleChange}
                                         required
                                     />
-
                                     {renderError("tanggal_lahir")}
                                 </div>
 
                                 <div className="form-group">
-                                    <label htmlFor="jeniskelamin">
-                                        Jenis Kelamin
-                                    </label>
-
+                                    <label htmlFor="jeniskelamin">Jenis Kelamin</label>
                                     <select
                                         id="jeniskelamin"
                                         name="jenis_kelamin"
@@ -637,39 +473,21 @@ function FormDataDiri() {
                                         onChange={handleChange}
                                         required
                                     >
-                                        <option value="">
-                                            Pilih Jenis Kelamin
-                                        </option>
-
-                                        <option value="Laki-laki">
-                                            Laki-laki
-                                        </option>
-
-                                        <option value="Perempuan">
-                                            Perempuan
-                                        </option>
+                                        <option value="">Pilih Jenis Kelamin</option>
+                                        <option value="Laki-laki">Laki-laki</option>
+                                        <option value="Perempuan">Perempuan</option>
                                     </select>
-
                                     {renderError("jenis_kelamin")}
                                 </div>
-
                             </div>
                         </div>
-
-                        {/* =================================
-                            KONTAK
-                        ================================= */}
 
                         <div className="form-section">
                             <h2>Kontak</h2>
 
                             <div className="form-grid">
-
                                 <div className="form-group">
-                                    <label htmlFor="email">
-                                        Email
-                                    </label>
-
+                                    <label htmlFor="email">Email</label>
                                     <input
                                         type="email"
                                         id="email"
@@ -678,15 +496,11 @@ function FormDataDiri() {
                                         className={errorClass("email")}
                                         onChange={handleChange}
                                     />
-
                                     {renderError("email")}
                                 </div>
 
                                 <div className="form-group">
-                                    <label htmlFor="telepon">
-                                        Nomor HP
-                                    </label>
-
+                                    <label htmlFor="telepon">Nomor HP</label>
                                     <input
                                         type="tel"
                                         id="telepon"
@@ -696,27 +510,17 @@ function FormDataDiri() {
                                         onChange={handleChange}
                                         required
                                     />
-
                                     {renderError("no_hp")}
                                 </div>
-
                             </div>
                         </div>
-
-                        {/* =================================
-                            KEAMANAN AKUN
-                        ================================= */}
 
                         <div className="form-section">
                             <h2>Keamanan Akun</h2>
 
                             <div className="form-grid">
-
                                 <div className="form-group">
-                                    <label htmlFor="password">
-                                        Password
-                                    </label>
-
+                                    <label htmlFor="password">Password</label>
                                     <input
                                         type="password"
                                         id="password"
@@ -728,7 +532,6 @@ function FormDataDiri() {
                                         onChange={handleChange}
                                         required
                                     />
-
                                     {renderError("password")}
                                 </div>
 
@@ -736,7 +539,6 @@ function FormDataDiri() {
                                     <label htmlFor="konfirmasi_password">
                                         Konfirmasi Password
                                     </label>
-
                                     <input
                                         type="password"
                                         id="konfirmasi_password"
@@ -748,28 +550,17 @@ function FormDataDiri() {
                                         onChange={handleChange}
                                         required
                                     />
-
                                     {renderError("konfirmasi_password")}
                                 </div>
-
                             </div>
                         </div>
-
-                        {/* =================================
-                            ALAMAT
-                        ================================= */}
 
                         <div className="form-section">
                             <h2>Alamat</h2>
 
                             <div className="form-grid">
-
-                                {/* PILIH PROVINSI */}
                                 <div className="form-group">
-                                    <label htmlFor="provinsi">
-                                        Provinsi
-                                    </label>
-
+                                    <label htmlFor="provinsi">Provinsi</label>
                                     <select
                                         id="provinsi"
                                         name="provinsi"
@@ -779,30 +570,19 @@ function FormDataDiri() {
                                         required
                                     >
                                         <option value="">
-                                            {loadingProvince
-                                                ? "Memuat provinsi..."
-                                                : "Pilih Provinsi"}
+                                            {loadingProvince ? "Memuat provinsi..." : "Pilih Provinsi"}
                                         </option>
-
                                         {provinces.map((item) => (
-                                            <option
-                                                key={item.code}
-                                                value={item.code}
-                                            >
+                                            <option key={item.code} value={item.code}>
                                                 {item.name}
                                             </option>
                                         ))}
                                     </select>
-
                                     {renderError("provinsi")}
                                 </div>
 
-                                {/* PILIH KABUPATEN/KOTA */}
                                 <div className="form-group">
-                                    <label htmlFor="kota">
-                                        Kabupaten/Kota
-                                    </label>
-
+                                    <label htmlFor="kota">Kabupaten/Kota</label>
                                     <select
                                         id="kota"
                                         name="kota"
@@ -813,30 +593,19 @@ function FormDataDiri() {
                                         required
                                     >
                                         <option value="">
-                                            {loadingRegency
-                                                ? "Memuat kabupaten/kota..."
-                                                : "Pilih Kabupaten/Kota"}
+                                            {loadingRegency ? "Memuat kabupaten/kota..." : "Pilih Kabupaten/Kota"}
                                         </option>
-
                                         {regencies.map((item) => (
-                                            <option
-                                                key={item.code}
-                                                value={item.code}
-                                            >
+                                            <option key={item.code} value={item.code}>
                                                 {item.name}
                                             </option>
                                         ))}
                                     </select>
-
                                     {renderError("kota")}
                                 </div>
 
-                                {/* PILIH KECAMATAN */}
                                 <div className="form-group">
-                                    <label htmlFor="kecamatan">
-                                        Kecamatan
-                                    </label>
-
+                                    <label htmlFor="kecamatan">Kecamatan</label>
                                     <select
                                         id="kecamatan"
                                         name="kecamatan"
@@ -847,30 +616,19 @@ function FormDataDiri() {
                                         required
                                     >
                                         <option value="">
-                                            {loadingDistrict
-                                                ? "Memuat kecamatan..."
-                                                : "Pilih Kecamatan"}
+                                            {loadingDistrict ? "Memuat kecamatan..." : "Pilih Kecamatan"}
                                         </option>
-
                                         {districts.map((item) => (
-                                            <option
-                                                key={item.code}
-                                                value={item.code}
-                                            >
+                                            <option key={item.code} value={item.code}>
                                                 {item.name}
                                             </option>
                                         ))}
                                     </select>
-
                                     {renderError("kecamatan")}
                                 </div>
 
-                                {/* PILIH KELURAHAN/DESA */}
                                 <div className="form-group">
-                                    <label htmlFor="kelurahan">
-                                        Kelurahan/Desa
-                                    </label>
-
+                                    <label htmlFor="kelurahan">Kelurahan/Desa</label>
                                     <select
                                         id="kelurahan"
                                         name="kelurahan"
@@ -881,32 +639,20 @@ function FormDataDiri() {
                                         required
                                     >
                                         <option value="">
-                                            {loadingVillage
-                                                ? "Memuat kelurahan/desa..."
-                                                : "Pilih Kelurahan/Desa"}
+                                            {loadingVillage ? "Memuat kelurahan/desa..." : "Pilih Kelurahan/Desa"}
                                         </option>
-
                                         {villages.map((item) => (
-                                            <option
-                                                key={item.code}
-                                                value={item.name}
-                                            >
+                                            <option key={item.code} value={item.name}>
                                                 {item.name}
                                             </option>
                                         ))}
                                     </select>
-
                                     {renderError("kelurahan")}
                                 </div>
-
                             </div>
 
-                            {/* ALAMAT LENGKAP */}
                             <div className="form-group">
-                                <label htmlFor="alamatlengkap">
-                                    Alamat Lengkap
-                                </label>
-
+                                <label htmlFor="alamatlengkap">Alamat Lengkap</label>
                                 <input
                                     type="text"
                                     id="alamatlengkap"
@@ -916,44 +662,26 @@ function FormDataDiri() {
                                     onChange={handleChange}
                                     required
                                 />
-
                                 {renderError("alamat_lengkap")}
                             </div>
                         </div>
-
-                        {/* =================================
-                            DATA KELUARGA
-                        ================================= */}
 
                         <div className="form-section">
                             <h2>Data Keluarga</h2>
 
                             <div className="form-grid">
-
                                 <div className="form-group">
                                     <label htmlFor="statuspernikahan">
                                         Status Pernikahan
                                     </label>
-
                                     <select
                                         id="statuspernikahan"
                                         name="status_pernikahan"
                                     >
-                                        <option value="">
-                                            Pilih status
-                                        </option>
-
-                                        <option value="Belum Menikah">
-                                            Belum Menikah
-                                        </option>
-
-                                        <option value="Menikah">
-                                            Menikah
-                                        </option>
-
-                                        <option value="Cerai">
-                                            Cerai
-                                        </option>
+                                        <option value="">Pilih status</option>
+                                        <option value="Belum Menikah">Belum Menikah</option>
+                                        <option value="Menikah">Menikah</option>
+                                        <option value="Cerai">Cerai</option>
                                     </select>
                                 </div>
 
@@ -961,7 +689,6 @@ function FormDataDiri() {
                                     <label htmlFor="jumlahtanggungan">
                                         Jumlah Tanggungan
                                     </label>
-
                                     <input
                                         type="number"
                                         id="jumlahtanggungan"
@@ -972,27 +699,17 @@ function FormDataDiri() {
                                         onChange={handleChange}
                                         required
                                     />
-
                                     {renderError("jumlah_tanggungan")}
                                 </div>
-
                             </div>
                         </div>
-
-                        {/* =================================
-                            DATA PEKERJAAN
-                        ================================= */}
 
                         <div className="form-section">
                             <h2>Data Pekerjaan</h2>
 
                             <div className="form-grid">
-
                                 <div className="form-group">
-                                    <label htmlFor="pekerjaan">
-                                        Pekerjaan
-                                    </label>
-
+                                    <label htmlFor="pekerjaan">Pekerjaan</label>
                                     <input
                                         type="text"
                                         id="pekerjaan"
@@ -1002,28 +719,16 @@ function FormDataDiri() {
                                         onChange={handleChange}
                                         required
                                     />
-
                                     {renderError("pekerjaan")}
                                 </div>
-
                             </div>
                         </div>
 
-                        {/* =================================
-                            TOMBOL LANJUTKAN
-                        ================================= */}
-
                         <div className="form-button">
-                            <button
-                                type="submit"
-                                disabled={isSubmitting}
-                            >
-                                {isSubmitting
-                                    ? "Menyimpan..."
-                                    : "Lanjutkan →"}
+                            <button type="submit" disabled={isSubmitting}>
+                                {isSubmitting ? "Menyimpan..." : "Lanjutkan →"}
                             </button>
                         </div>
-
                     </form>
                 </div>
             </div>
@@ -1032,9 +737,5 @@ function FormDataDiri() {
         </div>
     );
 }
-
-// ==================================================
-// 18. EXPORT KOMPONEN
-// ==================================================
 
 export default FormDataDiri;
