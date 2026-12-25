@@ -1,21 +1,24 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-
+ 
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
-
-const API_URL = import.meta.env.VITE_API_URL;
+import { usePersistedState, hapusDraft } from "../components/usePersistedState";
+ 
+const API_URL =
+    import.meta.env.VITE_API_URL ||
+    "https://pblif3-me01.enzonic.dev/api";
 const QUESTIONS_PER_PAGE = 5;
 const NIK_STORAGE_KEY = "zakatara_nik_penerima";
-
+ 
 async function readResponse(response, actionName) {
     const responseText = await response.text();
-
+ 
     console.log(`[${actionName}] Status:`, response.status);
     console.log(`[${actionName}] Respons:`, responseText);
-
+ 
     let result;
-
+ 
     try {
         result = responseText ? JSON.parse(responseText) : {};
     } catch {
@@ -23,21 +26,21 @@ async function readResponse(response, actionName) {
             `Respons server saat ${actionName} bukan JSON.`
         );
     }
-
+ 
     if (!response.ok) {
         throw new Error(
             result.message || `Gagal ${actionName}.`
         );
     }
-
+ 
     return result;
 }
-
+ 
 function normalisasiTipe(tipe) {
     const tipeJawaban = String(tipe || "")
         .trim()
         .toLowerCase();
-
+ 
     const tipeMap = {
         pilihan: "radio",
         radio: "radio",
@@ -54,22 +57,22 @@ function normalisasiTipe(tipe) {
         skala: "number",
         file: "file",
     };
-
+ 
     return tipeMap[tipeJawaban] || tipeJawaban;
 }
-
+ 
 function jawabanSudahDiisi(value) {
     if (Array.isArray(value)) {
         return value.length > 0;
     }
-
+ 
     return (
         value !== undefined &&
         value !== null &&
         String(value).trim() !== ""
     );
 }
-
+ 
 function nilaiAktif(value) {
     return (
         value === true ||
@@ -79,7 +82,7 @@ function nilaiAktif(value) {
         )
     );
 }
-
+ 
 function parseOptions(options) {
     if (typeof options === "string") {
         try {
@@ -88,10 +91,10 @@ function parseOptions(options) {
             return [];
         }
     }
-
+ 
     return Array.isArray(options) ? options : [];
 }
-
+ 
 function jawabanMemerlukanBukti(question, answer) {
     if (
         !question ||
@@ -99,12 +102,12 @@ function jawabanMemerlukanBukti(question, answer) {
     ) {
         return false;
     }
-
+ 
     const values = Array.isArray(answer) ? answer : [answer];
-
+ 
     return values.some((value) => {
         const text = String(value || "").trim().toLowerCase();
-
+ 
         return (
             text === "ya" ||
             text.startsWith("ya,") ||
@@ -114,70 +117,62 @@ function jawabanMemerlukanBukti(question, answer) {
         );
     });
 }
-
+ 
 function Kuisioner() {
     const navigate = useNavigate();
     const location = useLocation();
-
-    // Ambil NIK dari navigasi atau localStorage.
-    // localStorage menjadi cadangan ketika halaman di-refresh.
+ 
     const nikPenerima = String(
         location.state?.nik ||
         localStorage.getItem(NIK_STORAGE_KEY) ||
         ""
     ).trim();
-
-    const [step, setStep] = useState("screening");
-
+ 
+    const draft = `zakatara_kuis_${nikPenerima}_`;
+ 
+    const [step, setStep] = usePersistedState(draft + "step", "screening");
+ 
     const [screening, setScreening] = useState(null);
-    const [selectedCodes, setSelectedCodes] = useState([]);
-
-    const [questions, setQuestions] = useState([]);
-    const [currentPage, setCurrentPage] = useState(1);
-
-    const [answers, setAnswers] = useState({});
+    const [selectedCodes, setSelectedCodes] = usePersistedState(draft + "codes", []);
+ 
+    const [questions, setQuestions] = usePersistedState(draft + "questions", []);
+    const [currentPage, setCurrentPage] = usePersistedState(draft + "page", 1);
+ 
+    const [answers, setAnswers] = usePersistedState(draft + "answers", {});
     const [evidence, setEvidence] = useState({});
-
+ 
     const [errorMessage, setErrorMessage] = useState("");
     const [isLoadingQuestions, setIsLoadingQuestions] = useState(true);
     const [isSubmitting, setIsSubmitting] = useState(false);
-
-    // ==================================================
-    // MENYIMPAN NIK DARI LOCATION STATE KE LOCAL STORAGE
-    // ==================================================
-
+ 
     useEffect(() => {
         if (location.state?.nik) {
             const nik = String(location.state.nik).trim();
-
+ 
             if (nik) {
                 localStorage.setItem(NIK_STORAGE_KEY, nik);
             }
         }
     }, [location.state]);
-
-    // ==================================================
-    // MENGAMBIL PERTANYAAN SCREENING
-    // ==================================================
-
+ 
     useEffect(() => {
         let isMounted = true;
-
+ 
         const fetchScreening = async () => {
             try {
                 const response = await fetch(
                     `${API_URL}/screening`
                 );
-
+ 
                 const result = await readResponse(
                     response,
                     "mengambil pertanyaan screening"
                 );
-
+ 
                 const dataScreening = Array.isArray(result.data)
                     ? result.data
                     : [];
-
+ 
                 if (isMounted) {
                     setScreening(dataScreening[0] || null);
                 }
@@ -186,7 +181,7 @@ function Kuisioner() {
                     "Gagal mengambil screening:",
                     error
                 );
-
+ 
                 if (isMounted) {
                     setErrorMessage(
                         error.message ||
@@ -199,66 +194,57 @@ function Kuisioner() {
                 }
             }
         };
-
+ 
         fetchScreening();
-
+ 
         return () => {
             isMounted = false;
         };
     }, []);
-
-    // ==================================================
-    // MEMILIH SATU KONDISI SCREENING
-    // ==================================================
-
+ 
     const handleScreeningChange = (kode) => {
         setSelectedCodes([kode]);
         setErrorMessage("");
     };
-
-    // ==================================================
-    // MEMPROSES PILIHAN SCREENING
-    // ==================================================
-
+ 
     const handleContinueScreening = async () => {
         if (isSubmitting) return;
-
+ 
         if (!nikPenerima) {
             setErrorMessage(
                 "NIK calon penerima tidak ditemukan. Silakan ulangi proses pendaftaran."
             );
             return;
         }
-
+ 
         if (selectedCodes.length !== 1) {
             setErrorMessage(
                 "Silakan pilih satu kondisi screening terlebih dahulu."
             );
             return;
         }
-
+ 
         if (!screening) {
             setErrorMessage(
                 "Data pertanyaan screening tidak tersedia."
             );
             return;
         }
-
+ 
         setIsSubmitting(true);
         setErrorMessage("");
-
+ 
         try {
             const selectedOption = screening.opsi_kondisi.find(
                 (option) => option.kode === selectedCodes[0]
             );
-
+ 
             if (!selectedOption) {
                 throw new Error(
                     "Pilihan screening tidak ditemukan."
                 );
             }
-
-            // SIMPAN JAWABAN SCREENING
+ 
             const responseScreening = await fetch(
                 `${API_URL}/jawaban-screening`,
                 {
@@ -273,25 +259,23 @@ function Kuisioner() {
                     }),
                 }
             );
-
+ 
             await readResponse(
                 responseScreening,
                 "menyimpan jawaban screening"
             );
-
-            // JIKA MEMILIH TIDAK ADA KONDISI
+ 
             if (selectedCodes[0] === "S1-I") {
                 setQuestions([]);
                 setCurrentPage(1);
                 setStep("none");
                 return;
             }
-
-            // AMBIL PERTANYAAN SESUAI ASNAF
+ 
             const idKriteria = Number(
                 selectedOption.id_kriteria
             );
-
+ 
             if (
                 !Number.isInteger(idKriteria) ||
                 idKriteria <= 0
@@ -300,20 +284,20 @@ function Kuisioner() {
                     "Kriteria asnaf dari pilihan screening tidak valid."
                 );
             }
-
+ 
             const response = await fetch(
                 `${API_URL}/admin/pertanyaan?id_kriteria=${idKriteria}`
             );
-
+ 
             const result = await readResponse(
                 response,
                 `mengambil pertanyaan kriteria ${idKriteria}`
             );
-
+ 
             const data = Array.isArray(result.data)
                 ? result.data
                 : [];
-
+ 
             const combinedQuestions = data.map((item) => ({
                 id: Number(item.id_pertanyaan),
                 id_kriteria: Number(item.id_kriteria),
@@ -330,19 +314,22 @@ function Kuisioner() {
                     item.label_upload || "Bukti Pendukung",
                 urutan: Number(item.urutan) || 1,
             }));
-
+ 
             combinedQuestions.sort(
                 (a, b) =>
                     a.urutan - b.urutan ||
                     a.id - b.id
             );
-
+ 
+            if (questions[0]?.id_kriteria !== idKriteria) {
+                setAnswers({});
+                setEvidence({});
+            }
+ 
             setQuestions(combinedQuestions);
-            setAnswers({});
-            setEvidence({});
             setCurrentPage(1);
             setStep("questions");
-
+ 
             window.scrollTo({
                 top: 0,
                 behavior: "smooth",
@@ -352,7 +339,7 @@ function Kuisioner() {
                 "Gagal memproses screening:",
                 error
             );
-
+ 
             setErrorMessage(
                 error.message ||
                 "Gagal memuat pertanyaan lanjutan."
@@ -361,37 +348,29 @@ function Kuisioner() {
             setIsSubmitting(false);
         }
     };
-
-    // ==================================================
-    // PAGINATION
-    // ==================================================
-
+ 
     const totalPages = Math.ceil(
         questions.length / QUESTIONS_PER_PAGE
     );
-
+ 
     const startIndex =
         (currentPage - 1) * QUESTIONS_PER_PAGE;
-
+ 
     const currentQuestions = questions.slice(
         startIndex,
         startIndex + QUESTIONS_PER_PAGE
     );
-
-    // ==================================================
-    // MENGISI JAWABAN
-    // ==================================================
-
+ 
     const handleAnswer = (questionId, value) => {
         setAnswers((previous) => ({
             ...previous,
             [questionId]: value,
         }));
-
+ 
         const question = questions.find(
             (item) => item.id === questionId
         );
-
+ 
         if (!jawabanMemerlukanBukti(question, value)) {
             setEvidence((previous) => {
                 const updated = { ...previous };
@@ -399,84 +378,72 @@ function Kuisioner() {
                 return updated;
             });
         }
-
+ 
         setErrorMessage("");
     };
-
-    // ==================================================
-    // JAWABAN CHECKBOX
-    // ==================================================
-
+ 
     const handleCheckboxAnswer = (
         questionId,
         option,
         checked
     ) => {
         const previousValue = answers[questionId] || [];
-
+ 
         const updatedValue = checked
             ? [...previousValue, option]
             : previousValue.filter(
                 (item) => item !== option
             );
-
+ 
         handleAnswer(questionId, updatedValue);
     };
-
-    // ==================================================
-    // UPLOAD BUKTI PENDUKUNG
-    // ==================================================
-
+ 
     const handleEvidence = (questionId, file) => {
         if (!file) return;
-
+ 
         const allowedTypes = [
             "image/jpeg",
             "image/png",
             "application/pdf",
         ];
-
+ 
         if (!allowedTypes.includes(file.type)) {
             setErrorMessage(
                 "Format file harus JPG, PNG, atau PDF."
             );
             return;
         }
-
+ 
         if (file.size > 10 * 1024 * 1024) {
             setErrorMessage(
                 "Ukuran file maksimal 10 MB."
             );
             return;
         }
-
+ 
         setEvidence((previous) => ({
             ...previous,
             [questionId]: file,
         }));
-
+ 
         setErrorMessage("");
     };
-
-    // ==================================================
-    // VALIDASI PERTANYAAN
-    // ==================================================
-
+ 
     const validateQuestions = (questionList) => {
         const unansweredQuestions = questionList.filter(
             (question) => {
                 if (!question.required) return false;
-
+ 
                 if (question.type === "file") {
                     return !evidence[question.id];
                 }
-
+ 
                 return !jawabanSudahDiisi(
                     answers[question.id]
                 );
             }
         );
-
+ 
         const missingEvidence = questionList.filter(
             (question) =>
                 question.uploadWajib &&
@@ -486,89 +453,73 @@ function Kuisioner() {
                 ) &&
                 !evidence[question.id]
         );
-
+ 
         if (unansweredQuestions.length > 0) {
             setErrorMessage(
                 "Masih ada pertanyaan wajib yang belum dijawab atau file yang belum diunggah."
             );
             return false;
         }
-
+ 
         if (missingEvidence.length > 0) {
             setErrorMessage(
                 "Ada bukti pendukung wajib yang belum diunggah."
             );
             return false;
         }
-
+ 
         setErrorMessage("");
         return true;
     };
-
-    // ==================================================
-    // HALAMAN BERIKUTNYA
-    // ==================================================
-
+ 
     const handleNext = () => {
         if (!validateQuestions(currentQuestions)) return;
-
+ 
         if (currentPage < totalPages) {
             setCurrentPage((previous) => previous + 1);
-
+ 
             window.scrollTo({
                 top: 0,
                 behavior: "smooth",
             });
         }
     };
-
-    // ==================================================
-    // HALAMAN SEBELUMNYA
-    // ==================================================
-
+ 
     const handlePrevious = () => {
         setErrorMessage("");
-
+ 
         if (currentPage > 1) {
             setCurrentPage((previous) => previous - 1);
-
+ 
             window.scrollTo({
                 top: 0,
                 behavior: "smooth",
             });
         }
     };
-
-    // ==================================================
-    // KEMBALI KE SCREENING
-    // ==================================================
-
+ 
     const handleBackToScreening = () => {
         setStep("screening");
         setErrorMessage("");
-
+ 
         window.scrollTo({
             top: 0,
             behavior: "smooth",
         });
     };
-
-    // ==================================================
-    // MENGIRIM JAWABAN DAN MENJALANKAN EVALUASI
-    // ==================================================
-
+ 
     const handleSubmit = async () => {
         if (isSubmitting) return;
-
+ 
         if (!nikPenerima) {
             setErrorMessage(
                 "NIK calon penerima tidak ditemukan. Silakan ulangi proses pendaftaran."
             );
             return;
         }
-
+ 
         if (!validateQuestions(questions)) return;
-
+ 
         const jawabanKuesioner = questions
             .filter(
                 (question) =>
@@ -579,19 +530,18 @@ function Kuisioner() {
                 id_pertanyaan: Number(question.id),
                 nilai_jawaban: answers[question.id],
             }));
-
+ 
         if (jawabanKuesioner.length === 0) {
             setErrorMessage(
                 "Belum ada jawaban yang dapat disimpan."
             );
             return;
         }
-
+ 
         setErrorMessage("");
         setIsSubmitting(true);
-
+ 
         try {
-            // 1. SIMPAN JAWABAN KUESIONER
             const response = await fetch(
                 `${API_URL}/jawaban-kuesioner`,
                 {
@@ -605,29 +555,28 @@ function Kuisioner() {
                     }),
                 }
             );
-
+ 
             const jawabanData = await readResponse(
                 response,
                 "menyimpan jawaban kuesioner"
             );
-
+ 
             const tokenPengajuan =
                 jawabanData.pengajuan?.token_verifikasi;
-
+ 
             if (!tokenPengajuan) {
                 throw new Error(
                     "Token pengajuan tidak ditemukan dari server."
                 );
             }
-
-            // 2. UPLOAD BUKTI PENDUKUNG
+ 
             for (const question of questions) {
                 const file = evidence[question.id];
-
+ 
                 if (!file) continue;
-
+ 
                 const formData = new FormData();
-
+ 
                 formData.append("file", file);
                 formData.append(
                     "nik_penerima",
@@ -641,7 +590,7 @@ function Kuisioner() {
                     "id_kriteria",
                     String(question.id_kriteria)
                 );
-
+ 
                 const uploadResponse = await fetch(
                     `${API_URL}/bukti-pendukung`,
                     {
@@ -649,14 +598,13 @@ function Kuisioner() {
                         body: formData,
                     }
                 );
-
+ 
                 await readResponse(
                     uploadResponse,
                     `mengunggah bukti pertanyaan ${question.id}`
                 );
             }
-
-            // 3. JALANKAN EVALUASI SISTEM PAKAR
+ 
             const evaluasiResponse = await fetch(
                 `${API_URL}/evaluasi-pakar/${encodeURIComponent(nikPenerima)}`,
                 {
@@ -666,31 +614,30 @@ function Kuisioner() {
                     },
                 }
             );
-
+ 
             const evaluasiData = await readResponse(
                 evaluasiResponse,
                 "menjalankan evaluasi sistem pakar"
             );
-
+ 
             console.log(
                 "HASIL EVALUASI SISTEM PAKAR:",
                 evaluasiData
             );
-
-            // 4. HAPUS NIK SETELAH SELURUH PROSES BERHASIL
+ 
             localStorage.removeItem(NIK_STORAGE_KEY);
-
-            // 5. ARAHKAN KE HALAMAN PENGAJUAN
+            hapusDraft("zakatara_kuis_");
+ 
             navigate(
                 `/pengajuan/${encodeURIComponent(tokenPengajuan)}`
             );
-
+ 
         } catch (error) {
             console.error(
                 "Gagal menyimpan dan mengevaluasi pengajuan:",
                 error
             );
-
+ 
             setErrorMessage(
                 error.message ||
                 "Terjadi kesalahan saat memproses pengajuan."
@@ -699,31 +646,27 @@ function Kuisioner() {
             setIsSubmitting(false);
         }
     };
-
-    // ==================================================
-    // TAMPILAN PERTANYAAN LANJUTAN
-    // ==================================================
-
+ 
     const renderQuestion = (question, index) => {
         const tampilkanBukti = jawabanMemerlukanBukti(
             question,
             answers[question.id]
         );
-
+ 
         return (
             <div className="question-card" key={question.id}>
                 <div className="question-number">
                     Pertanyaan {startIndex + index + 1}
                 </div>
-
+ 
                 <h3>
                     {question.question}
-
+ 
                     {question.required && (
                         <span style={{ color: "red" }}> *</span>
                     )}
                 </h3>
-
+ 
                 {question.type === "radio" && (
                     <div className="answer-options">
                         {question.options.length > 0 ? (
@@ -746,7 +689,7 @@ function Kuisioner() {
                                             )
                                         }
                                     />
-
+ 
                                     <span>{option}</span>
                                 </label>
                             ))
@@ -758,7 +701,7 @@ function Kuisioner() {
                         )}
                     </div>
                 )}
-
+ 
                 {question.type === "dropdown" && (
                     question.options.length > 0 ? (
                         <select
@@ -774,7 +717,7 @@ function Kuisioner() {
                             <option value="">
                                 Pilih jawaban
                             </option>
-
+ 
                             {question.options.map((option) => (
                                 <option
                                     key={option}
@@ -788,7 +731,7 @@ function Kuisioner() {
                         <p>Belum ada opsi jawaban tersedia.</p>
                     )
                 )}
-
+ 
                 {question.type === "checkbox" && (
                     <div className="answer-options">
                         {question.options.length > 0 ? (
@@ -810,7 +753,7 @@ function Kuisioner() {
                                             )
                                         }
                                     />
-
+ 
                                     <span>{option}</span>
                                 </label>
                             ))
@@ -821,7 +764,7 @@ function Kuisioner() {
                         )}
                     </div>
                 )}
-
+ 
                 {question.type === "text" && (
                     <input
                         type="text"
@@ -836,7 +779,7 @@ function Kuisioner() {
                         placeholder="Masukkan jawaban Anda"
                     />
                 )}
-
+ 
                 {question.type === "textarea" && (
                     <textarea
                         className="answer-input"
@@ -851,7 +794,7 @@ function Kuisioner() {
                         placeholder="Masukkan jawaban Anda"
                     />
                 )}
-
+ 
                 {question.type === "number" && (
                     <input
                         type="number"
@@ -867,7 +810,7 @@ function Kuisioner() {
                         placeholder="Masukkan nominal atau angka"
                     />
                 )}
-
+ 
                 {question.type === "date" && (
                     <input
                         type="date"
@@ -881,7 +824,7 @@ function Kuisioner() {
                         }
                     />
                 )}
-
+ 
                 {question.type === "time" && (
                     <input
                         type="time"
@@ -895,16 +838,16 @@ function Kuisioner() {
                         }
                     />
                 )}
-
+ 
                 {question.type === "file" && (
                     <div className="evidence-upload">
                         <label>{question.labelUpload}</label>
-
+ 
                         <p>
                             Jika tersedia, unggah bukti pendukung
                             yang sesuai.
                         </p>
-
+ 
                         <input
                             type="file"
                             accept=".jpg,.jpeg,.png,.pdf"
@@ -915,7 +858,7 @@ function Kuisioner() {
                                 )
                             }
                         />
-
+ 
                         {evidence[question.id] && (
                             <small>
                                 File dipilih:{" "}
@@ -924,21 +867,21 @@ function Kuisioner() {
                         )}
                     </div>
                 )}
-
+ 
                 {tampilkanBukti && (
                     <div className="evidence-upload">
                         <label>{question.labelUpload}</label>
-
+ 
                         <p>
                             Silakan unggah bukti pendukung jika tersedia.
                         </p>
-
+ 
                         {question.uploadWajib && (
                             <small>
                                 Bukti wajib diunggah.
                             </small>
                         )}
-
+ 
                         <input
                             type="file"
                             accept=".jpg,.jpeg,.png,.pdf"
@@ -949,7 +892,7 @@ function Kuisioner() {
                                 )
                             }
                         />
-
+ 
                         {evidence[question.id] && (
                             <small>
                                 File dipilih:{" "}
@@ -961,46 +904,38 @@ function Kuisioner() {
             </div>
         );
     };
-
-    // ==================================================
-    // LOADING
-    // ==================================================
-
+ 
     if (isLoadingQuestions) {
         return (
             <>
                 <Navbar />
-
+ 
                 <main className="kuesioner-page">
                     <section className="kuesioner-header">
                         <h1>Kuesioner Kelayakan Mustahiq</h1>
                         <p>Memuat pertanyaan screening...</p>
                     </section>
                 </main>
-
+ 
                 <Footer />
             </>
         );
     }
-
-    // ==================================================
-    // TAMPILAN UTAMA
-    // ==================================================
-
+ 
     return (
         <>
             <Navbar />
-
+ 
             <main className="kuesioner-page">
                 <section className="kuesioner-header">
                     <h1>Kuesioner Kelayakan Mustahiq</h1>
-
+ 
                     <p>
                         Jawablah pertanyaan sesuai dengan kondisi
                         Anda yang sebenarnya.
                     </p>
                 </section>
-
+ 
                 {errorMessage && (
                     <div className="popup-overlay">
                         <div
@@ -1012,13 +947,13 @@ function Kuisioner() {
                             <div className="popup-alert-icon">
                                 !
                             </div>
-
+ 
                             <h3 id="popup-title">
                                 Perhatian!
                             </h3>
-
+ 
                             <p>{errorMessage}</p>
-
+ 
                             <button
                                 type="button"
                                 onClick={() => setErrorMessage("")}
@@ -1028,9 +963,7 @@ function Kuisioner() {
                         </div>
                     </div>
                 )}
-
-                {/* TAHAP 1: SCREENING */}
-
+ 
                 {step === "screening" && (
                     <section className="question-container">
                         {screening ? (
@@ -1039,10 +972,10 @@ function Kuisioner() {
                                     <div className="question-number">
                                         Screening
                                     </div>
-
+ 
                                     <h3>
                                         {screening.pertanyaan}
-
+ 
                                         <span
                                             style={{
                                                 color: "red",
@@ -1052,7 +985,7 @@ function Kuisioner() {
                                             *
                                         </span>
                                     </h3>
-
+ 
                                     <p>
                                         Wajib diisi. Pilih satu kondisi
                                         yang paling sesuai dengan keadaan
@@ -1061,7 +994,7 @@ function Kuisioner() {
                                             *
                                         </span>
                                     </p>
-
+ 
                                     <div className="screening-options">
                                         {screening.opsi_kondisi.map(
                                             (option) => (
@@ -1083,7 +1016,7 @@ function Kuisioner() {
                                                             )
                                                         }
                                                     />
-
+ 
                                                     <span>
                                                         {option.kondisi}
                                                     </span>
@@ -1091,7 +1024,7 @@ function Kuisioner() {
                                             )
                                         )}
                                     </div>
-
+ 
                                     <small className="screening-note">
                                         Screening hanya digunakan untuk
                                         menampilkan pertanyaan lanjutan.
@@ -1099,7 +1032,7 @@ function Kuisioner() {
                                         akhir penentuan mustahik.
                                     </small>
                                 </div>
-
+ 
                                 <div className="question-navigation">
                                     <button
                                         type="button"
@@ -1122,29 +1055,27 @@ function Kuisioner() {
                         )}
                     </section>
                 )}
-
-                {/* TAHAP KHUSUS: TIDAK ADA KONDISI */}
-
+ 
                 {step === "none" && (
                     <section className="question-container">
                         <div className="question-card">
                             <h3>
                                 Tidak Ada Kondisi yang Dipilih
                             </h3>
-
+ 
                             <p>
                                 Anda memilih "Tidak ada kondisi di atas".
                                 Oleh karena itu, tidak ada pertanyaan
                                 lanjutan asnaf yang ditampilkan.
                             </p>
-
+ 
                             <p>
                                 Silakan hubungi petugas atau admin
                                 untuk mendapatkan informasi lebih lanjut
                                 mengenai proses pengajuan.
                             </p>
                         </div>
-
+ 
                         <div className="question-navigation">
                             <button
                                 type="button"
@@ -1155,9 +1086,7 @@ function Kuisioner() {
                         </div>
                     </section>
                 )}
-
-                {/* TAHAP 2: PERTANYAAN LANJUTAN */}
-
+ 
                 {step === "questions" && (
                     <>
                         <section className="kuesioner-header">
@@ -1165,12 +1094,12 @@ function Kuisioner() {
                                 <span>
                                     Halaman {currentPage} dari {totalPages}
                                 </span>
-
+ 
                                 <span>
                                     {questions.length} Pertanyaan
                                 </span>
                             </div>
-
+ 
                             <div className="progress-bar">
                                 <div
                                     className="progress-fill"
@@ -1183,20 +1112,20 @@ function Kuisioner() {
                                     }}
                                 />
                             </div>
-
+ 
                             <p>
                                 Bagian pertanyaan ditampilkan berdasarkan
                                 kondisi yang Anda pilih pada screening.
                             </p>
                         </section>
-
+ 
                         {questions.length === 0 ? (
                             <section className="question-container">
                                 <div className="question-card">
                                     <h3>
                                         Pertanyaan lanjutan belum tersedia
                                     </h3>
-
+ 
                                     <p>
                                         Belum ada pertanyaan yang terdaftar
                                         untuk kondisi yang dipilih.
@@ -1204,7 +1133,7 @@ function Kuisioner() {
                                         hubungi admin.
                                     </p>
                                 </div>
-
+ 
                                 <div className="question-navigation">
                                     <button
                                         type="button"
@@ -1228,7 +1157,7 @@ function Kuisioner() {
                                         )
                                     )}
                                 </section>
-
+ 
                                 <div className="question-navigation">
                                     <button
                                         type="button"
@@ -1243,7 +1172,7 @@ function Kuisioner() {
                                             ? "Kembali ke Screening"
                                             : "Sebelumnya"}
                                     </button>
-
+ 
                                     {currentPage < totalPages ? (
                                         <button
                                             type="button"
@@ -1269,10 +1198,11 @@ function Kuisioner() {
                     </>
                 )}
             </main>
-
+ 
             <Footer />
         </>
     );
 }
-
+ 
 export default Kuisioner;
+ 
