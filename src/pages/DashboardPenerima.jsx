@@ -33,6 +33,7 @@ function bacaAkun() {
         console.error("Gagal membaca data akun:", error);
         sessionStorage.removeItem("akun");
         sessionStorage.removeItem("role");
+        sessionStorage.removeItem("token");
         return null;
     }
 }

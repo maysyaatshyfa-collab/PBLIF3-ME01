@@ -66,6 +66,8 @@ app.use(
 );
 
 app.use(express.json({ limit: "2mb" }));
+const { buatToken, pasangPelindung } = require("./auth");
+pasangPelindung(app);
 
 // ======================================
 // KONFIGURASI FOLDER UPLOAD
@@ -2234,6 +2236,7 @@ app.post("/api/login", async (req, res) => {
                 return res.json({
                     message: "Login admin berhasil.",
                     role: "admin",
+                    token: buatToken("admin", akun.id),
                     akun: {
                         id: akun.id,
                         nama_lengkap: akun.nama_lengkap,
@@ -2270,6 +2273,7 @@ app.post("/api/login", async (req, res) => {
                 return res.json({
                     message: "Login penerima berhasil.",
                     role: "penerima",
+                    token: buatToken("penerima", akun.id),
                     akun: {
                         id: akun.id,
                         nama_lengkap: akun.nama_lengkap,
@@ -2299,6 +2303,7 @@ app.post("/api/login", async (req, res) => {
                 return res.json({
                    message: "Login pemberi berhasil.",
                    role: "pemberi",
+                   token: buatToken("pemberi", akun.id),
                    akun: {
                    id: akun.id,
                    id_pemberi: akun.id,

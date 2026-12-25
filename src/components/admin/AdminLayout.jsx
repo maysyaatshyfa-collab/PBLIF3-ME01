@@ -1,9 +1,16 @@
-
 import { useState } from "react";
 import Sidebar from "./Sidebar";
+import { Navigate } from "react-router-dom";
 
 export default function AdminLayout({ children }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  
+  if (
+  sessionStorage.getItem("role") !== "admin" ||
+  !sessionStorage.getItem("token")
+) {
+  return <Navigate to="/login" replace />;
+} 
 
   return (
     <div className="admin-layout">

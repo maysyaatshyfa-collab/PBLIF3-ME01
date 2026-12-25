@@ -16,14 +16,10 @@ export default function Sidebar({ isOpen, onClose }) {
   const navigate = useNavigate();
 
   const handleLogout = () => {
-    // Hapus data sesi login
     sessionStorage.removeItem("akun");
     sessionStorage.removeItem("role");
+    sessionStorage.removeItem("token");
 
-    // Jika token login disimpan di localStorage
-    localStorage.removeItem("token");
-
-    // Kembali ke halaman login
     onClose?.();
     navigate("/login", { replace: true });
   };

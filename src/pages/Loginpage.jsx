@@ -73,6 +73,7 @@ function LoginPage() {
                 JSON.stringify(result.akun)
             );
             sessionStorage.setItem("role", role);
+            sessionStorage.setItem("token", result.token);
 
             console.log("Login berhasil. Menuju:", tujuan);
             console.log("DATA AKUN YANG DISIMPAN:", result.akun);

@@ -19,6 +19,7 @@ const SidebarPemberi = () => {
   const handleLogout = () => {
     sessionStorage.removeItem("akun");
     sessionStorage.removeItem("role");
+    sessionStorage.removeItem("token");
 
     navigate("/login", { replace: true });
   };
@@ -29,7 +30,6 @@ const SidebarPemberi = () => {
 
   return (
     <>
-      {/* TOMBOL HAMBURGER MOBILE */}
       <button
         type="button"
         className="sidebar-pemberi-hamburger"
@@ -39,7 +39,6 @@ const SidebarPemberi = () => {
         {menuTerbuka ? <X size={25} /> : <Menu size={25} />}
       </button>
 
-      {/* OVERLAY MOBILE */}
       {menuTerbuka && (
         <div
           className="sidebar-pemberi-overlay"
@@ -47,13 +46,11 @@ const SidebarPemberi = () => {
         />
       )}
 
-      {/* SIDEBAR */}
       <aside
         className={`sidebar-pemberi ${
           menuTerbuka ? "mobile-open" : ""
         }`}
       >
-        {/* LOGO */}
         <div className="sidebar-pemberi-logo">
           <img
             src={logo}
@@ -62,7 +59,6 @@ const SidebarPemberi = () => {
           />
         </div>
 
-        {/* MENU SIDEBAR */}
         <nav className="sidebar-pemberi-nav">
           <NavLink
             to="/dashboardpemberi"
@@ -109,7 +105,6 @@ const SidebarPemberi = () => {
           </NavLink>
         </nav>
 
-        {/* KELUAR */}
         <div className="sidebar-pemberi-bottom">
           <button
             type="button"

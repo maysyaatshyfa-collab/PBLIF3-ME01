@@ -36,13 +36,13 @@ function SidebarPenerima() {
     const handleLogout = () => {
         sessionStorage.removeItem("akun");
         sessionStorage.removeItem("role");
+        sessionStorage.removeItem("token");
 
         navigate("/login", { replace: true });
     };
 
     return (
         <>
-            {/* Tombol Hamburger */}
             <button
                 type="button"
                 className="sidebar-penerima-hamburger"
@@ -52,7 +52,6 @@ function SidebarPenerima() {
                 {menuTerbuka ? <X size={25} /> : <Menu size={25} />}
             </button>
 
-            {/* Overlay */}
             {menuTerbuka && (
                 <div
                     className="sidebar-penerima-overlay"
@@ -65,7 +64,6 @@ function SidebarPenerima() {
                     menuTerbuka ? "mobile-open" : ""
                 }`}
             >
-                {/* Logo ZAKATARA */}
                 <div className="sidebar-penerima-logo">
                     <img
                         src={logoZakatara}
@@ -78,7 +76,6 @@ function SidebarPenerima() {
                     </div>
                 </div>
 
-                {/* Menu utama */}
                 <div className="sidebar-penerima-label">
                     MENU UTAMA
                 </div>
@@ -106,7 +103,6 @@ function SidebarPenerima() {
                     })}
                 </nav>
 
-                {/* Tombol keluar */}
                 <div className="sidebar-penerima-bottom">
                     <button
                         type="button"
