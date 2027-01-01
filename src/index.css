@@ -5356,14 +5356,32 @@ body {
 }
 
 /* =================================
-   RESPONSIVE TABLET
+   HAMBURGER SIDEBAR PEMBERI
 ================================= */
 
-@media (max-width: 900px) {
-  .riwayat-main {
-    padding: 22px;
-  }
+.sidebar-pemberi-hamburger {
+  display: none;
+}
 
+.sidebar-pemberi-overlay {
+  display: none;
+}
+
+/* =================================
+   RESPONSIVE TABLET
+================================= */
+@media (max-width: 1024px) {
+  .riwayat-main {
+    width: 100%;
+    margin-left: 0;
+    padding: 80px 24px 24px;
+  }
+}
+
+/* =================================
+   RESPONSIVE TABLET KECIL
+================================= */
+@media (max-width: 900px) {
   .riwayat-filter {
     grid-template-columns: 1fr 1fr;
   }
@@ -5376,10 +5394,9 @@ body {
 /* =================================
    RESPONSIVE MOBILE
 ================================= */
-
 @media (max-width: 600px) {
   .riwayat-main {
-    padding: 16px;
+    padding: 70px 16px 16px;
   }
 
   .riwayat-header {
@@ -5406,20 +5423,6 @@ body {
   .riwayat-footer {
     align-items: flex-start;
     flex-direction: column;
-  }
-}
-
-/* =================================
-   KONTEN MOBILE
-================================= */
-
-@media (max-width: 760px) {
-  .riwayat-main {
-    width: 100%;
-    min-width: 0;
-    margin-left: 0;
-    padding: 70px 16px 16px;
-    box-sizing: border-box;
   }
 }
 
@@ -6205,11 +6208,19 @@ body {
    RESPONSIVE TABLET
 ===================================== */
 
-@media (max-width: 900px) {
+@media (max-width: 1024px) {
     .profil-penerima-main {
-        padding: 22px;
+        width: 100%;
+        margin-left: 0;
+        padding: 80px 24px 24px;
     }
+}
 
+/* =====================================
+   RESPONSIVE TABLET KECIL
+===================================== */
+
+@media (max-width: 900px) {
     .profil-penerima-grid {
         grid-template-columns: 1fr;
     }
@@ -6229,7 +6240,7 @@ body {
 
 @media (max-width: 600px) {
     .profil-penerima-main {
-        padding: 16px;
+        padding: 70px 16px 16px;
     }
 
     .profil-penerima-header {
@@ -6290,20 +6301,6 @@ body {
 
     .crop-foto-header p {
         font-size: 12px;
-    }
-}
-
-/* =====================================
-   PERBAIKAN POSISI KONTEN MOBILE
-===================================== */
-
-@media (max-width: 760px) {
-    .profil-penerima-main {
-        width: 100%;
-        min-width: 0;
-        margin-left: 0;
-        padding: 70px 16px 16px;
-        box-sizing: border-box;
     }
 }
 
