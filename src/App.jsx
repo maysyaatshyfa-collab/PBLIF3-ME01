@@ -9,6 +9,7 @@ import ScrollToTop from "./components/ScrollToTop";
 import AdminLayout from "./components/admin/AdminLayout";
 import SidebarPenerima from "./components/SidebarPenerima";
 import LayoutPemberi from "./Layouts/LayoutPemberi";
+import ProtectedRoute from "./components/ProtectedRoute";
 
 // Halaman utama
 import LandingPage from "./pages/LandingPage";
@@ -70,219 +71,63 @@ function App() {
                 <Route path="/login" element={<LoginPage />} />
                 <Route path="/lupa-password" element={<LupaPassword />} />
                 <Route path="/reset-password" element={<ResetPassword />} />
-
-                <Route
-                    path="/register/options"
-                    element={<RegisterOptionsPage />}
-                />
-
-                <Route
-                    path="/register/muzakki"
-                    element={<RegisterMuzakkiPage />}
-                />
-
-                <Route
-                    path="/register/mustahiq"
-                    element={<FormDataDiri />}
-                />
-
+                <Route path="/register/options" element={<RegisterOptionsPage />} />
+                <Route path="/register/muzakki" element={<RegisterMuzakkiPage />} />
+                <Route path="/register/mustahiq" element={<FormDataDiri />} />
                 <Route path="/kuisioner" element={<Kuisioner />} />
-
                 <Route path="/pengajuan" element={<Pengajuan />} />
-
-                <Route
-                    path="/pengajuan/:token"
-                    element={<Pengajuan />}
-                />
+                <Route path="/pengajuan/:token" element={<Pengajuan />} />
 
                 {/* DASHBOARD PENERIMA */}
-                <Route
-                    path="/sidebarpenerima"
-                    element={<SidebarPenerima />}
-                />
-
-                <Route
-                    path="/dashboardpenerima"
-                    element={<DashboardPenerima />}
-                />
-
-                <Route
-                    path="/riwayatbantuan"
-                    element={<RiwayatBantuan />}
-                />
-
-                <Route
-                    path="/profilpenerima"
-                    element={<ProfilPenerima />}
-                />
+                <Route element={<ProtectedRoute role="penerima" />}>
+                    <Route path="/sidebarpenerima" element={<SidebarPenerima />} />
+                    <Route path="/dashboardpenerima" element={<DashboardPenerima />} />
+                    <Route path="/riwayatbantuan" element={<RiwayatBantuan />} />
+                    <Route path="/profilpenerima" element={<ProfilPenerima />} />
+                </Route>
 
                 {/* DASHBOARD PEMBERI */}
-                <Route element={<LayoutPemberi />}>
-                    <Route
-                        path="/dashboardpemberi"
-                        element={<DashboardPemberi />}
-                    />
-
-                    <Route
-                        path="/profilpemberi"
-                        element={<ProfilPemberi />}
-                    />
-
-                    <Route
-                        path="/informasizakat"
-                        element={<InformasiZakat />}
-                    />
-
-                    <Route
-                        path="/daftarevent"
-                        element={<DaftarEvent />}
-                    />
-
-                    <Route
-                        path="/detailevent/:id"
-                        element={<DetailEvent />}
-                    />
-
-                    <Route
-                        path="/pembayaran-berhasil"
-                        element={<PembayaranBerhasil />}
-                    />
-
-                    <Route
-                        path="/riwayatdonasi"
-                        element={<RiwayatDonasi />}
-                    />
+                <Route element={<ProtectedRoute role="pemberi" />}>
+                    <Route element={<LayoutPemberi />}>
+                        <Route path="/dashboardpemberi" element={<DashboardPemberi />} />
+                        <Route path="/profilpemberi" element={<ProfilPemberi />} />
+                        <Route path="/informasizakat" element={<InformasiZakat />} />
+                        <Route path="/daftarevent" element={<DaftarEvent />} />
+                        <Route path="/detailevent/:id" element={<DetailEvent />} />
+                        <Route path="/pembayaran-berhasil" element={<PembayaranBerhasil />} />
+                        <Route path="/riwayatdonasi" element={<RiwayatDonasi />} />
+                    </Route>
                 </Route>
 
                 {/* DASHBOARD ADMIN */}
-                <Route
-                    path="/admin/dashboard"
-                    element={<Navigate to="/admin" replace />}
-                />
-
-                <Route
-                    path="/admin"
-                    element={
-                        <AdminLayout>
-                            <Beranda />
-                        </AdminLayout>
-                    }
-                />
+                <Route path="/admin/dashboard" element={<Navigate to="/admin" replace />} />
+                <Route path="/admin" element={<AdminLayout><Beranda /></AdminLayout>} />
 
                 {/* KELOLA PENGAJUAN */}
-                <Route
-                    path="/admin/pengajuan"
-                    element={
-                        <AdminLayout>
-                            <DaftarPengajuan />
-                        </AdminLayout>
-                    }
-                />
-
-                <Route
-                    path="/admin/pengajuan/:id"
-                    element={
-                        <AdminLayout>
-                            <DetailPengajuan />
-                        </AdminLayout>
-                    }
-                />
+                <Route path="/admin/pengajuan" element={<AdminLayout><DaftarPengajuan /></AdminLayout>} />
+                <Route path="/admin/pengajuan/:id" element={<AdminLayout><DetailPengajuan /></AdminLayout>} />
 
                 {/* KELOLA PENGGUNA */}
-                <Route
-                    path="/admin/pengguna"
-                    element={
-                        <AdminLayout>
-                            <DaftarPengguna />
-                        </AdminLayout>
-                    }
-                />
-
-                <Route
-                    path="/admin/pengguna/:id"
-                    element={
-                        <AdminLayout>
-                            <DetailPengguna />
-                        </AdminLayout>
-                    }
-                />
+                <Route path="/admin/pengguna" element={<AdminLayout><DaftarPengguna /></AdminLayout>} />
+                <Route path="/admin/pengguna/:id" element={<AdminLayout><DetailPengguna /></AdminLayout>} />
 
                 {/* KELOLA KRITERIA */}
-                <Route
-                    path="/admin/kriteria"
-                    element={
-                        <AdminLayout>
-                            <KelolaKriteria />
-                        </AdminLayout>
-                    }
-                />
-
-                <Route
-                    path="/admin/kriteria/:asnaf"
-                    element={
-                        <AdminLayout>
-                            <DetailKriteria />
-                        </AdminLayout>
-                    }
-                />
-
-                <Route
-                    path="/admin/kriteria/:asnaf/tambah"
-                    element={
-                        <AdminLayout>
-                            <FormKriteria />
-                        </AdminLayout>
-                    }
-                />
-
-                <Route
-                    path="/admin/kriteria/:asnaf/:id/edit"
-                    element={
-                        <AdminLayout>
-                            <FormKriteria />
-                        </AdminLayout>
-                    }
-                />
+                <Route path="/admin/kriteria" element={<AdminLayout><KelolaKriteria /></AdminLayout>} />
+                <Route path="/admin/kriteria/:asnaf" element={<AdminLayout><DetailKriteria /></AdminLayout>} />
+                <Route path="/admin/kriteria/:asnaf/tambah" element={<AdminLayout><FormKriteria /></AdminLayout>} />
+                <Route path="/admin/kriteria/:asnaf/:id/edit" element={<AdminLayout><FormKriteria /></AdminLayout>} />
 
                 {/* KELOLA TRANSAKSI */}
-                <Route
-                    path="/admin/transaksi"
-                    element={
-                        <AdminLayout>
-                            <KelolaTransaksi />
-                        </AdminLayout>
-                    }
-                />
+                <Route path="/admin/transaksi" element={<AdminLayout><KelolaTransaksi /></AdminLayout>} />
 
                 {/* KELOLA KEGIATAN */}
-                <Route
-                    path="/admin/kegiatan"
-                    element={
-                        <AdminLayout>
-                            <KelolaKegiatan />
-                        </AdminLayout>
-                    }
-                />
+                <Route path="/admin/kegiatan" element={<AdminLayout><KelolaKegiatan /></AdminLayout>} />
 
                 {/* REKAP DANA */}
-                <Route
-                    path="/admin/rekap-dana"
-                    element={
-                        <AdminLayout>
-                            <RekapDana />
-                        </AdminLayout>
-                    }
-                />
+                <Route path="/admin/rekap-dana" element={<AdminLayout><RekapDana /></AdminLayout>} />
 
                 {/* PENYALURAN DANA */}
-                <Route
-                    path="/admin/penyaluran-dana"
-                    element={
-                        <AdminLayout>
-                            <PenyaluranDana />
-                        </AdminLayout>
-                    }
-                />
+                <Route path="/admin/penyaluran-dana" element={<AdminLayout><PenyaluranDana /></AdminLayout>} />
             </Routes>
         </BrowserRouter>
     );
