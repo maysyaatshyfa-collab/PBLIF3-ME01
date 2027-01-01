@@ -3,48 +3,48 @@ import { useNavigate } from "react-router-dom";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
 import { usePersistedState, hapusDraft } from "../components/usePersistedState";
- 
+
 const API_URL =
     import.meta.env.VITE_API_URL ||
     "https://pblif3-me01.enzonic.dev/api";
- 
+
 function FormDataDiri() {
     const navigate = useNavigate();
- 
+
     const [errors, setErrors] = useState({});
     const [isSubmitting, setIsSubmitting] = useState(false);
- 
+
     const [provinces, setProvinces] = useState([]);
     const [regencies, setRegencies] = useState([]);
     const [districts, setDistricts] = useState([]);
     const [villages, setVillages] = useState([]);
- 
+
     const [provinceCode, setProvinceCode] = usePersistedState("zakatara_form_prov", "");
     const [regencyCode, setRegencyCode] = usePersistedState("zakatara_form_kota", "");
     const [districtCode, setDistrictCode] = usePersistedState("zakatara_form_kec", "");
     const [villageName, setVillageName] = usePersistedState("zakatara_form_kel", "");
- 
+
     const [loadingProvince, setLoadingProvince] = useState(false);
     const [loadingRegency, setLoadingRegency] = useState(false);
     const [loadingDistrict, setLoadingDistrict] = useState(false);
     const [loadingVillage, setLoadingVillage] = useState(false);
- 
+
     const formRef = useRef(null);
- 
+
     useEffect(() => {
         const saved = JSON.parse(
             sessionStorage.getItem("zakatara_form_isian") || "{}"
         );
- 
+
         Object.entries(saved).forEach(([name, value]) => {
             const field = formRef.current.elements.namedItem(name);
             if (field) field.value = value;
         });
     }, []);
- 
+
     const simpanDraft = (e) => {
         const data = Object.fromEntries(new FormData(e.currentTarget));
- 
+
         [
             "password",
             "konfirmasi_password",
@@ -53,32 +53,32 @@ function FormDataDiri() {
             "kecamatan",
             "kelurahan"
         ].forEach((name) => delete data[name]);
- 
+
         sessionStorage.setItem("zakatara_form_isian", JSON.stringify(data));
     };
- 
+
     const fetchWilayah = async (url) => {
         const response = await fetch(url);
- 
+
         if (!response.ok) {
             throw new Error("Gagal mengambil data wilayah.");
         }
- 
+
         const result = await response.json();
         return result.data || [];
     };
- 
+
     useEffect(() => {
         let isMounted = true;
- 
+
         const getProvinces = async () => {
             setLoadingProvince(true);
- 
+
             try {
                 const data = await fetchWilayah(
                     `${API_URL}/wilayah/provinces`
                 );
- 
+
                 if (isMounted) setProvinces(data);
             } catch (error) {
                 console.error("Gagal mengambil provinsi:", error);
@@ -87,30 +87,30 @@ function FormDataDiri() {
                 if (isMounted) setLoadingProvince(false);
             }
         };
- 
+
         getProvinces();
- 
+
         return () => {
             isMounted = false;
         };
     }, []);
- 
+
     useEffect(() => {
         let isMounted = true;
- 
+
         if (!provinceCode) {
             setRegencies([]);
             return;
         }
- 
+
         const getRegencies = async () => {
             setLoadingRegency(true);
- 
+
             try {
                 const data = await fetchWilayah(
                     `${API_URL}/wilayah/regencies/${provinceCode}`
                 );
- 
+
                 if (isMounted) setRegencies(data);
             } catch (error) {
                 console.error("Gagal mengambil kabupaten/kota:", error);
@@ -119,30 +119,30 @@ function FormDataDiri() {
                 if (isMounted) setLoadingRegency(false);
             }
         };
- 
+
         getRegencies();
- 
+
         return () => {
             isMounted = false;
         };
     }, [provinceCode]);
- 
+
     useEffect(() => {
         let isMounted = true;
- 
+
         if (!regencyCode) {
             setDistricts([]);
             return;
         }
- 
+
         const getDistricts = async () => {
             setLoadingDistrict(true);
- 
+
             try {
                 const data = await fetchWilayah(
                     `${API_URL}/wilayah/districts/${regencyCode}`
                 );
- 
+
                 if (isMounted) setDistricts(data);
             } catch (error) {
                 console.error("Gagal mengambil kecamatan:", error);
@@ -151,30 +151,30 @@ function FormDataDiri() {
                 if (isMounted) setLoadingDistrict(false);
             }
         };
- 
+
         getDistricts();
- 
+
         return () => {
             isMounted = false;
         };
     }, [regencyCode]);
- 
+
     useEffect(() => {
         let isMounted = true;
- 
+
         if (!districtCode) {
             setVillages([]);
             return;
         }
- 
+
         const getVillages = async () => {
             setLoadingVillage(true);
- 
+
             try {
                 const data = await fetchWilayah(
                     `${API_URL}/wilayah/villages/${districtCode}`
                 );
- 
+
                 if (isMounted) setVillages(data);
             } catch (error) {
                 console.error("Gagal mengambil kelurahan/desa:", error);
@@ -183,26 +183,26 @@ function FormDataDiri() {
                 if (isMounted) setLoadingVillage(false);
             }
         };
- 
+
         getVillages();
- 
+
         return () => {
             isMounted = false;
         };
     }, [districtCode]);
- 
+
     const handleProvinceChange = (e) => {
         const code = e.target.value;
- 
+
         setProvinceCode(code);
         setRegencyCode("");
         setDistrictCode("");
         setVillageName("");
- 
+
         setRegencies([]);
         setDistricts([]);
         setVillages([]);
- 
+
         setErrors((prev) => ({
             ...prev,
             provinsi: "",
@@ -211,17 +211,17 @@ function FormDataDiri() {
             kelurahan: ""
         }));
     };
- 
+
     const handleRegencyChange = (e) => {
         const code = e.target.value;
- 
+
         setRegencyCode(code);
         setDistrictCode("");
         setVillageName("");
- 
+
         setDistricts([]);
         setVillages([]);
- 
+
         setErrors((prev) => ({
             ...prev,
             kota: "",
@@ -229,33 +229,33 @@ function FormDataDiri() {
             kelurahan: ""
         }));
     };
- 
+
     const handleDistrictChange = (e) => {
         const code = e.target.value;
- 
+
         setDistrictCode(code);
         setVillageName("");
         setVillages([]);
- 
+
         setErrors((prev) => ({
             ...prev,
             kecamatan: "",
             kelurahan: ""
         }));
     };
- 
+
     const handleVillageChange = (e) => {
         setVillageName(e.target.value);
- 
+
         setErrors((prev) => ({
             ...prev,
             kelurahan: ""
         }));
     };
- 
+
     const handleChange = (e) => {
         const { name } = e.target;
- 
+
         if (errors[name]) {
             setErrors((prev) => ({
                 ...prev,
@@ -263,23 +263,35 @@ function FormDataDiri() {
             }));
         }
     };
- 
+
+    // Buang semua karakter selain angka pada Nomor HP
+    const handlePhoneChange = (e) => {
+        e.target.value = e.target.value.replace(/\D/g, "");
+        handleChange(e);
+    };
+
+    // Buang semua karakter selain angka pada NIK, maksimal 16 digit
+    const handleNikChange = (e) => {
+        e.target.value = e.target.value.replace(/\D/g, "").slice(0, 16);
+        handleChange(e);
+    };
+
     const validateForm = (form) => {
         const newErrors = {};
         const formData = new FormData(form);
         const data = Object.fromEntries(formData.entries());
- 
+
         data.provinsi =
             provinces.find((item) => item.code === provinceCode)?.name || "";
- 
+
         data.kota =
             regencies.find((item) => item.code === regencyCode)?.name || "";
- 
+
         data.kecamatan =
             districts.find((item) => item.code === districtCode)?.name || "";
- 
+
         data.kelurahan = villageName;
- 
+
         const requiredFields = {
             nama_lengkap: "Nama lengkap",
             nik: "NIK",
@@ -297,24 +309,33 @@ function FormDataDiri() {
             jumlah_tanggungan: "Jumlah tanggungan",
             pekerjaan: "Pekerjaan"
         };
- 
+
         Object.entries(requiredFields).forEach(([field, label]) => {
             if (!String(data[field] || "").trim()) {
                 newErrors[field] = `${label} wajib diisi`;
             }
         });
- 
+
+        if (data.nik && !/^\d{16}$/.test(data.nik)) {
+            newErrors.nik = "NIK harus 16 digit angka";
+        }
+
+        if (data.no_hp && !/^(\+62|62|0)8\d{7,11}$/.test(data.no_hp)) {
+            newErrors.no_hp =
+                "Nomor HP harus angka dengan format yang benar, contoh 081234567890";
+        }
+
         if (
             data.email &&
             !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)
         ) {
             newErrors.email = "Format email tidak valid";
         }
- 
+
         if (data.password && data.password.length < 8) {
             newErrors.password = "Password minimal 8 karakter";
         }
- 
+
         if (
             data.konfirmasi_password &&
             data.password !== data.konfirmasi_password
@@ -322,7 +343,7 @@ function FormDataDiri() {
             newErrors.konfirmasi_password =
                 "Password dan konfirmasi password tidak cocok";
         }
- 
+
         if (
             data.jumlah_tanggungan &&
             Number(data.jumlah_tanggungan) < 0
@@ -330,35 +351,35 @@ function FormDataDiri() {
             newErrors.jumlah_tanggungan =
                 "Jumlah tanggungan tidak boleh kurang dari 0";
         }
- 
+
         return { newErrors, data };
     };
- 
+
     const handleSubmit = async (e) => {
         e.preventDefault();
- 
+
         const form = e.currentTarget;
         const { newErrors, data } = validateForm(form);
- 
+
         setErrors(newErrors);
- 
+
         if (Object.keys(newErrors).length > 0) {
             const firstError = form.querySelector(
                 `[name="${Object.keys(newErrors)[0]}"]`
             );
- 
+
             firstError?.focus();
- 
+
             firstError?.scrollIntoView({
                 behavior: "smooth",
                 block: "center"
             });
- 
+
             return;
         }
- 
+
         setIsSubmitting(true);
- 
+
         try {
             const response = await fetch(`${API_URL}/penerima`, {
                 method: "POST",
@@ -367,41 +388,41 @@ function FormDataDiri() {
                 },
                 body: JSON.stringify(data)
             });
- 
+
             const result = await response.json();
- 
+
             if (!response.ok) {
                 alert(result.message || "Gagal menyimpan data.");
                 return;
             }
- 
+
             const nikTersimpan = String(data.nik || "").trim();
- 
+
             if (!nikTersimpan) {
                 throw new Error(
                     "NIK tidak ditemukan setelah menyimpan data diri."
                 );
             }
- 
+
             localStorage.setItem(
                 "zakatara_nik_penerima",
                 nikTersimpan
             );
- 
+
             alert(result.message || "Data berhasil disimpan.");
- 
+
             hapusDraft("zakatara_form_");
             hapusDraft("zakatara_kuis_");
- 
+
             navigate("/kuisioner", {
                 state: {
                     nik: nikTersimpan
                 }
             });
- 
+
         } catch (error) {
             console.error("Gagal mengirim data:", error);
- 
+
             alert(
                 error.message ||
                 "Backend tidak dapat dihubungi. Pastikan server berjalan."
@@ -410,7 +431,7 @@ function FormDataDiri() {
             setIsSubmitting(false);
         }
     };
- 
+
     const renderError = (field) => {
         return errors[field] ? (
             <small className="form-error">
@@ -418,23 +439,23 @@ function FormDataDiri() {
             </small>
         ) : null;
     };
- 
+
     const errorClass = (field) =>
         errors[field] ? "input-error" : "";
- 
+
     return (
         <div className="form-page">
             <Navbar />
- 
+
             <div className="form-content">
                 <div className="form-card">
                     <h1>Form Data Diri</h1>
- 
+
                     <p className="form-description">
                         Lengkapi data diri Anda untuk melanjutkan proses
                         pendaftaran calon penerima zakat.
                     </p>
- 
+
                     <form
                         ref={formRef}
                         onChange={simpanDraft}
@@ -443,7 +464,7 @@ function FormDataDiri() {
                     >
                         <div className="form-section">
                             <h2>Identitas</h2>
- 
+
                             <div className="form-grid">
                                 <div className="form-group">
                                     <label htmlFor="nama">Nama Lengkap</label>
@@ -458,21 +479,22 @@ function FormDataDiri() {
                                     />
                                     {renderError("nama_lengkap")}
                                 </div>
- 
+
                                 <div className="form-group">
                                     <label htmlFor="nik">NIK</label>
                                     <input
                                         type="text"
+                                        inputMode="numeric"
                                         id="nik"
                                         name="nik"
                                         placeholder="Masukkan NIK Anda"
                                         className={errorClass("nik")}
-                                        onChange={handleChange}
+                                        onChange={handleNikChange}
                                         required
                                     />
                                     {renderError("nik")}
                                 </div>
- 
+
                                 <div className="form-group">
                                     <label htmlFor="tempatlahir">Tempat Lahir</label>
                                     <input
@@ -486,7 +508,7 @@ function FormDataDiri() {
                                     />
                                     {renderError("tempat_lahir")}
                                 </div>
- 
+
                                 <div className="form-group">
                                     <label htmlFor="tanggallahir">Tanggal Lahir</label>
                                     <input
@@ -499,7 +521,7 @@ function FormDataDiri() {
                                     />
                                     {renderError("tanggal_lahir")}
                                 </div>
- 
+
                                 <div className="form-group">
                                     <label htmlFor="jeniskelamin">Jenis Kelamin</label>
                                     <select
@@ -517,10 +539,10 @@ function FormDataDiri() {
                                 </div>
                             </div>
                         </div>
- 
+
                         <div className="form-section">
                             <h2>Kontak</h2>
- 
+
                             <div className="form-grid">
                                 <div className="form-group">
                                     <label htmlFor="email">Email</label>
@@ -534,26 +556,27 @@ function FormDataDiri() {
                                     />
                                     {renderError("email")}
                                 </div>
- 
+
                                 <div className="form-group">
                                     <label htmlFor="telepon">Nomor HP</label>
                                     <input
                                         type="tel"
+                                        inputMode="numeric"
                                         id="telepon"
                                         name="no_hp"
                                         placeholder="Masukkan nomor HP Anda"
                                         className={errorClass("no_hp")}
-                                        onChange={handleChange}
+                                        onChange={handlePhoneChange}
                                         required
                                     />
                                     {renderError("no_hp")}
                                 </div>
                             </div>
                         </div>
- 
+
                         <div className="form-section">
                             <h2>Keamanan Akun</h2>
- 
+
                             <div className="form-grid">
                                 <div className="form-group">
                                     <label htmlFor="password">Password</label>
@@ -570,7 +593,7 @@ function FormDataDiri() {
                                     />
                                     {renderError("password")}
                                 </div>
- 
+
                                 <div className="form-group">
                                     <label htmlFor="konfirmasi_password">
                                         Konfirmasi Password
@@ -590,10 +613,10 @@ function FormDataDiri() {
                                 </div>
                             </div>
                         </div>
- 
+
                         <div className="form-section">
                             <h2>Alamat</h2>
- 
+
                             <div className="form-grid">
                                 <div className="form-group">
                                     <label htmlFor="provinsi">Provinsi</label>
@@ -616,7 +639,7 @@ function FormDataDiri() {
                                     </select>
                                     {renderError("provinsi")}
                                 </div>
- 
+
                                 <div className="form-group">
                                     <label htmlFor="kota">Kabupaten/Kota</label>
                                     <select
@@ -639,7 +662,7 @@ function FormDataDiri() {
                                     </select>
                                     {renderError("kota")}
                                 </div>
- 
+
                                 <div className="form-group">
                                     <label htmlFor="kecamatan">Kecamatan</label>
                                     <select
@@ -662,7 +685,7 @@ function FormDataDiri() {
                                     </select>
                                     {renderError("kecamatan")}
                                 </div>
- 
+
                                 <div className="form-group">
                                     <label htmlFor="kelurahan">Kelurahan/Desa</label>
                                     <select
@@ -686,7 +709,7 @@ function FormDataDiri() {
                                     {renderError("kelurahan")}
                                 </div>
                             </div>
- 
+
                             <div className="form-group">
                                 <label htmlFor="alamatlengkap">Alamat Lengkap</label>
                                 <input
@@ -701,10 +724,10 @@ function FormDataDiri() {
                                 {renderError("alamat_lengkap")}
                             </div>
                         </div>
- 
+
                         <div className="form-section">
                             <h2>Data Keluarga</h2>
- 
+
                             <div className="form-grid">
                                 <div className="form-group">
                                     <label htmlFor="statuspernikahan">
@@ -720,7 +743,7 @@ function FormDataDiri() {
                                         <option value="Cerai">Cerai</option>
                                     </select>
                                 </div>
- 
+
                                 <div className="form-group">
                                     <label htmlFor="jumlahtanggungan">
                                         Jumlah Tanggungan
@@ -739,10 +762,10 @@ function FormDataDiri() {
                                 </div>
                             </div>
                         </div>
- 
+
                         <div className="form-section">
                             <h2>Data Pekerjaan</h2>
- 
+
                             <div className="form-grid">
                                 <div className="form-group">
                                     <label htmlFor="pekerjaan">Pekerjaan</label>
@@ -759,7 +782,7 @@ function FormDataDiri() {
                                 </div>
                             </div>
                         </div>
- 
+
                         <div className="form-button">
                             <button type="submit" disabled={isSubmitting}>
                                 {isSubmitting ? "Menyimpan..." : "Lanjutkan →"}
@@ -768,11 +791,10 @@ function FormDataDiri() {
                     </form>
                 </div>
             </div>
- 
+
             <Footer />
         </div>
     );
 }
- 
+
 export default FormDataDiri;
- 
