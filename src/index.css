@@ -19151,6 +19151,15 @@ ADMIN - KELOLA KEGIATAN (DINAMIS)
   }
 }
 
+@media screen and (min-width: 769px) {
+  .riwayat-main,
+  .profil-penerima-main {
+    width: calc(100% - 240px);
+    max-width: calc(100% - 240px);
+    margin-left: 240px;
+    padding: 30px;
+  }
+}
 /* ==================================================
    TOMBOL UNDUH REKAP DANA
 ================================================== */
